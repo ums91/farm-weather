@@ -24,7 +24,7 @@ jobs:
       - name: Extract Flutter starter
         run: |
           unzip farm-weather-source.zip -d "$RUNNER_TEMP/source"
-          cp -a "$RUNNER_TEMP/source/farm-weather/." .
+          cp -a "$RUNNER_TEMP/source/farm-weather/lib" "$RUNNER_TEMP/source/farm-weather/test" "$RUNNER_TEMP/source/farm-weather/web" "$RUNNER_TEMP/source/farm-weather/pubspec.yaml" "$RUNNER_TEMP/source/farm-weather/analysis_options.yaml" "$RUNNER_TEMP/source/farm-weather/.gitignore" .
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
