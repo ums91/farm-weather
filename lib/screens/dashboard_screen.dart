@@ -23,6 +23,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _loading = false;
   String? _error;
   bool _showSearch = false;
+  final _scrollController = ScrollController();
+  final _overviewKey = GlobalKey();
+  final _forecastKey = GlobalKey();
+  final _insightsKey = GlobalKey();
+  String _activeSection = 'Overview';
+
+  void _navigateTo(String section, GlobalKey key) {
+    setState(() => _activeSection = section);
+    final target = key.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut, alignment: 0.04);
+    }
+  }
 
   @override
   void initState() {
@@ -62,6 +75,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -94,9 +108,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _header(compact),
               Expanded(
                 child: SingleChildScrollView(
+                  controller: _scrollController,
                   padding: EdgeInsets.fromLTRB(compact ? 16 : 34, 22, compact ? 16 : 34, 36),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _intro(compact),
+                    KeyedSubtree(key: _overviewKey, child: _intro(compact)),
                     if (_showSearch) _searchBox(),
                     if (_error != null) _errorBox(),
                     if (_loading) const LinearProgressIndicator(minHeight: 2, color: green),
@@ -126,13 +141,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Text('FIELD CONDITIONS', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.6, fontWeight: FontWeight.w700)),
       ]),
       const Spacer(),
-      if (!compact) const Row(children: [
-        _NavLabel(label: 'Overview', active: true),
-        SizedBox(width: 24),
-        _NavLabel(label: 'Forecast'),
-        SizedBox(width: 24),
-        _NavLabel(label: 'Farm insights'),
-      ]),
+      if (!compact) Row(children: [
+        _NavLabel(label: 'Overview', active: _activeSection == 'Overview', onTap: () => _navigateTo('Overview', _overviewKey)),
+        const SizedBox(width: 12),
+        _NavLabel(label: 'Forecast', active: _activeSection == 'Forecast', onTap: () => _navigateTo('Forecast', _forecastKey)),
+        const SizedBox(width: 12),
+        _NavLabel(label: 'Farm insights', active: _activeSection == 'Farm insights', onTap: () => _navigateTo('Farm insights', _insightsKey)),
+      ]) else PopupMenuButton<String>(
+        tooltip: 'Navigate',
+        icon: const Icon(Icons.menu_rounded, color: green),
+        onSelected: (value) {
+          if (value == 'Overview') _navigateTo(value, _overviewKey);
+          if (value == 'Forecast') _navigateTo(value, _forecastKey);
+          if (value == 'Farm insights') _navigateTo(value, _insightsKey);
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'Overview', child: Text('Overview')),
+          PopupMenuItem(value: 'Forecast', child: Text('Forecast')),
+          PopupMenuItem(value: 'Farm insights', child: Text('Farm insights')),
+        ],
+      ),
       const SizedBox(width: 18),
       OutlinedButton.icon(
         onPressed: () => setState(() => _showSearch = !_showSearch),
@@ -171,21 +199,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     margin: const EdgeInsets.only(top: 18),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE4EADF))),
-    child: Row(children: [
-      const Icon(Icons.search, color: muted),
-      const SizedBox(width: 8),
-      Expanded(child: TextField(
+    child: LayoutBuilder(builder: (context, constraints) {
+      final narrow = constraints.maxWidth < 520;
+      final field = TextField(
         controller: _search,
+        textInputAction: TextInputAction.search,
         onSubmitted: (_) => _searchLocation(),
         decoration: const InputDecoration(
           hintText: 'Search a farm location, town or city',
           border: InputBorder.none, isDense: true,
         ),
-      )),
-      const SizedBox(width: 8),
-      FilledButton(onPressed: _loading ? null : _searchLocation,
-        style: FilledButton.styleFrom(backgroundColor: green), child: const Text('Find weather')),
-    ]),
+      );
+      final action = FilledButton.icon(onPressed: _loading ? null : _searchLocation,
+        icon: const Icon(Icons.search, size: 17),
+        style: FilledButton.styleFrom(backgroundColor: green), label: const Text('Find weather'));
+      if (narrow) return Column(children: [field, SizedBox(width: double.infinity, child: action)]);
+      return Row(children: [const Icon(Icons.search, color: muted), const SizedBox(width: 8), Expanded(child: field), const SizedBox(width: 8), action]);
+    }),
   );
 
   Widget _errorBox() => Container(
@@ -196,6 +226,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const Icon(Icons.info_outline, color: Color(0xFFB65B42), size: 18),
       const SizedBox(width: 8),
       Expanded(child: Text(_error!, style: const TextStyle(color: Color(0xFF8E4938), fontSize: 12))),
+      TextButton(onPressed: _loading ? null : (_weather == null ? _loadDefaultWeather : _searchLocation), child: const Text('Retry')),
     ]),
   );
 
@@ -246,10 +277,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: metrics,
       ),
       const SizedBox(height: 25),
-      Row(children: [
+      KeyedSubtree(key: _forecastKey, child: Row(children: [
         const Expanded(child: Text('7-day outlook', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w900))),
         const Text('Temperature · Rain chance', style: TextStyle(color: muted, fontSize: 11)),
-      ]),
+      ])), 
       const SizedBox(height: 13),
       SizedBox(height: 160, child: ListView.separated(
         scrollDirection: Axis.horizontal,
@@ -258,7 +289,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         itemBuilder: (_, i) => ForecastCard(forecast: w.daily[i], isToday: i == 0),
       )),
       const SizedBox(height: 18),
-      _fieldNote(w),
+      KeyedSubtree(key: _insightsKey, child: _fieldNote(w)),
     ]);
   }
 
@@ -311,13 +342,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Field note', style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 13)),
         const SizedBox(height: 4),
-        Text('Current conditions: ${w.condition.toLowerCase()}, ${w.humidity}% humidity and ${w.windSpeed.round()} km/h wind. Crop-specific recommendations can be added in the next iteration.',
+        Text(_fieldRecommendation(w),
           style: const TextStyle(color: Color(0xFF617164), fontSize: 12, height: 1.5)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          _insightChip(Icons.water_drop_outlined, '${w.humidity}% humidity'),
+          _insightChip(Icons.air_rounded, '${w.windSpeed.round()} km/h wind'),
+          _insightChip(Icons.thermostat_outlined, '${w.temperature.round()}°C now'),
+        ]),
       ])),
     ]),
   );
 
-  Widget _footer() => const Center(child: Text('Weather data provided by Open-Meteo · FarmWeather starter build',
+  String _fieldRecommendation(FarmWeather w) {
+    if (w.precipitationProbability > 0) return 'Rain is currently being recorded (${w.precipitationProbability} mm). Check field drainage and avoid unnecessary irrigation until conditions are reassessed.';
+    if (w.windSpeed >= 25) return 'Winds are elevated at ${w.windSpeed.round()} km/h. Consider postponing spraying and other wind-sensitive field work.';
+    if (w.temperature >= 32) return 'High temperatures can increase crop water demand. Monitor soil moisture and plan field work during cooler hours.';
+    if (w.temperature <= 2) return 'Near-freezing conditions are reported. Check frost-sensitive crops and exposed irrigation lines.';
+    return 'Conditions are ${w.condition.toLowerCase()} with ${w.humidity}% relative humidity. Use local soil moisture and crop stage to guide irrigation and field work.';
+  }
+
+  Widget _insightChip(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .75), borderRadius: BorderRadius.circular(30)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: green), const SizedBox(width: 6), Text(label, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600))]),
+  );
+
+  Widget _footer() => const Center(child: Text('Weather data provided by Open-Meteo · FarmWeather',
     style: TextStyle(color: Color(0xFF9AA39A), fontSize: 10)));
 
   String _direction(int degrees) {
@@ -327,11 +378,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 class _NavLabel extends StatelessWidget {
-  const _NavLabel({required this.label, this.active = false});
+  const _NavLabel({required this.label, required this.onTap, this.active = false});
   final String label;
   final bool active;
+  final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Text(label, style: TextStyle(
-    color: active ? green : muted, fontWeight: active ? FontWeight.w800 : FontWeight.w600, fontSize: 12,
-  ));
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(
+      foregroundColor: active ? green : muted,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    child: Text(label, style: TextStyle(fontWeight: active ? FontWeight.w800 : FontWeight.w600, fontSize: 12)),
+  );
 }
