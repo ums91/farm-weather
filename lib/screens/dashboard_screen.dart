@@ -256,31 +256,150 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _dashboard(bool compact) {
     final w = _weather!;
     final metrics = [
+      MetricCard(title: 'TEMPERATURE', value: '${w.temperature.round()}°C', subtitle: 'Feels like ${w.feelsLike.round()}°', icon: Icons.wb_sunny_outlined, tint: const Color(0xFFD5A33F)),
       MetricCard(title: 'HUMIDITY', value: '${w.humidity}%', subtitle: 'Relative humidity', icon: Icons.water_drop_outlined, tint: const Color(0xFF4F91B0)),
       MetricCard(title: 'WIND', value: '${w.windSpeed.round()} km/h', subtitle: _direction(w.windDirection), icon: Icons.air_rounded, tint: const Color(0xFF6E8E78)),
-      MetricCard(title: 'PRECIPITATION', value: '${w.precipitationProbability} mm', subtitle: 'Current precipitation', icon: Icons.grain_rounded, tint: const Color(0xFF729EB2)),
-      MetricCard(title: 'FEELS LIKE', value: '${w.feelsLike.round()}°', subtitle: 'Apparent temperature', icon: Icons.thermostat_rounded, tint: const Color(0xFFC18D4B)),
+      MetricCard(title: 'RAIN CHANCE', value: '${w.daily.isEmpty ? 0 : w.daily.first.rainChance}%', subtitle: 'Today forecast', icon: Icons.cloud_outlined, tint: const Color(0xFF729EB2)),
     ];
+    if (compact) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _mobileWeatherHero(w),
+        const SizedBox(height: 18),
+        Container(
+          key: const ValueKey('today-conditions'),
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFEFA),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFEDEDE4)),
+            boxShadow: const [BoxShadow(color: Color(0x10000000), blurRadius: 20, offset: Offset(0, 7))],
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Expanded(child: Text("Today's conditions", style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.4))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF3E9), borderRadius: BorderRadius.circular(20)), child: const Row(children: [Icon(Icons.circle, color: Color(0xFF5B9B69), size: 6), SizedBox(width: 5), Text('Live', style: TextStyle(color: green, fontSize: 10, fontWeight: FontWeight.w800))])),
+            ]),
+            const SizedBox(height: 5),
+            Text("${DateFormat('EEE, d MMM').format(DateTime.now())} · ${w.condition} and local field conditions.", style: const TextStyle(color: muted, fontSize: 11)),
+            const SizedBox(height: 17),
+            GridView.count(
+              crossAxisCount: 2, shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 11, mainAxisSpacing: 11,
+              childAspectRatio: 1.28,
+              children: metrics,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 24),
+        _forecastSection(w, compact),
+        const SizedBox(height: 18),
+        KeyedSubtree(key: _insightsKey, child: _fieldNote(w)),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(flex: 5, child: _currentWeather(w)),
-        if (!compact) const SizedBox(width: 16),
-        if (!compact) Expanded(flex: 7, child: FarmLandscape(isDay: w.isDay, weatherCode: w.weatherCode)),
+        const SizedBox(width: 16),
+        Expanded(flex: 7, child: FarmLandscape(isDay: w.isDay, weatherCode: w.weatherCode, height: 285)),
       ]),
-      if (compact) ...[const SizedBox(height: 15), FarmLandscape(isDay: w.isDay, weatherCode: w.weatherCode)],
       const SizedBox(height: 16),
       GridView.count(
-        crossAxisCount: compact ? 2 : 4,
-        shrinkWrap: true,
+        crossAxisCount: 4, shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: compact ? 1.35 : 1.55,
+        crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.55,
         children: metrics,
       ),
       const SizedBox(height: 25),
+      _forecastSection(w, compact),
+      const SizedBox(height: 18),
+      KeyedSubtree(key: _insightsKey, child: _fieldNote(w)),
+    ]);
+  }
+
+  Widget _mobileWeatherHero(FarmWeather w) => ClipRRect(
+    borderRadius: BorderRadius.circular(28),
+    child: SizedBox(
+      height: 365,
+      child: Stack(fit: StackFit.expand, children: [
+        FarmLandscape(isDay: w.isDay, weatherCode: w.weatherCode, height: 365, borderRadius: 0, showTag: false),
+        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.center,
+          colors: [Colors.white.withValues(alpha: .34), Colors.transparent],
+        ))),
+        Positioned(left: 15, right: 15, top: 15, child: Row(children: [
+          _heroAction(Icons.arrow_back_rounded, 'Overview', () => _navigateTo('Overview', _overviewKey)),
+          const Spacer(),
+          InkWell(
+            onTap: () => setState(() => _showSearch = !_showSearch),
+            borderRadius: BorderRadius.circular(30),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 190),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .94), borderRadius: BorderRadius.circular(30)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.location_on, color: green, size: 15),
+                const SizedBox(width: 5),
+                Flexible(child: Text('${w.location} Farm', overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w800))),
+              ]),
+            ),
+          ),
+          const Spacer(),
+          _heroAction(Icons.refresh_rounded, 'Refresh weather', _refreshWeather),
+        ])),
+        Positioned(left: 22, top: 83, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${w.temperature.round()}°', style: const TextStyle(color: Color(0xFF17362D), fontSize: 62, height: 1, fontWeight: FontWeight.w900, letterSpacing: -4, shadows: [Shadow(color: Colors.white70, blurRadius: 10)])),
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text('°C', style: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w700))),
+          ]),
+          Text(w.condition, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800, shadows: [Shadow(color: Colors.white70, blurRadius: 8)])),
+        ])),
+        Positioned(left: 16, right: 16, bottom: 16, child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(18)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _sceneWeatherIcon(Icons.wb_sunny_outlined, 'Sunny'),
+            _sceneWeatherIcon(Icons.cloud_outlined, 'Clouds'),
+            _sceneWeatherIcon(Icons.air_rounded, 'Breeze'),
+            _sceneWeatherIcon(Icons.water_drop_outlined, 'Rain'),
+          ]),
+        )),
+      ]),
+    ),
+  );
+
+  Widget _heroAction(IconData icon, String tooltip, VoidCallback action) => Material(
+    color: Colors.white.withValues(alpha: .94), shape: const CircleBorder(),
+    child: IconButton(onPressed: action, tooltip: tooltip, icon: Icon(icon, color: ink, size: 19), visualDensity: VisualDensity.compact),
+  );
+
+  Widget _sceneWeatherIcon(IconData icon, String label) => Column(mainAxisSize: MainAxisSize.min, children: [
+    Icon(icon, color: green, size: 18), const SizedBox(height: 3),
+    Text(label, style: const TextStyle(color: ink, fontSize: 9, fontWeight: FontWeight.w600)),
+  ]);
+
+  Future<void> _refreshWeather() async {
+    if (_weather == null || _loading) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final locations = await _service.searchLocations(_weather!.location);
+      if (locations.isEmpty) throw Exception('Could not refresh this location.');
+      final result = await _service.fetchWeather(locations.first);
+      if (!mounted) return;
+      setState(() { _weather = result; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = e.toString().replaceFirst('Exception: ', ''); });
+    }
+  }
+
+  Widget _forecastSection(FarmWeather w, bool compact) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
       KeyedSubtree(key: _forecastKey, child: Row(children: [
         const Expanded(child: Text('7-day outlook', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w900))),
         const Text('Temperature · Rain chance', style: TextStyle(color: muted, fontSize: 11)),
-      ])), 
+      ])),
       const SizedBox(height: 13),
       SizedBox(height: 160, child: ListView.separated(
         scrollDirection: Axis.horizontal,
@@ -288,10 +407,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         separatorBuilder: (_, __) => const SizedBox(width: 9),
         itemBuilder: (_, i) => ForecastCard(forecast: w.daily[i], isToday: i == 0),
       )),
-      const SizedBox(height: 18),
-      KeyedSubtree(key: _insightsKey, child: _fieldNote(w)),
-    ]);
-  }
+    ],
+  );
 
   Widget _currentWeather(FarmWeather w) => Container(
     padding: const EdgeInsets.all(22),
