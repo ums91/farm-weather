@@ -25,6 +25,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _showSearch = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadDefaultWeather();
+  }
+
+  Future<void> _loadDefaultWeather() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final locations = await _service.searchLocations('Srinagar');
+      if (locations.isEmpty) {
+        throw Exception('Could not find Srinagar. Please choose a location.');
+      }
+      final location = locations.firstWhere(
+        (item) => item.name.toLowerCase() == 'srinagar',
+        orElse: () => locations.first,
+      );
+      final result = await _service.fetchWeather(location);
+      if (!mounted) return;
+      setState(() {
+        _weather = result;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -49,7 +84,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 760;
+    final compact = width < 1000;
     return Scaffold(
       body: SafeArea(
         child: Center(
