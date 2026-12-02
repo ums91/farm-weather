@@ -2,23 +2,26 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class FarmLandscape extends StatelessWidget {
-  const FarmLandscape({super.key, required this.isDay, required this.weatherCode});
+  const FarmLandscape({super.key, required this.isDay, required this.weatherCode, this.height = 255, this.borderRadius = 22, this.showTag = true});
   final bool isDay;
   final int weatherCode;
+  final double height;
+  final double borderRadius;
+  final bool showTag;
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(borderRadius),
       child: SizedBox(
-        height: 255,
+        height: height,
         width: double.infinity,
         child: CustomPaint(
           painter: _FarmPainter(isDay: isDay, weatherCode: weatherCode),
-          child: const Stack(
+          child: Stack(
             children: [
-              Positioned(left: 22, top: 18, child: _LandscapeTag()),
-              Positioned(right: 20, bottom: 18, child: _LandscapeCredit()),
+              if (showTag) const Positioned(left: 22, top: 18, child: _LandscapeTag()),
+              if (showTag) const Positioned(right: 20, bottom: 18, child: _LandscapeCredit()),
             ],
           ),
         ),
