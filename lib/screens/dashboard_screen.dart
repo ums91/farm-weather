@@ -111,7 +111,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   controller: _scrollController,
                   padding: EdgeInsets.fromLTRB(compact ? 16 : 34, 22, compact ? 16 : 34, 36),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    KeyedSubtree(key: _overviewKey, child: _intro(compact)),
+                    if (!compact) KeyedSubtree(key: _overviewKey, child: _intro(compact)),
                     if (_showSearch) _searchBox(),
                     if (_error != null) _errorBox(),
                     if (_loading) const LinearProgressIndicator(minHeight: 2, color: green),
