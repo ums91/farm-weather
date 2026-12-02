@@ -281,7 +281,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Text(w.condition, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
       Text('Feels like ${w.feelsLike.round()}°C', style: const TextStyle(color: Color(0xFFD0DED1), fontSize: 12)),
-      const Spacer(),
+      const SizedBox(height: 12),
       const Divider(color: Color(0x557FA18A)),
       Row(children: [
         const Icon(Icons.update, color: Color(0xFFC4D6C4), size: 14),
