@@ -371,7 +371,7 @@ class _FarmMapPainter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(207,138,130,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
     // Corn rows near top-right margin.
     _plot(canvas,const Rect.fromLTWH(207,178,136,8),'Corn Field');
-    for(int i=0;i<7;i++){final x=214.0+i*18;canvas.drawLine(Offset(x,179),Offset(x,186),Paint()..color=const Color(0xFF5C8C3E)..strokeWidth:3);}
+    for(int i=0;i<7;i++){final x=214.0+i*18;canvas.drawLine(Offset(x,179),Offset(x,186),Paint()..color=const Color(0xFF5C8C3E)..strokeWidth=3);}
     // Barn/paddock on left-bottom edge.
     _plot(canvas,const Rect.fromLTWH(18,126,145,20),'Animal Area');
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(27,127,55,17),const Radius.circular(3)),Paint()..color=const Color(0xFFB75C45));
@@ -389,7 +389,7 @@ class _FarmMapPainter extends CustomPainter {
   }
   void _plot(Canvas c,Rect r,String zone){c.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0,3)),const Radius.circular(8)),_shadow);c.drawRRect(RRect.fromRectAndRadius(r,const Radius.circular(8)),_edge);c.drawRRect(RRect.fromRectAndRadius(r.deflate(3),const Radius.circular(6)),_soil);}
   void _cropRows(Canvas c,Rect r,{required int rows,required int plants,required int kind}){
-    for(int row=0;row<rows;row++){final y=r.top+8+row*(r.height-16)/(rows-1);c.drawLine(Offset(r.left+3,y),Offset(r.right-3,y),Paint()..color=const Color(0xFFB99A70)..strokeWidth:2);}
+    for(int row=0;row<rows;row++){final y=r.top+8+row*(r.height-16)/(rows-1);c.drawLine(Offset(r.left+3,y),Offset(r.right-3,y),Paint()..color=const Color(0xFFB99A70)..strokeWidth=2);}
     for(int row=0;row<rows;row++){for(int col=0;col<plants;col++){final x=r.left+8+col*(r.width-16)/(plants-1);final y=r.top+8+row*(r.height-16)/(rows-1);if(kind==0){c.drawCircle(Offset(x,y),3.5,_leaf);c.drawCircle(Offset(x-1,y-1),1.5,_lightLeaf);c.drawCircle(Offset(x+2,y+2),1.5,Paint()..color=const Color(0xFFCE684D));}else{c.drawCircle(Offset(x,y),3.1,_lightLeaf);c.drawCircle(Offset(x-2,y+1),1.5,_leaf);}}}
   }
   void _tree(Canvas c,double x,double y,{double r=8}){c.drawCircle(Offset(x+2,y+3),r+1,_shadow);c.drawCircle(Offset(x,y),r,_edge);c.drawCircle(Offset(x-2,y-2),r*.7,_lightLeaf);}
