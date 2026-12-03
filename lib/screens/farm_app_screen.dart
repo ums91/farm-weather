@@ -19,6 +19,7 @@ class FarmAppScreen extends StatefulWidget {
 
 class _FarmAppScreenState extends State<FarmAppScreen> {
   int tab = 0;
+  String selectedZone = 'Tomato Field';
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
   FarmSimulation? farm;
@@ -152,28 +153,83 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
   Widget _stat(String value, String label, IconData icon) => _cardBox(padding: 10, child: Column(children: [Icon(icon, color: green), const SizedBox(height: 5), Text(value, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)), Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 8))]));
   Widget _cardBox({required Widget child, double padding = 14}) => Container(width: double.infinity, padding: EdgeInsets.all(padding), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE8DE))), child: child);
 
+  static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','Animal Area','Water Tank','Storage'];
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading('My Farm', 'Green Valley Farm · 12.5 ha'),
-    const SizedBox(height: 14),
-    _farmMap(),
-    const SizedBox(height: 14),
-    _section('Fields & crops', trailing: TextButton.icon(onPressed: _addCrop, icon: const Icon(Icons.add, size: 16), label: const Text('Plant'))),
-    ...farm!.crops.map((c) => _cropTile(c, compact: true)),
     const SizedBox(height: 12),
-    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Water tank', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 15)),
-      const SizedBox(height: 5), Text('${farm!.waterLitres.round()} litres available', style: const TextStyle(color: muted, fontSize: 10)),
-      const SizedBox(height: 8), LinearProgressIndicator(value: (farm!.waterLitres / 10000).clamp(0,1), minHeight: 8, color: const Color(0xFF4B9AB5), backgroundColor: const Color(0xFFE5ECEB)),
-      const SizedBox(height: 10), Row(children:[Expanded(child:FilledButton.icon(onPressed:_waterFirstCrop,icon:const Icon(Icons.water_drop),label:const Text('Water a field'),style:FilledButton.styleFrom(backgroundColor:forest))),const SizedBox(width:8),OutlinedButton(onPressed:_refillWater,child:const Text('Refill +1,000 L',style:TextStyle(fontSize:10))) ]),
-    ])),
+    SizedBox(height: 38, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _zones.length, separatorBuilder: (_,__)=>const SizedBox(width:7), itemBuilder:(context,i){
+      final name=_zones[i]; final active=selectedZone==name;
+      return ChoiceChip(label:Text(name,style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,color:active?Colors.white:forest)),selected:active,onSelected:(_)=>setState(()=>selectedZone=name),selectedColor:forest,backgroundColor:card,side:BorderSide(color:active?forest:const Color(0xFFE4E6DC)),showCheckmark:false,padding:const EdgeInsets.symmetric(horizontal:5));
+    })),
+    const SizedBox(height: 10),
+    _farmMap(),
+    const SizedBox(height: 12),
+    _zoneDetail(),
+    const SizedBox(height: 15),
+    _section('Explore your farm', trailing: TextButton(onPressed:()=>setState(()=>tab=3),child:const Text('All crops'))),
+    const SizedBox(height: 8),
+    Row(children:[
+      Expanded(child:_exploreTile(Icons.eco,'My Crops','${farm!.crops.length} growing',()=>setState(()=>tab=3))),
+      const SizedBox(width:8),
+      Expanded(child:_exploreTile(Icons.pets,'Livestock','${farm!.animals.length} animals',()=>setState(()=>tab=2))),
+    ]),
+    const SizedBox(height:8),
+    Row(children:[
+      Expanded(child:_exploreTile(Icons.water_drop,'Watering','${farm!.waterLitres.round()} L left',_waterFirstCrop)),
+      const SizedBox(width:8),
+      Expanded(child:_exploreTile(Icons.wb_sunny,'Weather',weather==null?'Loading':'${weather!.temperature.round()}°C · ${weather!.humidity}%',()=>setState(()=>tab=0))),
+    ]),
   ]));
 
-  Widget _farmMap() => Container(height: 205, decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: const LinearGradient(colors: [Color(0xFF9FBD80), Color(0xFF6D9A62)])), child: Stack(children: [
-    Positioned.fill(child: CustomPaint(painter: _MapPainter())),
-    _mapPin(.18,.24,'Farmhouse',Icons.home), _mapPin(.68,.22,'Crop fields',Icons.grass), _mapPin(.2,.72,'Livestock',Icons.pets), _mapPin(.72,.72,'Water tank',Icons.water_drop),
-    const Positioned(left: 12, top: 10, child: Text('GREEN VALLEY FARM MAP', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
-  ]));
-  Widget _mapPin(double x,double y,String label,IconData icon) => Positioned(left: x*MediaQuery.of(context).size.width*.82, top: y*205, child: GestureDetector(onTap: () => setState(() => tab = label == 'Livestock' ? 2 : 3), child: Column(children: [Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:.15), blurRadius: 5)]), child: Icon(icon, color: forest, size: 18)), const SizedBox(height: 3), Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black54, blurRadius: 3)]))])));
+  Widget _farmMap() => LayoutBuilder(builder:(context,constraints){
+    final w=constraints.maxWidth;
+    return Container(height:330,width:double.infinity,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFD7DDCC)),boxShadow:[BoxShadow(color:forest.withValues(alpha:.08),blurRadius:12,offset:const Offset(0,5))]),child:Stack(children:[
+      Positioned.fill(child:GestureDetector(
+        behavior:HitTestBehavior.opaque,
+        onTapUp:(details){
+          final x=details.localPosition.dx/w, y=details.localPosition.dy/330;
+          String zone='Overview';
+          if(x>.29&&x<.69&&y>.12&&y<.42) zone='Farmhouse';
+          else if(x<.46&&y>.48&&y<.77) zone='Tomato Field';
+          else if(x>=.46&&x<.78&&y>.48&&y<.77) zone='Vegetable Field';
+          else if(x>=.77&&y>.4&&y<.79) zone='Corn Field';
+          else if(x<.3&&y>.78) zone='Animal Area';
+          else if(x>.72&&y<.32) zone='Water Tank';
+          else if(x>.72&&y>.8) zone='Storage';
+          setState(()=>selectedZone=zone);
+        },
+        child:CustomPaint(painter:_FarmMapPainter(selected:selectedZone),size:Size.infinite),
+      )),
+      Positioned(left:12,top:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.9),borderRadius:BorderRadius.circular(20)),child:const Text('GREEN VALLEY  ·  12.5 ha',style:TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:.6)))),
+      Positioned(right:10,top:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.9),shape:BoxShape.circle),child:const Icon(Icons.fullscreen,color:forest,size:17))),
+      Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(20)),child:const Row(children:[Icon(Icons.touch_app,color:green,size:13),SizedBox(width:5),Text('Tap a field or building to explore',style:TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w700))]))),
+      Positioned(right:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(20)),child:Text('${_zones.length-1} zones',style:const TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w800)))),
+    ]));
+  });
+
+  Widget _zoneDetail(){
+    final crop = selectedZone=='Tomato Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('tomato'),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Tomatoes',field:'Tomato Field',progress:0,moisture:60,daysToGrow:12)) : selectedZone=='Vegetable Field' ? farm!.crops.firstWhere((c)=>['lettuce','carrots'].any((n)=>c.name.toLowerCase().contains(n)),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Vegetables',field:'Vegetable Field',progress:0,moisture:60,daysToGrow:10)) : selectedZone=='Corn Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('corn'),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Corn',field:'Corn Field',progress:0,moisture:60,daysToGrow:16)) : null;
+    String title=selectedZone,subtitle='Farm zone';
+    IconData icon=Icons.landscape;
+    if(selectedZone=='Overview'){title='Your whole farm';subtitle='12.5 hectares · 7 zones · ${farm!.crops.length} active crops';icon=Icons.map;}
+    if(selectedZone=='Farmhouse'){subtitle='Farmhouse · Main residence';icon=Icons.home;}
+    if(selectedZone=='Animal Area'){subtitle='${farm!.animals.length} animals · ${_avgHealth().round()}% average health';icon=Icons.pets;}
+    if(selectedZone=='Water Tank'){subtitle='${farm!.waterLitres.round()} L stored · Water reserve';icon=Icons.water_drop;}
+    if(selectedZone=='Storage'){subtitle='${farm!.feedKg.round()} kg feed · Farm supplies';icon=Icons.warehouse;}
+    if(crop!=null){subtitle='${crop.name} · ${crop.progress.round()}% growth · ${crop.moisture.round()}% soil moisture';icon=Icons.grass;}
+    return _cardBox(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:const Color(0xFFEAF0E3),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:green)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:15)),Text(subtitle,style:const TextStyle(color:muted,fontSize:9))])),if(crop!=null)Text('${crop.progress.round()}%',style:const TextStyle(color:forest,fontWeight:FontWeight.w900,fontSize:18))]),
+      if(crop!=null)...[const SizedBox(height:11),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:crop.progress/100,minHeight:7,color:green,backgroundColor:const Color(0xFFE7EAE1))),const SizedBox(height:8),Row(children:[_miniValue('Crop health',crop.moisture>35?'Good':'Needs water'),_miniValue('Growth', '${crop.progress.round()}%')])],
+      if(selectedZone=='Animal Area')... [const SizedBox(height:10),Row(children:[Expanded(child:FilledButton(onPressed:()=>setState(()=>tab=2),style:FilledButton.styleFrom(backgroundColor:forest),child:const Text('Open livestock'))),const SizedBox(width:8),OutlinedButton(onPressed:_addAnimal,child:const Text('Raise animal'))])],
+      if(selectedZone=='Water Tank')... [const SizedBox(height:10),LinearProgressIndicator(value:(farm!.waterLitres/10000).clamp(0,1),minHeight:7,color:const Color(0xFF4B9AB5),backgroundColor:const Color(0xFFE5ECEB)),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_waterFirstCrop,icon:const Icon(Icons.water_drop),label:const Text('Smart watering'),style:FilledButton.styleFrom(backgroundColor:forest)))],
+      if(crop!=null)...[const SizedBox(height:10),Row(children:[Expanded(child:OutlinedButton(onPressed:()=>_waterSpecific(crop),child:const Text('Water field'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:()=>_harvest(crop),style:FilledButton.styleFrom(backgroundColor:crop.progress>=100?forest:const Color(0xFF9BA79C)),child:Text(crop.progress>=100?'Harvest':'View crop')))])],
+      if(selectedZone=='Storage')... [const SizedBox(height:10),FilledButton.tonal(onPressed:_restockFeed,child:const Text('Restock feed +50 kg'))],
+      if(selectedZone=='Farmhouse'||selectedZone=='Overview')... [const SizedBox(height:10),TextButton.icon(onPressed:()=>setState(()=>tab=3),icon:const Icon(Icons.explore),label:const Text('Explore farm operations'))],
+    ]));
+  }
+
+  Widget _miniValue(String label,String value)=>Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:muted,fontSize:8)),Text(value,style:const TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:10))]));
+  Widget _exploreTile(IconData icon,String title,String subtitle,VoidCallback action)=>Material(color:card,borderRadius:BorderRadius.circular(14),child:InkWell(onTap:action,borderRadius:BorderRadius.circular(14),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:green,size:21),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w900)),Text(subtitle,style:const TextStyle(color:muted,fontSize:8))])),const Icon(Icons.chevron_right,color:muted,size:17)]))));
 
   Widget _cropTile(FarmCrop crop, {bool compact = false}) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECE8DE))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [Container(width: 36,height:36,decoration:BoxDecoration(color:const Color(0xFFEAF0E3),borderRadius:BorderRadius.circular(11)),child:const Icon(Icons.eco,color:green)), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(crop.name,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:12)),Text('${crop.field} · ${crop.daysToGrow} day growing cycle',style:const TextStyle(color:muted,fontSize:9))])), Text('${crop.progress.round()}%',style:const TextStyle(color:forest,fontWeight:FontWeight.w900))]),
@@ -268,9 +324,73 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
   void _toast(String text){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:forest,behavior:SnackBarBehavior.floating));}
 }
 
-class _MapPainter extends CustomPainter {
+class _FarmMapPainter extends CustomPainter {
+  _FarmMapPainter({required this.selected});
+  final String selected;
+  final _road=Paint()..color=const Color(0xFFB9A985);
+  final _edge=Paint()..color=const Color(0xFF526F48);
+  final _soil=Paint()..color=const Color(0xFF806449);
+  final _leaf=Paint()..color=const Color(0xFF4C8A4E);
+  final _lightLeaf=Paint()..color=const Color(0xFF79A95C);
+  final _water=Paint()..color=const Color(0xFF69B7C7);
+  final _white=Paint()..color=const Color(0xFFF4F0DF);
+  final _roof=Paint()..color=const Color(0xFFB85F48);
+  final _shadow=Paint()..color=const Color(0x330D2A18);
   @override
-  void paint(Canvas canvas,Size s){final p=Paint();p.color=const Color(0xFFB8A47D);canvas.drawRect(Rect.fromLTWH(s.width*.46,0,s.width*.08,s.height),p);canvas.drawRect(Rect.fromLTWH(0,s.height*.45,s.width,s.height*.08),p);for(int r=0;r<4;r++){for(int c=0;c<6;c++){p.color=const Color(0xFF477D48);canvas.drawCircle(Offset(s.width*(.08+c*.055),s.height*(.12+r*.06)),2.5,p);canvas.drawCircle(Offset(s.width*(.59+c*.055),s.height*(.12+r*.06)),2.5,p);}}}
+  void paint(Canvas canvas,Size size){
+    final sx=size.width/360, sy=size.height/330;
+    canvas.save();canvas.scale(sx,sy);
+    final bg=Paint()..shader=const LinearGradient(colors:[Color(0xFF9EBB79),Color(0xFF83A967),Color(0xFF72985D)],begin:Alignment.topLeft,end:Alignment.bottomRight).createShader(const Rect.fromLTWH(0,0,360,330));
+    canvas.drawRect(const Rect.fromLTWH(0,0,360,330),bg);
+    // Perimeter paths and farm lanes.
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(5,5,350,320),const Radius.circular(17)),Paint()..color=const Color(0xFF688D55)..style=PaintingStyle.stroke..strokeWidth=3);
+    canvas.drawRect(const Rect.fromLTWH(0,151,360,23),_road);
+    canvas.drawRect(const Rect.fromLTWH(165,0,23,330),_road);
+    canvas.drawRect(const Rect.fromLTWH(0,151,360,3),Paint()..color=const Color(0xFFD8C9A7));
+    // Farmhouse compound.
+    _plot(canvas,const Rect.fromLTWH(24,22,126,111),'Farmhouse');
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(46,43,80,65),const Radius.circular(5)),_white);
+    canvas.drawRect(const Rect.fromLTWH(52,47,68,55),Paint()..color=const Color(0xFFE5D8B8));
+    final roof=Path()..moveTo(47,62)..lineTo(86,31)..lineTo(125,62)..lineTo(125,67)..lineTo(47,67)..close();canvas.drawPath(roof,_roof);
+    canvas.drawRect(const Rect.fromLTWH(80,78,13,24),Paint()..color=const Color(0xFF79533B));
+    _tree(canvas,32,37);_tree(canvas,139,42);_tree(canvas,35,117);_tree(canvas,139,119);
+    // Water reservoir.
+    _plot(canvas,const Rect.fromLTWH(207,20,128,105),'Water Tank');
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(221,35,99,37),const Radius.circular(13)),_water);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(221,80,99,28),const Radius.circular(10)),Paint()..color=const Color(0xFF4E9EAE));
+    for(int i=0;i<5;i++){canvas.drawLine(Offset(230+i*18,42),Offset(230+i*18,64),Paint()..color=const Color(0x668DE0E8)..strokeWidth=2);}
+    // Crop beds with furrows and individual plants.
+    _plot(canvas,const Rect.fromLTWH(18,188,145,112),'Tomato Field');
+    _cropRows(canvas,const Rect.fromLTWH(27,198,127,92),rows:5,plants:9,kind:0);
+    _plot(canvas,const Rect.fromLTWH(198,188,145,112),'Vegetable Field');
+    _cropRows(canvas,const Rect.fromLTWH(207,198,127,92),rows:6,plants:10,kind:1);
+    // Animal paddock and barn.
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(18,138,132,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(207,138,130,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
+    // Corn rows near top-right margin.
+    _plot(canvas,const Rect.fromLTWH(207,178,136,8),'Corn Field');
+    for(int i=0;i<7;i++){final x=214.0+i*18;canvas.drawLine(Offset(x,179),Offset(x,186),Paint()..color=const Color(0xFF5C8C3E)..strokeWidth:3);}
+    // Barn/paddock on left-bottom edge.
+    _plot(canvas,const Rect.fromLTWH(18,305,145,18),'Animal Area');
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(27,306,55,17),const Radius.circular(3)),Paint()..color=const Color(0xFFB75C45));
+    for(int i=0;i<5;i++){_tree(canvas,100+i*11,314,r:5);}
+    // Storage shed and silo.
+    _plot(canvas,const Rect.fromLTWH(207,305,136,18),'Storage');
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(218,302,42,21),const Radius.circular(3)),Paint()..color=const Color(0xFFD7C69F));
+    canvas.drawCircle(const Offset(293,310),10,Paint()..color=const Color(0xFFDFD5B9));
+    // Decorative orchard trees.
+    for(int i=0;i<4;i++){_tree(canvas,202+i*39,126,r:7);}
+    // Highlight selected map parcel.
+    final rects={'Farmhouse':const Rect.fromLTWH(24,22,126,111),'Water Tank':const Rect.fromLTWH(207,20,128,105),'Tomato Field':const Rect.fromLTWH(18,188,145,112),'Vegetable Field':const Rect.fromLTWH(198,188,145,112),'Corn Field':const Rect.fromLTWH(207,178,136,8),'Animal Area':const Rect.fromLTWH(18,305,145,18),'Storage':const Rect.fromLTWH(207,305,136,18)};
+    if(rects.containsKey(selected)){final r=rects[selected]!;canvas.drawRRect(RRect.fromRectAndRadius(r.inflate(3),const Radius.circular(9)),Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3);}
+    canvas.restore();
+  }
+  void _plot(Canvas c,Rect r,String zone){c.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0,3)),const Radius.circular(8)),_shadow);c.drawRRect(RRect.fromRectAndRadius(r,const Radius.circular(8)),_edge);c.drawRRect(RRect.fromRectAndRadius(r.deflate(3),const Radius.circular(6)),_soil);}
+  void _cropRows(Canvas c,Rect r,{required int rows,required int plants,required int kind}){
+    for(int row=0;row<rows;row++){final y=r.top+8+row*(r.height-16)/(rows-1);c.drawLine(Offset(r.left+3,y),Offset(r.right-3,y),Paint()..color=const Color(0xFFB99A70)..strokeWidth:2);}
+    for(int row=0;row<rows;row++){for(int col=0;col<plants;col++){final x=r.left+8+col*(r.width-16)/(plants-1);final y=r.top+8+row*(r.height-16)/(rows-1);if(kind==0){c.drawCircle(Offset(x,y),3.5,_leaf);c.drawCircle(Offset(x-1,y-1),1.5,_lightLeaf);c.drawCircle(Offset(x+2,y+2),1.5,Paint()..color=const Color(0xFFCE684D));}else{c.drawCircle(Offset(x,y),3.1,_lightLeaf);c.drawCircle(Offset(x-2,y+1),1.5,_leaf);}}}
+  }
+  void _tree(Canvas c,double x,double y,{double r=8}){c.drawCircle(Offset(x+2,y+3),r+1,_shadow);c.drawCircle(Offset(x,y),r,_edge);c.drawCircle(Offset(x-2,y-2),r*.7,_lightLeaf);}
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+  bool shouldRepaint(covariant _FarmMapPainter old)=>old.selected!=selected;
 }
