@@ -247,7 +247,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type s fed successfully');}catch(e){_toast(e.toString());}}
   }
 
-  Future<void> _refillWater() async { setState(()=>farm!.waterLitres=(farm!.waterLitres+1000).clamp(0,10000)); farm!.log('Refilled the water tank with 1,000 L.'); await _save(); _toast('Water tank refilled'); }
+  Future<void> _refillWater() async { setState(()=>farm!.waterLitres=(farm!.waterLitres+1000).clamp(0,10000).toDouble()); farm!.log('Refilled the water tank with 1,000 L.'); await _save(); _toast('Water tank refilled'); }
   Future<void> _restockFeed() async { setState(()=>farm!.feedKg+=50); farm!.log('Restocked 50 kg of animal feed.'); await _save(); _toast('50 kg feed added to storage'); }
 
   Future<void> _addAnimal() async {
