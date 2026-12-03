@@ -346,7 +346,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     SizedBox(width: 62, height: 62, child: Stack(fit: StackFit.expand, children: [
       CircularProgressIndicator(value: double.parse(value.replaceAll('%','')) / 100, strokeWidth: 6, backgroundColor: const Color(0xFFECEDE6), valueColor: AlwaysStoppedAnimation(color)),
       Center(child: Text(value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900))),
-    ]),
+    ])),
     const SizedBox(height: 7), Text(label, style: const TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w700)),
   ]));
 
