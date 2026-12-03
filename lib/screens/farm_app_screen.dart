@@ -164,7 +164,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
       const Text('Water tank', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 15)),
       const SizedBox(height: 5), Text('${farm!.waterLitres.round()} litres available', style: const TextStyle(color: muted, fontSize: 10)),
       const SizedBox(height: 8), LinearProgressIndicator(value: (farm!.waterLitres / 10000).clamp(0,1), minHeight: 8, color: const Color(0xFF4B9AB5), backgroundColor: const Color(0xFFE5ECEB)),
-      const SizedBox(height: 10), Row(children:[Expanded(child:FilledButton.icon(onPressed:_waterCrop,icon:const Icon(Icons.water_drop),label:const Text('Water a field'),style:FilledButton.styleFrom(backgroundColor:forest))),const SizedBox(width:8),OutlinedButton(onPressed:_refillWater,child:const Text('Refill +1,000 L',style:TextStyle(fontSize:10))) ]),
+      const SizedBox(height: 10), Row(children:[Expanded(child:FilledButton.icon(onPressed:_waterFirstCrop,icon:const Icon(Icons.water_drop),label:const Text('Water a field'),style:FilledButton.styleFrom(backgroundColor:forest))),const SizedBox(width:8),OutlinedButton(onPressed:_refillWater,child:const Text('Refill +1,000 L',style:TextStyle(fontSize:10))) ]),
     ])),
   ]));
 
@@ -236,7 +236,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Water ${crop.field}'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Soil moisture: ${crop.moisture.round()}%'),const SizedBox(height:12),Text('${litres.round()} litres'),Slider(value:litres,min:100,max:1200,divisions:22,label:'${litres.round()} L',onChanged:(v)=>setDialog(()=>litres=v)),Text('Tank remaining: ${farm!.waterLitres.round()} L')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Start watering'))])));
     if(ok==true){try{farm!.water(crop,litres);await _save();_toast('Watering completed · ${litres.round()} L used');}catch(e){_toast(e.toString());}}
   }
-  void _waterCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
+  void _waterFirstCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
   Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
 
   Future<void> _feedAnimals(String type) async {
