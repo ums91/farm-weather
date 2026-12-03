@@ -190,14 +190,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
         onTapUp:(details){
           final x=details.localPosition.dx/w, y=details.localPosition.dy/330;
           String zone='Overview';
-          if(x>.29&&x<.69&&y>.12&&y<.42) zone='Farmhouse';
-          else if(x<.46&&y>.48&&y<.77) zone='Tomato Field';
-          else if(x>=.46&&x<.78&&y>.48&&y<.77) zone='Vegetable Field';
-          else if(x>=.77&&y>.4&&y<.79) zone='Corn Field';
-          else if(x<.46&&y>.38&&y<.47) zone='Animal Area';
-          else if(x>.57&&y>.38&&y<.47) zone='Storage';
-          else if(x>.72&&y<.32) zone='Water Tank';
-          else if(x>.77&&y>.48&&y<.77) zone='Corn Field';
+          // Hit regions mirror the actual parcels painted below (normalized 0–1).
+          if(x>.06&&x<.43&&y>.06&&y<.41) zone='Farmhouse';
+          else if(x>.57&&x<.94&&y>.05&&y<.38) zone='Water Tank';
+          else if(x>.04&&x<.46&&y>.56&&y<.93) zone='Tomato Field';
+          else if(x>.54&&x<.96&&y>.57&&y<.93) zone='Vegetable Field';
+          else if(x>.56&&x<.96&&y>.52&&y<.57) zone='Corn Field';
+          else if(x>.04&&x<.46&&y>.37&&y<.46) zone='Animal Area';
+          else if(x>.56&&x<.96&&y>.37&&y<.46) zone='Storage';
           setState(()=>selectedZone=zone);
         },
         child:CustomPaint(painter:_FarmMapPainter(selected:selectedZone),size:Size.infinite),
@@ -210,7 +210,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
   });
 
   Widget _zoneDetail(){
-    final crop = selectedZone=='Tomato Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('tomato'),orElse:()=>_firstCropOrNull ?? FarmCrop(name:'Tomatoes',field:'Tomato Field',progress:0,moisture:60,daysToGrow:12)) : selectedZone=='Vegetable Field' ? farm!.crops.firstWhere((c)=>['lettuce','carrots'].any((n)=>c.name.toLowerCase().contains(n)),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Vegetables',field:'Vegetable Field',progress:0,moisture:60,daysToGrow:10)) : selectedZone=='Corn Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('corn'),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Corn',field:'Corn Field',progress:0,moisture:60,daysToGrow:16)) : null;
+    final fieldCrops = selectedZone=='Tomato Field'
+        ? farm!.crops.where((c)=>c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato'))
+        : selectedZone=='Vegetable Field'
+            ? farm!.crops.where((c)=>['lettuce','carrot','potato','vegetable'].any((n)=>c.name.toLowerCase().contains(n)) || c.field.toLowerCase().contains('vegetable'))
+            : selectedZone=='Corn Field'
+                ? farm!.crops.where((c)=>c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn'))
+                : const <FarmCrop>[];
+    final crop = fieldCrops.firstOrNull;
     String title=selectedZone,subtitle='Farm zone';
     IconData icon=Icons.landscape;
     if(selectedZone=='Overview'){title='Your whole farm';subtitle='12.5 hectares · 7 zones · ${farm!.crops.length} active crops';icon=Icons.map;}
@@ -221,9 +228,33 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     if(crop!=null){subtitle='${crop.name} · ${crop.progress.round()}% growth · ${crop.moisture.round()}% soil moisture';icon=Icons.grass;}
     return _cardBox(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:const Color(0xFFEAF0E3),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:green)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:15)),Text(subtitle,style:const TextStyle(color:muted,fontSize:9))])),if(crop!=null)Text('${crop.progress.round()}%',style:const TextStyle(color:forest,fontWeight:FontWeight.w900,fontSize:18))]),
-      if(crop!=null)...[const SizedBox(height:11),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:crop.progress/100,minHeight:7,color:green,backgroundColor:const Color(0xFFE7EAE1))),const SizedBox(height:8),Row(children:[_miniValue('Crop health',crop.moisture>35?'Good':'Needs water'),_miniValue('Growth', '${crop.progress.round()}%')])],
+      if(crop!=null)...[
+        const SizedBox(height:11),
+        ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:crop.progress/100,minHeight:7,color:green,backgroundColor:const Color(0xFFE7EAE1))),
+        const SizedBox(height:8),
+        Row(children:[
+          _miniValue('Soil moisture', '${crop.moisture.round()}%'),
+          _miniValue('Growth cycle', '${crop.daysToGrow} days'),
+          _miniValue('Est. remaining', '${((100-crop.progress).clamp(0,100)/100*crop.daysToGrow).ceil()} days'),
+        ]),
+      ],
+      if(crop==null && ['Tomato Field','Vegetable Field','Corn Field'].contains(selectedZone))...[
+        const SizedBox(height:10),
+        const Text('This plot is ready for planting. Add a crop to start its growth cycle.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
+        const SizedBox(height:8),
+        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addCrop,icon:const Icon(Icons.add),label:const Text('Plant a crop'),style:FilledButton.styleFrom(backgroundColor:forest))),
+      ],
       if(selectedZone=='Animal Area')... [const SizedBox(height:10),Row(children:[Expanded(child:FilledButton(onPressed:()=>setState(()=>tab=2),style:FilledButton.styleFrom(backgroundColor:forest),child:const Text('Open livestock'))),const SizedBox(width:8),OutlinedButton(onPressed:_addAnimal,child:const Text('Raise animal'))])],
-      if(selectedZone=='Water Tank')... [const SizedBox(height:10),LinearProgressIndicator(value:(farm!.waterLitres/10000).clamp(0,1),minHeight:7,color:const Color(0xFF4B9AB5),backgroundColor:const Color(0xFFE5ECEB)),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_waterFirstCrop,icon:const Icon(Icons.water_drop),label:const Text('Smart watering'),style:FilledButton.styleFrom(backgroundColor:forest)))],
+      if(selectedZone=='Water Tank')... [
+        const SizedBox(height:10),
+        LinearProgressIndicator(value:(farm!.waterLitres/10000).clamp(0,1),minHeight:7,color:const Color(0xFF4B9AB5),backgroundColor:const Color(0xFFE5ECEB)),
+        const SizedBox(height:8),
+        Row(children:[
+          Expanded(child:FilledButton.icon(onPressed:_waterFirstCrop,icon:const Icon(Icons.water_drop),label:const Text('Smart watering'),style:FilledButton.styleFrom(backgroundColor:forest))),
+          const SizedBox(width:8),
+          OutlinedButton(onPressed:_refillWater,child:const Text('Refill +1k L')),
+        ]),
+      ],
       if(crop!=null)...[const SizedBox(height:10),Row(children:[Expanded(child:OutlinedButton(onPressed:()=>_waterSpecific(crop),child:const Text('Water field'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:()=>_harvest(crop),style:FilledButton.styleFrom(backgroundColor:crop.progress>=100?forest:const Color(0xFF9BA79C)),child:Text(crop.progress>=100?'Harvest':'View crop')))])],
       if(selectedZone=='Storage')... [const SizedBox(height:10),FilledButton.tonal(onPressed:_restockFeed,child:const Text('Restock feed +50 kg'))],
       if(selectedZone=='Farmhouse'||selectedZone=='Overview')... [const SizedBox(height:10),TextButton.icon(onPressed:()=>setState(()=>tab=3),icon:const Icon(Icons.explore),label:const Text('Explore farm operations'))],
@@ -414,8 +445,8 @@ class _FarmMapPainter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(18,138,132,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(207,138,130,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
     // Corn rows near top-right margin.
-    _plot(canvas,const Rect.fromLTWH(207,178,136,8),'Corn Field');
-    for(int i=0;i<7;i++){final x=214.0+i*18;canvas.drawLine(Offset(x,179),Offset(x,186),Paint()..color=const Color(0xFF5C8C3E)..strokeWidth=3);}
+    _plot(canvas,const Rect.fromLTWH(207,176,136,12),'Corn Field');
+    for(int i=0;i<7;i++){final x=214.0+i*18;canvas.drawLine(Offset(x,177),Offset(x,187),Paint()..color=const Color(0xFF5C8C3E)..strokeWidth=3);canvas.drawOval(Rect.fromCenter(center:Offset(x-3,180),width:7,height:3),_lightLeaf);canvas.drawOval(Rect.fromCenter(center:Offset(x+3,184),width:7,height:3),_leaf);}
     // Barn/paddock on left-bottom edge.
     _plot(canvas,const Rect.fromLTWH(18,126,145,20),'Animal Area');
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(27,127,55,17),const Radius.circular(3)),Paint()..color=const Color(0xFFB75C45));
@@ -427,7 +458,7 @@ class _FarmMapPainter extends CustomPainter {
     // Decorative orchard trees.
     for(int i=0;i<4;i++){_tree(canvas,202+i*39,126,r:7);}
     // Highlight selected map parcel.
-    final rects={'Farmhouse':const Rect.fromLTWH(24,22,126,111),'Water Tank':const Rect.fromLTWH(207,20,128,105),'Tomato Field':const Rect.fromLTWH(18,188,145,112),'Vegetable Field':const Rect.fromLTWH(198,188,145,112),'Corn Field':const Rect.fromLTWH(207,178,136,8),'Animal Area':const Rect.fromLTWH(18,126,145,20),'Storage':const Rect.fromLTWH(207,126,136,20)};
+    final rects={'Farmhouse':const Rect.fromLTWH(24,22,126,111),'Water Tank':const Rect.fromLTWH(207,20,128,105),'Tomato Field':const Rect.fromLTWH(18,188,145,112),'Vegetable Field':const Rect.fromLTWH(198,188,145,112),'Corn Field':const Rect.fromLTWH(207,176,136,12),'Animal Area':const Rect.fromLTWH(18,126,145,20),'Storage':const Rect.fromLTWH(207,126,136,20)};
     if(rects.containsKey(selected)){final r=rects[selected]!;canvas.drawRRect(RRect.fromRectAndRadius(r.inflate(3),const Radius.circular(9)),Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3);}
     canvas.restore();
   }
