@@ -59,7 +59,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
 
   void _advance() {
     if (farm == null || !mounted) return;
-    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.precipitationProbability ?? 0) > 65);
+    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.daily.first.rainChance ?? 0) > 65);
     setState(() {});
     store.save(farm!);
   }
@@ -164,7 +164,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
       const Text('Water tank', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 15)),
       const SizedBox(height: 5), Text('${farm!.waterLitres.round()} litres available', style: const TextStyle(color: muted, fontSize: 10)),
       const SizedBox(height: 8), LinearProgressIndicator(value: (farm!.waterLitres / 10000).clamp(0,1), minHeight: 8, color: const Color(0xFF4B9AB5), backgroundColor: const Color(0xFFE5ECEB)),
-      const SizedBox(height: 10), SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _waterCrop, icon: const Icon(Icons.water_drop), label: const Text('Water a field'), style: FilledButton.styleFrom(backgroundColor: forest))),
+      const SizedBox(height: 10), Row(children:[Expanded(child:FilledButton.icon(onPressed:_waterCrop,icon:const Icon(Icons.water_drop),label:const Text('Water a field'),style:FilledButton.styleFrom(backgroundColor:forest))),const SizedBox(width:8),OutlinedButton(onPressed:_refillWater,child:const Text('Refill +1,000 L',style:TextStyle(fontSize:10))) ]),
     ])),
   ]));
 
@@ -190,7 +190,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     _section('Your animals', trailing: TextButton.icon(onPressed:_addAnimal,icon:const Icon(Icons.add,size:16),label:const Text('Raise animal'))),
     ...farm!.animals.map(_animalTile),
     const SizedBox(height:10),
-    _cardBox(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Feeding station',style:TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:15)),const SizedBox(height:5),Text('Feed available: ${farm!.feedKg.toStringAsFixed(1)} kg',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:10),Wrap(spacing:7,runSpacing:7,children:['Cow','Chicken','Sheep','Goat'].map((type)=>FilledButton.tonal(onPressed:()=>_feedAnimals(type),child:Text('Feed $type s'))).toList())])),
+    _cardBox(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Feeding station',style:TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:15)),const SizedBox(height:5),Text('Feed available: ${farm!.feedKg.toStringAsFixed(1)} kg',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:10),Wrap(spacing:7,runSpacing:7,children:['Cow','Chicken','Sheep','Goat'].map((type)=>FilledButton.tonal(onPressed:()=>_feedAnimals(type),child:Text('Feed $type s')).toList()),const SizedBox(height:8),Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:_restockFeed,icon:const Icon(Icons.add,size:15),label:const Text('Restock +50 kg')))])),
   ]));
 
   double _avgHealth() => farm!.animals.isEmpty ? 100 : farm!.animals.map((a)=>a.health).reduce((a,b)=>a+b)/farm!.animals.length;
@@ -246,6 +246,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Feed $type s'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text('$count animals will receive feed.'),const SizedBox(height:12),Text('${kg.toStringAsFixed(1)} kg'),Slider(value:kg,min:.5,max:20,divisions:39,onChanged:(v)=>setDialog(()=>kg=v)),Text('Available: ${farm!.feedKg.toStringAsFixed(1)} kg')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Feed animals'))])));
     if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type s fed successfully');}catch(e){_toast(e.toString());}}
   }
+
+  Future<void> _refillWater() async { setState(()=>farm!.waterLitres=(farm!.waterLitres+1000).clamp(0,10000)); farm!.log('Refilled the water tank with 1,000 L.'); await _save(); _toast('Water tank refilled'); }
+  Future<void> _restockFeed() async { setState(()=>farm!.feedKg+=50); farm!.log('Restocked 50 kg of animal feed.'); await _save(); _toast('50 kg feed added to storage'); }
 
   Future<void> _addAnimal() async {
     String type='Cow';
