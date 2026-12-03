@@ -121,6 +121,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
     ...farm!.activity.take(3).map(_activityTile),
   ]));
 
+  FarmCrop? get _firstCropOrNull => farm!.crops.isEmpty ? null : farm!.crops.first;
   double _averageMoisture() => farm!.crops.isEmpty ? 0 : farm!.crops.map((e) => e.moisture).reduce((a,b) => a+b) / farm!.crops.length;
   String _farmTip() {
     if (weather != null && weather!.temperature > 30) return 'It is warm outside. Check field moisture and water crops early in the morning to reduce evaporation.';
@@ -193,9 +194,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
           else if(x<.46&&y>.48&&y<.77) zone='Tomato Field';
           else if(x>=.46&&x<.78&&y>.48&&y<.77) zone='Vegetable Field';
           else if(x>=.77&&y>.4&&y<.79) zone='Corn Field';
-          else if(x<.3&&y>.78) zone='Animal Area';
+          else if(x<.46&&y>.38&&y<.47) zone='Animal Area';
+          else if(x>.57&&y>.38&&y<.47) zone='Storage';
           else if(x>.72&&y<.32) zone='Water Tank';
-          else if(x>.72&&y>.8) zone='Storage';
+          else if(x>.77&&y>.48&&y<.77) zone='Corn Field';
           setState(()=>selectedZone=zone);
         },
         child:CustomPaint(painter:_FarmMapPainter(selected:selectedZone),size:Size.infinite),
@@ -208,7 +210,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
   });
 
   Widget _zoneDetail(){
-    final crop = selectedZone=='Tomato Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('tomato'),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Tomatoes',field:'Tomato Field',progress:0,moisture:60,daysToGrow:12)) : selectedZone=='Vegetable Field' ? farm!.crops.firstWhere((c)=>['lettuce','carrots'].any((n)=>c.name.toLowerCase().contains(n)),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Vegetables',field:'Vegetable Field',progress:0,moisture:60,daysToGrow:10)) : selectedZone=='Corn Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('corn'),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Corn',field:'Corn Field',progress:0,moisture:60,daysToGrow:16)) : null;
+    final crop = selectedZone=='Tomato Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('tomato'),orElse:()=>_firstCropOrNull ?? FarmCrop(name:'Tomatoes',field:'Tomato Field',progress:0,moisture:60,daysToGrow:12)) : selectedZone=='Vegetable Field' ? farm!.crops.firstWhere((c)=>['lettuce','carrots'].any((n)=>c.name.toLowerCase().contains(n)),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Vegetables',field:'Vegetable Field',progress:0,moisture:60,daysToGrow:10)) : selectedZone=='Corn Field' ? farm!.crops.firstWhere((c)=>c.name.toLowerCase().contains('corn'),orElse:()=>farm!.crops.firstOrNull ?? FarmCrop(name:'Corn',field:'Corn Field',progress:0,moisture:60,daysToGrow:16)) : null;
     String title=selectedZone,subtitle='Farm zone';
     IconData icon=Icons.landscape;
     if(selectedZone=='Overview'){title='Your whole farm';subtitle='12.5 hectares · 7 zones · ${farm!.crops.length} active crops';icon=Icons.map;}
@@ -371,17 +373,17 @@ class _FarmMapPainter extends CustomPainter {
     _plot(canvas,const Rect.fromLTWH(207,178,136,8),'Corn Field');
     for(int i=0;i<7;i++){final x=214.0+i*18;canvas.drawLine(Offset(x,179),Offset(x,186),Paint()..color=const Color(0xFF5C8C3E)..strokeWidth:3);}
     // Barn/paddock on left-bottom edge.
-    _plot(canvas,const Rect.fromLTWH(18,305,145,18),'Animal Area');
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(27,306,55,17),const Radius.circular(3)),Paint()..color=const Color(0xFFB75C45));
-    for(int i=0;i<5;i++){_tree(canvas,100+i*11,314,r:5);}
+    _plot(canvas,const Rect.fromLTWH(18,126,145,20),'Animal Area');
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(27,127,55,17),const Radius.circular(3)),Paint()..color=const Color(0xFFB75C45));
+    for(int i=0;i<5;i++){_tree(canvas,100+i*11,136,r:5);}
     // Storage shed and silo.
-    _plot(canvas,const Rect.fromLTWH(207,305,136,18),'Storage');
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(218,302,42,21),const Radius.circular(3)),Paint()..color=const Color(0xFFD7C69F));
-    canvas.drawCircle(const Offset(293,310),10,Paint()..color=const Color(0xFFDFD5B9));
+    _plot(canvas,const Rect.fromLTWH(207,126,136,20),'Storage');
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(218,125,42,20),const Radius.circular(3)),Paint()..color=const Color(0xFFD7C69F));
+    canvas.drawCircle(const Offset(293,135),9,Paint()..color=const Color(0xFFDFD5B9));
     // Decorative orchard trees.
     for(int i=0;i<4;i++){_tree(canvas,202+i*39,126,r:7);}
     // Highlight selected map parcel.
-    final rects={'Farmhouse':const Rect.fromLTWH(24,22,126,111),'Water Tank':const Rect.fromLTWH(207,20,128,105),'Tomato Field':const Rect.fromLTWH(18,188,145,112),'Vegetable Field':const Rect.fromLTWH(198,188,145,112),'Corn Field':const Rect.fromLTWH(207,178,136,8),'Animal Area':const Rect.fromLTWH(18,305,145,18),'Storage':const Rect.fromLTWH(207,305,136,18)};
+    final rects={'Farmhouse':const Rect.fromLTWH(24,22,126,111),'Water Tank':const Rect.fromLTWH(207,20,128,105),'Tomato Field':const Rect.fromLTWH(18,188,145,112),'Vegetable Field':const Rect.fromLTWH(198,188,145,112),'Corn Field':const Rect.fromLTWH(207,178,136,8),'Animal Area':const Rect.fromLTWH(18,126,145,20),'Storage':const Rect.fromLTWH(207,126,136,20)};
     if(rects.containsKey(selected)){final r=rects[selected]!;canvas.drawRRect(RRect.fromRectAndRadius(r.inflate(3),const Radius.circular(9)),Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3);}
     canvas.restore();
   }
