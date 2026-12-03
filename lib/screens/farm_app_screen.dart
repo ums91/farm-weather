@@ -133,14 +133,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
   Widget _weatherHero() => ClipRRect(borderRadius: BorderRadius.circular(22), child: Container(
     height: 190, decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF9BC7C0), Color(0xFF557F5C)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
     child: Stack(children: [
-      Positioned(right: 23, top: 20, child: Icon(Icons.wb_sunny_rounded, size: 68, color: Colors.amber.shade100)),
+      Positioned.fill(child: CustomPaint(painter: _HomeFarmScenePainter())),
+      Positioned(right: 23, top: 20, child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .82), borderRadius: BorderRadius.circular(18)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.wb_sunny_rounded, size: 15, color: Color(0xFFE4A83A)), SizedBox(width: 4), Text('FARM DAY', style: TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .6))]))),
       Positioned(left: 16, top: 15, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(20)), child: const Text('📍 Green Valley · Srinagar', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)))),
       Positioned(left: 17, bottom: 18, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(weather == null ? (weatherLoading ? '…°C' : '24°C') : '${weather!.temperature.round()}°C', style: const TextStyle(color: Colors.white, fontSize: 43, fontWeight: FontWeight.w900, height: 1)),
         const SizedBox(height: 4), Text(weather?.condition ?? (weatherLoading ? 'Checking weather' : 'Fair conditions · demo weather'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
         Text(weatherMessage, style: const TextStyle(color: Colors.white70, fontSize: 9)),
       ])),
-      Positioned(right: 18, bottom: 20, child: const Icon(Icons.agriculture, color: Colors.white70, size: 47)),
     ]),
   ));
 
@@ -326,6 +326,50 @@ class _FarmAppScreenState extends State<FarmAppScreen> {
   void _toast(String text){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:forest,behavior:SnackBarBehavior.floating));}
 }
 
+
+class _HomeFarmScenePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx=size.width/360, sy=size.height/190;
+    canvas.save(); canvas.scale(sx,sy);
+    final sky=Paint()..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFFB7D9D4),Color(0xFF80B7A0)]).createShader(const Rect.fromLTWH(0,0,360,190));
+    canvas.drawRect(const Rect.fromLTWH(0,0,360,190),sky);
+    canvas.drawCircle(const Offset(300,48),22,Paint()..color=const Color(0xFFFFE5A2));
+    final far=Path()..moveTo(0,105)..quadraticBezierTo(65,58,125,100)..quadraticBezierTo(190,48,255,100)..quadraticBezierTo(310,67,360,96)..lineTo(360,190)..lineTo(0,190)..close();
+    canvas.drawPath(far,Paint()..color=const Color(0xFF6F9B70));
+    final near=Path()..moveTo(0,132)..quadraticBezierTo(100,96,180,132)..quadraticBezierTo(270,92,360,130)..lineTo(360,190)..lineTo(0,190)..close();
+    canvas.drawPath(near,Paint()..color=const Color(0xFF477A50));
+    // Small farmhouse and barn roof.
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(226,91,62,45),const Radius.circular(4)),Paint()..color=const Color(0xFFE9D9B8));
+    final roof=Path()..moveTo(218,98)..lineTo(257,68)..lineTo(296,98)..close();
+    canvas.drawPath(roof,Paint()..color=const Color(0xFFB65F49));
+    canvas.drawRect(const Rect.fromLTWH(252,112,13,24),Paint()..color=const Color(0xFF76533B));
+    canvas.drawRect(const Rect.fromLTWH(232,105,12,11),Paint()..color=const Color(0xFF9CC9D0));
+    // Orchard trees.
+    for(final p in [const Offset(205,111),const Offset(310,116),const Offset(330,104),const Offset(190,125)]){
+      canvas.drawRect(Rect.fromLTWH(p.dx-2,p.dy,4,13),Paint()..color=const Color(0xFF75533B));
+      canvas.drawCircle(p,9,Paint()..color=const Color(0xFF315F3C));
+      canvas.drawCircle(Offset(p.dx-3,p.dy-3),6,Paint()..color=const Color(0xFF79A95C));
+    }
+    // Foreground cultivated rows.
+    final rows=Paint()..color=const Color(0xFFB68B55)..strokeWidth=2..strokeCap=StrokeCap.round;
+    for(int i=0;i<7;i++){
+      final y=148+i*8.0;
+      canvas.drawLine(Offset(12,y),Offset(174,y-5),rows);
+      for(int j=0;j<8;j++){
+        final x=20+j*20.0+(i.isEven?0:5);
+        canvas.drawOval(Rect.fromCenter(center:Offset(x,y-3),width:7,height:3),Paint()..color=i.isEven?const Color(0xFFB8D16F):const Color(0xFF8EBC62));
+      }
+    }
+    // Soft clouds.
+    final cloud=Paint()..color=Colors.white.withValues(alpha:.42);
+    canvas.drawCircle(const Offset(62,42),10,cloud);canvas.drawCircle(const Offset(75,38),13,cloud);canvas.drawCircle(const Offset(89,43),9,cloud);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _HomeFarmScenePainter oldDelegate)=>false;
+}
+
 class _FarmMapPainter extends CustomPainter {
   _FarmMapPainter({required this.selected});
   final String selected;
@@ -363,9 +407,9 @@ class _FarmMapPainter extends CustomPainter {
     for(int i=0;i<5;i++){canvas.drawLine(Offset(230+i*18,42),Offset(230+i*18,64),Paint()..color=const Color(0x668DE0E8)..strokeWidth=2);}
     // Crop beds with furrows and individual plants.
     _plot(canvas,const Rect.fromLTWH(18,188,145,112),'Tomato Field');
-    _cropRows(canvas,const Rect.fromLTWH(27,198,127,92),rows:5,plants:9,kind:0);
+    _cropRows(canvas,const Rect.fromLTWH(27,198,127,92),rows:7,plants:12,kind:0);
     _plot(canvas,const Rect.fromLTWH(198,188,145,112),'Vegetable Field');
-    _cropRows(canvas,const Rect.fromLTWH(207,198,127,92),rows:6,plants:10,kind:1);
+    _cropRows(canvas,const Rect.fromLTWH(207,198,127,92),rows:7,plants:12,kind:1);
     // Animal paddock and barn.
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(18,138,132,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(207,138,130,10),const Radius.circular(4)),Paint()..color=const Color(0xFFDAE3BD));
@@ -389,8 +433,28 @@ class _FarmMapPainter extends CustomPainter {
   }
   void _plot(Canvas c,Rect r,String zone){c.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0,3)),const Radius.circular(8)),_shadow);c.drawRRect(RRect.fromRectAndRadius(r,const Radius.circular(8)),_edge);c.drawRRect(RRect.fromRectAndRadius(r.deflate(3),const Radius.circular(6)),_soil);}
   void _cropRows(Canvas c,Rect r,{required int rows,required int plants,required int kind}){
-    for(int row=0;row<rows;row++){final y=r.top+8+row*(r.height-16)/(rows-1);c.drawLine(Offset(r.left+3,y),Offset(r.right-3,y),Paint()..color=const Color(0xFFB99A70)..strokeWidth=2);}
-    for(int row=0;row<rows;row++){for(int col=0;col<plants;col++){final x=r.left+8+col*(r.width-16)/(plants-1);final y=r.top+8+row*(r.height-16)/(rows-1);if(kind==0){c.drawCircle(Offset(x,y),3.5,_leaf);c.drawCircle(Offset(x-1,y-1),1.5,_lightLeaf);c.drawCircle(Offset(x+2,y+2),1.5,Paint()..color=const Color(0xFFCE684D));}else{c.drawCircle(Offset(x,y),3.1,_lightLeaf);c.drawCircle(Offset(x-2,y+1),1.5,_leaf);}}}
+    final furrow=Paint()..color=const Color(0xFFB99A70)..strokeWidth=1.5;
+    final stem=Paint()..color=const Color(0xFF416F3B)..strokeWidth=1.3..strokeCap=StrokeCap.round;
+    final fruit=Paint()..color=const Color(0xFFD95F48);
+    for(int row=0;row<rows;row++){
+      final y=r.top+7+row*(r.height-14)/(rows-1);
+      c.drawLine(Offset(r.left+2,y+3),Offset(r.right-2,y+3),furrow);
+      for(int col=0;col<plants;col++){
+        final x=r.left+7+col*(r.width-14)/(plants-1);
+        final center=Offset(x,y);
+        c.drawLine(Offset(x,y+3),Offset(x,y-2),stem);
+        if(kind==0){
+          c.drawOval(Rect.fromCenter(center:Offset(x-2,y-1),width:5,height:3),_leaf);
+          c.drawOval(Rect.fromCenter(center:Offset(x+2,y-2),width:5,height:3),_lightLeaf);
+          c.drawCircle(Offset(x+1,y+1),1.8,fruit);
+        } else {
+          c.drawOval(Rect.fromCenter(center:Offset(x-2,y-1),width:6,height:3.5),_lightLeaf);
+          c.drawOval(Rect.fromCenter(center:Offset(x+2,y-2),width:6,height:3.5),_leaf);
+          c.drawOval(Rect.fromCenter(center:Offset(x,y-4),width:3,height:5),_lightLeaf);
+        }
+      }
+    }
+    c.drawRRect(RRect.fromRectAndRadius(r.deflate(1),const Radius.circular(4)),Paint()..color=const Color(0x55E7D8B7)..style=PaintingStyle.stroke..strokeWidth=1);
   }
   void _tree(Canvas c,double x,double y,{double r=8}){c.drawCircle(Offset(x+2,y+3),r+1,_shadow);c.drawCircle(Offset(x,y),r,_edge);c.drawCircle(Offset(x-2,y-2),r*.7,_lightLeaf);}
   @override
