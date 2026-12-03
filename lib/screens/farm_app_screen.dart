@@ -1,15 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
-import '../widgets/forecast_card.dart';
+import '../services/farm_simulation.dart';
 
-const _forest = Color(0xFF174D35);
-const _green = Color(0xFF267247);
-const _ink = Color(0xFF26382E);
-const _muted = Color(0xFF879087);
-const _paper = Color(0xFFF5F1E8);
-const _card = Color(0xFFFFFEFA);
+const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
+
+DateTime _istNow() => DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+String _greeting() { final h = _istNow().hour; return h < 12 ? 'Good morning ☀️' : h < 17 ? 'Good afternoon 🌤️' : h < 20 ? 'Good evening 🌇' : 'Good night 🌙'; }
+String _istDate() => DateFormat('EEEE, d MMMM yyyy').format(_istNow());
 
 class FarmAppScreen extends StatefulWidget {
   const FarmAppScreen({super.key});
@@ -18,605 +18,256 @@ class FarmAppScreen extends StatefulWidget {
 }
 
 class _FarmAppScreenState extends State<FarmAppScreen> {
-  int _tab = 0;
-  int _zone = 0;
-  final _weatherService = WeatherService();
-  FarmWeather? _weather;
-  bool _weatherLoading = true;
-  String? _weatherError;
-
-  static const _zones = [
-    ('Farmhouse', Icons.home_work_rounded, 'Main house, equipment shed and farm entrance', 'Good'),
-    ('Corn Field', Icons.grass_rounded, 'North field · Crop: Corn · Growth stage: Vegetative', 'Good'),
-    ('Animal Area', Icons.pets_rounded, '18 cows, 20 chickens, 6 sheep and 4 goats', 'Healthy'),
-    ('Water Tank', Icons.water_drop_rounded, '8,200 L stored · 82% capacity', 'Normal'),
-  ];
+  int tab = 0;
+  final store = FarmSimulationStore();
+  final weatherService = WeatherService();
+  FarmSimulation? farm;
+  FarmWeather? weather;
+  bool loading = true, weatherLoading = true;
+  Timer? ticker;
+  String weatherMessage = 'Fetching live farm weather…';
 
   @override
   void initState() {
     super.initState();
+    _initialize();
     _loadWeather();
+    ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
+  }
+
+  Future<void> _initialize() async {
+    final saved = await store.load();
+    saved.lastTick ??= DateTime.now().toUtc();
+    if (!mounted) return;
+    setState(() { farm = saved; loading = false; });
+    await store.save(saved);
   }
 
   Future<void> _loadWeather() async {
-    setState(() { _weatherLoading = true; _weatherError = null; });
+    setState(() => weatherLoading = true);
     try {
-      final places = await _weatherService.searchLocations('Srinagar');
-      if (places.isEmpty) throw Exception('No weather location found');
+      final places = await weatherService.searchLocations('Srinagar');
       final place = places.firstWhere((p) => p.name.toLowerCase() == 'srinagar', orElse: () => places.first);
-      final result = await _weatherService.fetchWeather(place);
+      final result = await weatherService.fetchWeather(place);
       if (!mounted) return;
-      setState(() { _weather = result; _weatherLoading = false; });
-    } catch (e) {
+      setState(() { weather = result; weatherLoading = false; weatherMessage = 'Live weather · Srinagar'; });
+    } catch (_) {
       if (!mounted) return;
-      setState(() { _weatherLoading = false; _weatherError = 'Weather is temporarily unavailable'; });
+      setState(() { weatherLoading = false; weatherMessage = 'Live weather unavailable · simulation uses mild default conditions'; });
     }
   }
+
+  void _advance() {
+    if (farm == null || !mounted) return;
+    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.precipitationProbability ?? 0) > 65);
+    setState(() {});
+    store.save(farm!);
+  }
+
+  @override
+  void dispose() { ticker?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_homePage(), _farmPage(), _analyticsPage(), _harvestPage(), _profilePage()];
-    return Scaffold(
-      backgroundColor: _paper,
-      body: SafeArea(child: Column(children: [
-        Expanded(child: IndexedStack(index: _tab, children: pages)),
-        _bottomNavigation(),
-      ])),
-    );
+    if (loading || farm == null) return const Scaffold(backgroundColor: paper, body: Center(child: CircularProgressIndicator(color: forest)));
+    final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _profilePage()];
+    return Scaffold(backgroundColor: paper, body: SafeArea(child: Column(children: [
+      Expanded(child: IndexedStack(index: tab, children: pages)),
+      _navigation(),
+    ])));
   }
 
-  Widget _pageScroll(Widget child) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(18, 15, 18, 22),
-    child: child,
-  );
-
-  Widget _topBar(String title, {String? subtitle, Widget? trailing}) => Row(children: [
+  Widget _scroll(Widget child) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(18, 15, 18, 24), child: child);
+  Widget _heading(String title, String subtitle, {Widget? action}) => Row(children: [
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: _ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.8)),
-      if (subtitle != null) ...[
-        const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(color: _muted, fontSize: 11)),
-      ],
+      Text(title, style: const TextStyle(color: ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+      const SizedBox(height: 3), Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
     ])),
-    trailing ?? _circleButton(Icons.notifications_none_rounded, () => _showMessage('No new notifications')),
+    action ?? _iconButton(Icons.notifications_none, () => _toast('You are all caught up')),
   ]);
+  Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 40, height: 40, child: Icon(icon, color: forest, size: 19))));
+  Widget _section(String title, {Widget? trailing}) => Row(children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900))), if (trailing != null) trailing]);
 
-  Widget _circleButton(IconData icon, VoidCallback onTap) => Material(
-    color: _card, shape: const CircleBorder(),
-    child: InkWell(onTap: onTap, customBorder: const CircleBorder(),
-      child: SizedBox(width: 39, height: 39, child: Icon(icon, color: _forest, size: 19))),
-  );
-
-  Widget _homePage() => _pageScroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _topBar('Good morning ☀️', subtitle: 'Thursday, 3 December · Green Valley Farm',
-      trailing: _circleButton(Icons.notifications_none_rounded, () => _showMessage('You are all caught up'))),
-    const SizedBox(height: 17),
-    _weatherHero(),
-    const SizedBox(height: 17),
-    Row(children: [
-      const Expanded(child: Text("Today's conditions", style: TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900))),
-      TextButton(onPressed: _loadWeather, child: const Text('Refresh', style: TextStyle(color: _green, fontSize: 11))),
-    ]),
-    GridView.count(
-      crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.65,
-      children: [
-        _metric('Temperature', _weather == null ? '--' : '${_weather!.temperature.round()}°', Icons.thermostat_rounded, const Color(0xFFE7B65E), 'Feels like ${_weather?.feelsLike.round() ?? '--'}°'),
-        _metric('Humidity', _weather == null ? '--' : '${_weather!.humidity}%', Icons.water_drop_outlined, const Color(0xFF7FAFC4), 'Relative humidity'),
-        _metric('Wind', _weather == null ? '--' : '${_weather!.windSpeed.round()} km/h', Icons.air_rounded, const Color(0xFF86A88A), 'Current wind'),
-        _metric('Rain chance', _weather == null ? '--' : '${_weather!.daily.first.rainChance}%', Icons.cloud_outlined, const Color(0xFF9AB7C7), 'Today'),
-      ],
-    ),
-    const SizedBox(height: 19),
-    _sectionTitle('7-day forecast', 'See details', () => _showMessage('Your 7-day forecast is shown on this screen')),
-    const SizedBox(height: 10),
-    if (_weather != null)
-      SizedBox(height: 145, child: ListView.separated(
-        scrollDirection: Axis.horizontal, itemCount: _weather!.daily.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) => ForecastCard(forecast: _weather!.daily[i], isToday: i == 0),
-      ))
-    else _softNotice(_weatherLoading ? 'Loading local forecast…' : (_weatherError ?? 'Forecast unavailable')),
-    const SizedBox(height: 18),
-    _sectionTitle('Farm at a glance', 'Open farm', () => setState(() => _tab = 1)),
-    const SizedBox(height: 10),
-    Row(children: [
-      Expanded(child: _summaryTile('4', 'Farm zones', Icons.map_outlined)),
-      const SizedBox(width: 9),
-      Expanded(child: _summaryTile('48', 'Animals', Icons.pets_outlined)),
-      const SizedBox(width: 9),
-      Expanded(child: _summaryTile('82%', 'Water level', Icons.water_drop_outlined)),
-    ]),
-    const SizedBox(height: 18),
-    _recommendationCard(),
-  ]));
-
-  Widget _weatherHero() => ClipRRect(
-    borderRadius: BorderRadius.circular(24),
-    child: SizedBox(height: 224, child: Stack(fit: StackFit.expand, children: [
-      const CustomPaint(painter: _WeatherLandscapePainter()),
-      DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Colors.black.withValues(alpha: .03), Colors.black.withValues(alpha: .32)],
-      ))),
-      Positioned(left: 16, top: 15, child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .93), borderRadius: BorderRadius.circular(20)),
-        child: const Row(children: [Icon(Icons.location_on, color: _green, size: 14), SizedBox(width: 4),
-          Text('Green Valley Farm', style: TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w800))]),
-      )),
-      Positioned(right: 15, top: 15, child: _circleButton(Icons.refresh_rounded, _loadWeather)),
-      Positioned(left: 19, bottom: 19, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_weather == null ? (_weatherLoading ? '…°' : '--°') : '${_weather!.temperature.round()}°C',
-          style: const TextStyle(color: Colors.white, fontSize: 46, height: 1, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black26, blurRadius: 8)])),
-        const SizedBox(height: 4),
-        Text(_weather?.condition ?? (_weatherError ?? 'Checking local weather'),
-          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, shadows: [Shadow(color: Colors.black45, blurRadius: 5)])),
-        const SizedBox(height: 3),
-        const Text('Field conditions · Srinagar', style: TextStyle(color: Colors.white70, fontSize: 10)),
-      ])),
-      Positioned(right: 17, bottom: 21, child: const Icon(Icons.wb_sunny_rounded, color: Color(0xFFFFE39B), size: 43)),
-    ])),
-  );
-
-  Widget _metric(String title, String value, IconData icon, Color tint, String note) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Row(children: [
-      Container(width: 35, height: 35, decoration: BoxDecoration(color: tint.withValues(alpha: .22), borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: _forest, size: 18)),
-      const SizedBox(width: 9),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(title, style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900)),
-        Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 8)),
-      ])),
-    ]),
-  );
-
-  Widget _sectionTitle(String title, String action, VoidCallback onTap) => Row(children: [
-    Expanded(child: Text(title, style: const TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900))),
-    TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: _green, fontSize: 10, fontWeight: FontWeight.w800))),
-  ]);
-
-  Widget _summaryTile(String value, String label, IconData icon) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Column(children: [
-      Icon(icon, color: _green, size: 18), const SizedBox(height: 6),
-      Text(value, style: const TextStyle(color: _ink, fontWeight: FontWeight.w900, fontSize: 17)),
-      Text(label, style: const TextStyle(color: _muted, fontSize: 9)),
-    ]),
-  );
-
-  Widget _recommendationCard() => Container(
-    padding: const EdgeInsets.all(15),
-    decoration: BoxDecoration(color: const Color(0xFFE8F0E5), borderRadius: BorderRadius.circular(18)),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Icon(Icons.spa_rounded, color: _green, size: 22), const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Farm recommendation', style: TextStyle(color: _forest, fontSize: 12, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 4),
-        Text(_weather == null ? 'Keep an eye on local conditions before planning irrigation.' : _farmAdvice(),
-          style: const TextStyle(color: Color(0xFF58715E), fontSize: 10, height: 1.45)),
-      ])),
-    ]),
-  );
-
-  String _farmAdvice() {
-    final w = _weather!;
-    if (w.daily.first.rainChance >= 60) return 'Rain is likely today. Check drainage and consider postponing scheduled irrigation.';
-    if (w.windSpeed >= 25) return 'Wind is elevated. Avoid spraying and other wind-sensitive field work.';
-    if (w.temperature >= 30) return 'Warm conditions may increase crop water demand. Check soil moisture during the day.';
-    return 'Conditions look manageable. Check soil moisture and crop stage before your next irrigation cycle.';
-  }
-
-  Widget _farmPage() => _pageScroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _topBar('My Farm', subtitle: 'Green Valley Farm · 12.5 ha',
-      trailing: _circleButton(Icons.tune_rounded, () => _showMessage('Farm settings'))),
-    const SizedBox(height: 14),
-    Wrap(spacing: 7, runSpacing: 7, children: [
-      _zoneChip('Farmhouse', 0, Icons.home_work_outlined),
-      _zoneChip('Corn Field', 1, Icons.grass_rounded),
-      _zoneChip('Animal Area', 2, Icons.pets_rounded),
-      _zoneChip('Water Tank', 3, Icons.water_drop_outlined),
-    ]),
-    const SizedBox(height: 12),
-    _farmMap(),
-    const SizedBox(height: 13),
-    _zoneDetails(),
-    const SizedBox(height: 17),
-    _sectionTitle('Explore', 'View all', () => _showMessage('All farm zones are listed above')),
-    const SizedBox(height: 9),
-    GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 2.5,
-      children: [
-        _exploreButton('My Crops', '4 growing', Icons.eco_outlined, () => setState(() => _zone = 1)),
-        _exploreButton('Livestock', '48 animals', Icons.pets_outlined, () => setState(() { _zone = 2; _tab = 2; })),
-        _exploreButton('Watering', 'Next 7:00 AM', Icons.water_drop_outlined, () => setState(() => _zone = 3)),
-        _exploreButton('Weather', _weather == null ? 'Local forecast' : '${_weather!.condition} · ${_weather!.temperature.round()}°C', Icons.wb_sunny_outlined, () => setState(() => _tab = 0)),
-      ],
-    ),
-  ]));
-
-  Widget _zoneChip(String label, int index, IconData icon) => ChoiceChip(
-    selected: _zone == index, showCheckmark: false, onSelected: (_) => setState(() => _zone = index),
-    avatar: Icon(icon, size: 14, color: _zone == index ? Colors.white : _green),
-    label: Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: _zone == index ? Colors.white : _ink)),
-    selectedColor: _forest, backgroundColor: _card, side: BorderSide(color: _zone == index ? _forest : const Color(0xFFE7E2D7)),
-    shape: const StadiumBorder(),
-  );
-
-  Widget _farmMap() => ClipRRect(
-    borderRadius: BorderRadius.circular(22),
-    child: SizedBox(height: 310, child: Stack(fit: StackFit.expand, children: [
-      const CustomPaint(painter: _FarmMapPainter()),
-      Positioned(left: 10, top: 10, child: _mapLabel('GREEN VALLEY FARM')),
-      Positioned(right: 10, top: 10, child: _circleButton(Icons.fullscreen_rounded, () => _showMessage('Map view selected'))),
-      _mapZone(0, const Alignment(-.55, -.52), const Alignment(-.02, -.06), Icons.home_work_rounded),
-      _mapZone(1, const Alignment(.48, -.55), const Alignment(.98, -.08), Icons.grass_rounded),
-      _mapZone(2, const Alignment(-.55, .53), const Alignment(-.02, .98), Icons.pets_rounded),
-      _mapZone(3, const Alignment(.48, .53), const Alignment(.98, .98), Icons.water_drop_rounded),
-    ])),
-  );
-
-  Widget _mapZone(int index, Alignment begin, Alignment end, IconData icon) => Align(
-    alignment: begin,
-    child: FractionallySizedBox(widthFactor: .46, heightFactor: .44,
-      child: GestureDetector(onTap: () => setState(() => _zone = index),
-        child: AnimatedContainer(duration: const Duration(milliseconds: 180),
-          decoration: BoxDecoration(
-            color: _zone == index ? const Color(0x33518A58) : Colors.transparent,
-            border: Border.all(color: _zone == index ? _forest : Colors.white.withValues(alpha: .8), width: _zone == index ? 2.5 : 1.2),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Center(child: Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), shape: BoxShape.circle),
-            child: Icon(icon, color: _green, size: 19),
-          )),
-        ),
-      ),
-    ),
-  );
-
-  Widget _mapLabel(String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .9), borderRadius: BorderRadius.circular(20)),
-    child: Text(text, style: const TextStyle(color: _forest, fontSize: 8, letterSpacing: 1, fontWeight: FontWeight.w900)),
-  );
-
-  Widget _zoneDetails() {
-    final z = _zones[_zone];
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFECE8DE))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFFE7F0E4), borderRadius: BorderRadius.circular(12)), child: Icon(z.$2, color: _green)),
-          const SizedBox(width: 10),
-          Expanded(child: Text(z.$1, style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w900))),
-          _statusPill(z.$4),
-        ]),
-        const SizedBox(height: 10),
-        Text(z.$3, style: const TextStyle(color: _muted, fontSize: 10)),
-        const SizedBox(height: 12),
-        SizedBox(width: double.infinity, child: FilledButton(
-          onPressed: () => _showMessage('Opening ${z.$1} details'),
-          style: FilledButton.styleFrom(backgroundColor: _forest, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(vertical: 12)),
-          child: const Text('Open details  →', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-        )),
-      ]),
-    );
-  }
-
-  Widget _analyticsPage() => _pageScroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _topBar('Livestock', subtitle: 'Health, feeding and production'),
-    const SizedBox(height: 15),
-    Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFECE8DE))),
-      child: Row(children: [
-        _ringStat('96%', 'Health', const Color(0xFF4D9B70)),
-        _ringStat('82%', 'Feed', const Color(0xFFD7A34D)),
-        _ringStat('91%', 'Production', const Color(0xFF4B91B4)),
-      ]),
-    ),
-    const SizedBox(height: 15),
-    _sectionTitle("Today's feeding", 'View schedule', () => _showMessage('Feeding schedule')),
-    const SizedBox(height: 9),
-    _feedingSchedule(),
-    const SizedBox(height: 17),
-    const Text('Categories', style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900)),
-    const SizedBox(height: 9),
-    GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 2.15,
-      children: [
-        _animalTile('🐄', '18', 'Cows'), _animalTile('🐓', '20', 'Chickens'),
-        _animalTile('🐑', '6', 'Sheep'), _animalTile('🐐', '4', 'Goats'),
-      ]),
-    const SizedBox(height: 17),
-    _sectionTitle('Your animals', 'All animals', () => _showMessage('Animal directory')),
-    const SizedBox(height: 8),
-    _animalRow('Bella', 'Holstein Friesian', 'Cow', '96%'),
-    _animalRow('Cotton', 'Merino', 'Sheep', '95%'),
-    _animalRow('Biscuit', 'Dorset', 'Sheep', '89%'),
-  ]));
-
-  Widget _ringStat(String value, String label, Color color) => Expanded(child: Column(children: [
-    SizedBox(width: 62, height: 62, child: Stack(fit: StackFit.expand, children: [
-      CircularProgressIndicator(value: double.parse(value.replaceAll('%','')) / 100, strokeWidth: 6, backgroundColor: const Color(0xFFECEDE6), valueColor: AlwaysStoppedAnimation(color)),
-      Center(child: Text(value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900))),
-    ])),
-    const SizedBox(height: 7), Text(label, style: const TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w700)),
-  ]));
-
-  Widget _feedingSchedule() => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Row(children: [
-      _feedTime('06:00', 'Hay & silage', true),
-      _feedTime('12:00', 'Grain mix', true),
-      _feedTime('18:00', 'Evening feed', false),
-    ]),
-  );
-
-  Widget _feedTime(String time, String label, bool done) => Expanded(child: Column(children: [
-    Icon(done ? Icons.check_circle : Icons.schedule, color: done ? _green : const Color(0xFFD7A34D), size: 19),
-    const SizedBox(height: 6), Text(time, style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
-    Text(label, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 8)),
-    Text(done ? 'Done' : 'Upcoming', style: TextStyle(color: done ? _green : const Color(0xFFB18438), fontSize: 8, fontWeight: FontWeight.w800)),
-  ]));
-
-  Widget _animalTile(String emoji, String count, String label) => Container(
-    padding: const EdgeInsets.all(11),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Row(children: [
-      Text(emoji, style: const TextStyle(fontSize: 22)), const SizedBox(width: 9),
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(count, style: const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900)),
-        Text(label, style: const TextStyle(color: _muted, fontSize: 9)),
-      ]),
-    ]),
-  );
-
-  Widget _animalRow(String name, String breed, String type, String health) => Container(
-    margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Row(children: [
-      Container(width: 39, height: 39, decoration: BoxDecoration(color: const Color(0xFFE9F0E4), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.pets_rounded, color: _green)),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w900, fontSize: 12)),
-        Text('$breed · $type', style: const TextStyle(color: _muted, fontSize: 9)),
-      ])),
-      _statusPill(health),
-      const Icon(Icons.chevron_right, color: _muted, size: 18),
-    ]),
-  );
-
-  Widget _harvestPage() => _pageScroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _topBar('Harvest', subtitle: 'Crop progress and field operations'),
-    const SizedBox(height: 15),
-    Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _forest, borderRadius: BorderRadius.circular(20)),
-      child: Row(children: [
-        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('THIS SEASON', style: TextStyle(color: Color(0xFFBBD2BF), fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
-          SizedBox(height: 7), Text('4 active crops', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-          SizedBox(height: 4), Text('Your fields are growing well', style: TextStyle(color: Colors.white70, fontSize: 10)),
-        ])),
-        const Icon(Icons.agriculture_rounded, color: Color(0xFFE7D6A7), size: 46),
-      ]),
-    ),
-    const SizedBox(height: 17),
-    _sectionTitle('Crop progress', 'Add crop', () => _showMessage('Add a crop')),
-    const SizedBox(height: 9),
-    _cropCard('Corn', 'North field · 3.2 ha', 0.65, '65%', 'Good'),
-    _cropCard('Wheat', 'East field · 2.8 ha', 0.82, '82%', 'Healthy'),
-    _cropCard('Tomatoes', 'Greenhouse · 0.6 ha', 0.48, '48%', 'Growing'),
-    _cropCard('Potatoes', 'South field · 1.9 ha', 0.34, '34%', 'Growing'),
+  Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _heading(_greeting(), '${_istDate()} · Green Valley Farm'),
     const SizedBox(height: 16),
-    _sectionTitle('Upcoming activities', 'Calendar', () => _showMessage('Harvest calendar')),
+    _weatherHero(),
+    const SizedBox(height: 15),
+    _section("Today's conditions", trailing: TextButton(onPressed: _loadWeather, child: const Text('Refresh'))),
+    GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 1.8, children: [
+      _metric('Temperature', weather == null ? '--' : '${weather!.temperature.round()}°C', Icons.thermostat, 'Live outside temperature'),
+      _metric('Humidity', weather == null ? '--' : '${weather!.humidity}%', Icons.water_drop_outlined, 'Relative humidity'),
+      _metric('Soil moisture', '${_averageMoisture().round()}%', Icons.grass, 'Across active fields'),
+      _metric('Water reserve', '${(farm!.waterLitres / 100).round() / 10}k L', Icons.water, 'Available in tank'),
+    ]),
+    const SizedBox(height: 17),
+    _section('Your farm at a glance'),
     const SizedBox(height: 9),
-    _activity('Tomorrow · 7:00 AM', 'Irrigate north field', Icons.water_drop_outlined),
-    _activity('Friday · 9:30 AM', 'Check corn growth', Icons.grass_rounded),
-    _activity('Saturday · 8:00 AM', 'Greenhouse inspection', Icons.eco_outlined),
-  ]));
-
-  Widget _cropCard(String crop, String location, double progress, String percent, String status) => Container(
-    margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Container(width: 37, height: 37, decoration: BoxDecoration(color: const Color(0xFFEAF0E3), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.grass_rounded, color: _green)),
-        const SizedBox(width: 9),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(crop, style: const TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w900)),
-          Text(location, style: const TextStyle(color: _muted, fontSize: 9)),
-        ])),
-        _statusPill(status),
-      ]),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: const Color(0xFFE9EAE3), valueColor: const AlwaysStoppedAnimation(_green)))),
-        const SizedBox(width: 10), Text(percent, style: const TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w900)),
-      ]),
+    Row(children: [
+      Expanded(child: _stat('${farm!.crops.length}', 'Growing crops', Icons.eco)),
+      const SizedBox(width: 8), Expanded(child: _stat('${farm!.animals.length}', 'Animals', Icons.pets)),
+      const SizedBox(width: 8), Expanded(child: _stat('${farm!.gameHours.floor()}', 'Farm hours', Icons.schedule)),
     ]),
-  );
-
-  Widget _activity(String date, String title, IconData icon) => Container(
-    margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECE8DE))),
-    child: Row(children: [
-      Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFEAF0E3), borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: _green, size: 18)),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w800)),
-        Text(date, style: const TextStyle(color: _muted, fontSize: 9)),
-      ])),
-      const Icon(Icons.chevron_right, color: _muted, size: 18),
-    ]),
-  );
-
-  Widget _profilePage() => _pageScroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _topBar('Profile', subtitle: 'Your farm account and preferences'),
     const SizedBox(height: 17),
-    Container(
-      width: double.infinity, padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFECE8DE))),
-      child: Column(children: [
-        Container(width: 68, height: 68, decoration: const BoxDecoration(color: Color(0xFFE3EDDF), shape: BoxShape.circle), child: const Icon(Icons.person_rounded, color: _forest, size: 35)),
-        const SizedBox(height: 10),
-        const Text('Farm Manager', style: TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900)),
-        const Text('Green Valley Farm', style: TextStyle(color: _muted, fontSize: 10)),
-        const SizedBox(height: 12),
-        _statusPill('Farm owner'),
-      ]),
-    ),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [Icon(Icons.auto_awesome, color: green), SizedBox(width: 8), Text('Farm tip', style: TextStyle(color: forest, fontWeight: FontWeight.w900))]),
+      const SizedBox(height: 7),
+      Text(_farmTip(), style: const TextStyle(color: muted, fontSize: 11, height: 1.5)),
+    ])),
     const SizedBox(height: 17),
-    const Text('Farm settings', style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900)),
+    _section('Recent farm activity'),
     const SizedBox(height: 8),
-    _settingRow(Icons.location_on_outlined, 'Farm location', 'Srinagar, Jammu & Kashmir', () => _showMessage('Farm location settings')),
-    _settingRow(Icons.notifications_outlined, 'Notifications', 'Weather and farm reminders', () => _showMessage('Notification preferences')),
-    _settingRow(Icons.thermostat_outlined, 'Units', 'Celsius · Metric', () => _showMessage('Units: Celsius and metric')),
-    _settingRow(Icons.help_outline_rounded, 'Help & support', 'Guides and contact', () => _showMessage('Help and support')),
-    _settingRow(Icons.info_outline_rounded, 'About FarmWeather', 'Version 1.0.0', () => _showMessage('FarmWeather')),
+    ...farm!.activity.take(3).map(_activityTile),
   ]));
 
-  Widget _settingRow(IconData icon, String title, String subtitle, VoidCallback onTap) => ListTile(
-    onTap: onTap, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-    leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFEAF0E3), borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: _green, size: 18)),
-    title: Text(title, style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w800)),
-    subtitle: Text(subtitle, style: const TextStyle(color: _muted, fontSize: 9)),
-    trailing: const Icon(Icons.chevron_right, color: _muted, size: 18),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    tileColor: _card,
-  );
+  double _averageMoisture() => farm!.crops.isEmpty ? 0 : farm!.crops.map((e) => e.moisture).reduce((a,b) => a+b) / farm!.crops.length;
+  String _farmTip() {
+    if (weather != null && weather!.temperature > 30) return 'It is warm outside. Check field moisture and water crops early in the morning to reduce evaporation.';
+    if (_averageMoisture() < 35) return 'Your fields are getting dry. Open Farm and water crops that need moisture.';
+    if (weather != null && weather!.humidity > 80) return 'Humidity is high. Monitor leaves for signs of fungal disease and avoid overwatering.';
+    return 'Keep soil moisture balanced and feed your animals regularly. Crop growth responds to temperature, humidity and moisture.';
+  }
 
-  Widget _exploreButton(String title, String note, IconData icon, VoidCallback action) => Material(
-    color: _card, borderRadius: BorderRadius.circular(14),
-    child: InkWell(onTap: action, borderRadius: BorderRadius.circular(14),
-      child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
-        Icon(icon, color: _green, size: 18), const SizedBox(width: 8),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(title, style: const TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w900)),
-          Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 8)),
-        ])),
+  Widget _weatherHero() => ClipRRect(borderRadius: BorderRadius.circular(22), child: Container(
+    height: 190, decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF9BC7C0), Color(0xFF557F5C)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+    child: Stack(children: [
+      Positioned(right: 23, top: 20, child: Icon(Icons.wb_sunny_rounded, size: 68, color: Colors.amber.shade100)),
+      Positioned(left: 16, top: 15, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(20)), child: const Text('📍 Green Valley · Srinagar', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)))),
+      Positioned(left: 17, bottom: 18, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(weather == null ? (weatherLoading ? '…°C' : '24°C') : '${weather!.temperature.round()}°C', style: const TextStyle(color: Colors.white, fontSize: 43, fontWeight: FontWeight.w900, height: 1)),
+        const SizedBox(height: 4), Text(weather?.condition ?? (weatherLoading ? 'Checking weather' : 'Fair conditions · demo weather'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+        Text(weatherMessage, style: const TextStyle(color: Colors.white70, fontSize: 9)),
       ])),
-    ),
-  );
+      Positioned(right: 18, bottom: 20, child: const Icon(Icons.agriculture, color: Colors.white70, size: 47)),
+    ]),
+  ));
 
-  Widget _statusPill(String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-    decoration: BoxDecoration(color: const Color(0xFFE7F1E5), borderRadius: BorderRadius.circular(20)),
-    child: Text(label, style: const TextStyle(color: _green, fontSize: 8, fontWeight: FontWeight.w900)),
-  );
+  Widget _metric(String title, String value, IconData icon, String note) => _cardBox(padding: 11, child: Row(children: [
+    Icon(icon, color: green, size: 22), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+      Text(title, style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
+      Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
+      Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 8)),
+    ])),
+  ]));
+  Widget _stat(String value, String label, IconData icon) => _cardBox(padding: 10, child: Column(children: [Icon(icon, color: green), const SizedBox(height: 5), Text(value, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)), Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 8))]));
+  Widget _cardBox({required Widget child, double padding = 14}) => Container(width: double.infinity, padding: EdgeInsets.all(padding), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE8DE))), child: child);
 
-  Widget _softNotice(String text) => Container(
-    width: double.infinity, padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14)),
-    child: Text(text, style: const TextStyle(color: _muted, fontSize: 10)),
-  );
+  Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _heading('My Farm', 'Green Valley Farm · 12.5 ha'),
+    const SizedBox(height: 14),
+    _farmMap(),
+    const SizedBox(height: 14),
+    _section('Fields & crops', trailing: TextButton.icon(onPressed: _addCrop, icon: const Icon(Icons.add, size: 16), label: const Text('Plant'))),
+    ...farm!.crops.map((c) => _cropTile(c, compact: true)),
+    const SizedBox(height: 12),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Water tank', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 15)),
+      const SizedBox(height: 5), Text('${farm!.waterLitres.round()} litres available', style: const TextStyle(color: muted, fontSize: 10)),
+      const SizedBox(height: 8), LinearProgressIndicator(value: (farm!.waterLitres / 10000).clamp(0,1), minHeight: 8, color: const Color(0xFF4B9AB5), backgroundColor: const Color(0xFFE5ECEB)),
+      const SizedBox(height: 10), SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _waterCrop, icon: const Icon(Icons.water_drop), label: const Text('Water a field'), style: FilledButton.styleFrom(backgroundColor: forest))),
+    ])),
+  ]));
 
-  Widget _bottomNavigation() {
-    const items = [
-      (Icons.home_rounded, 'Home'),
-      (Icons.grid_view_rounded, 'Farm'),
-      (Icons.analytics_outlined, 'Analytics'),
-      (Icons.agriculture_outlined, 'Harvest'),
-      (Icons.person_outline_rounded, 'Profile'),
-    ];
-    return Container(
-      decoration: const BoxDecoration(color: _card, border: Border(top: BorderSide(color: Color(0xFFE9E4D9)))),
-      padding: const EdgeInsets.fromLTRB(7, 7, 7, 5),
-      child: Row(children: List.generate(items.length, (i) {
-        final item = items[i];
-        final active = _tab == i;
-        return Expanded(child: InkWell(
-          onTap: () => setState(() => _tab = i),
-          borderRadius: BorderRadius.circular(13),
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(item.$1, color: active ? _forest : const Color(0xFF9AA198), size: 21),
-            const SizedBox(height: 3),
-            Text(item.$2, style: TextStyle(color: active ? _forest : const Color(0xFF9AA198), fontSize: 9, fontWeight: active ? FontWeight.w900 : FontWeight.w600)),
-          ])),
-        ));
-      })),
-    );
+  Widget _farmMap() => Container(height: 205, decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: const LinearGradient(colors: [Color(0xFF9FBD80), Color(0xFF6D9A62)])), child: Stack(children: [
+    Positioned.fill(child: CustomPaint(painter: _MapPainter())),
+    _mapPin(.18,.24,'Farmhouse',Icons.home), _mapPin(.68,.22,'Crop fields',Icons.grass), _mapPin(.2,.72,'Livestock',Icons.pets), _mapPin(.72,.72,'Water tank',Icons.water_drop),
+    const Positioned(left: 12, top: 10, child: Text('GREEN VALLEY FARM MAP', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
+  ]));
+  Widget _mapPin(double x,double y,String label,IconData icon) => Positioned(left: x*MediaQuery.of(context).size.width*.82, top: y*205, child: GestureDetector(onTap: () => setState(() => tab = label == 'Livestock' ? 2 : 3), child: Column(children: [Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:.15), blurRadius: 5)]), child: Icon(icon, color: forest, size: 18)), const SizedBox(height: 3), Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black54, blurRadius: 3)]))])));
+
+  Widget _cropTile(FarmCrop crop, {bool compact = false}) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECE8DE))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [Container(width: 36,height:36,decoration:BoxDecoration(color:const Color(0xFFEAF0E3),borderRadius:BorderRadius.circular(11)),child:const Icon(Icons.eco,color:green)), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(crop.name,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:12)),Text('${crop.field} · ${crop.daysToGrow} day growing cycle',style:const TextStyle(color:muted,fontSize:9))])), Text('${crop.progress.round()}%',style:const TextStyle(color:forest,fontWeight:FontWeight.w900))]),
+    const SizedBox(height:10), ClipRRect(borderRadius:BorderRadius.circular(9),child:LinearProgressIndicator(value:crop.progress/100,minHeight:7,color:green,backgroundColor:const Color(0xFFE8EAE3))),
+    const SizedBox(height:7), Row(children:[Text('Soil moisture ${crop.moisture.round()}%',style:const TextStyle(color:muted,fontSize:9)),const Spacer(),if(crop.progress>=100) const Text('Ready to harvest',style:TextStyle(color:green,fontSize:9,fontWeight:FontWeight.w800))]),
+    if (!compact || true) ...[const SizedBox(height:8), Row(children:[Expanded(child:OutlinedButton(onPressed:()=>_waterSpecific(crop), child:const Text('Water',style:TextStyle(fontSize:10)))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:()=>_harvest(crop),style:FilledButton.styleFrom(backgroundColor:crop.progress>=100?forest:const Color(0xFF9BA79C)),child:Text(crop.progress>=100?'Harvest':'Growing',style:const TextStyle(fontSize:10))))])],
+  ]));
+
+  Widget _livestockPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _heading('Livestock', 'Raise, feed and care for your animals', action: _iconButton(Icons.add, _addAnimal)),
+    const SizedBox(height: 14),
+    Row(children:[Expanded(child:_stat('${farm!.animals.length}','Total animals',Icons.pets)),const SizedBox(width:8),Expanded(child:_stat('${_avgHealth().round()}%','Health',Icons.favorite)),const SizedBox(width:8),Expanded(child:_stat('${farm!.feedKg.round()} kg','Feed stock',Icons.grass))]),
+    const SizedBox(height:16),
+    _section('Your animals', trailing: TextButton.icon(onPressed:_addAnimal,icon:const Icon(Icons.add,size:16),label:const Text('Raise animal'))),
+    ...farm!.animals.map(_animalTile),
+    const SizedBox(height:10),
+    _cardBox(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Feeding station',style:TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:15)),const SizedBox(height:5),Text('Feed available: ${farm!.feedKg.toStringAsFixed(1)} kg',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:10),Wrap(spacing:7,runSpacing:7,children:['Cow','Chicken','Sheep','Goat'].map((type)=>FilledButton.tonal(onPressed:()=>_feedAnimals(type),child:Text('Feed $type s'))).toList())])),
+  ]));
+
+  double _avgHealth() => farm!.animals.isEmpty ? 100 : farm!.animals.map((a)=>a.health).reduce((a,b)=>a+b)/farm!.animals.length;
+  Widget _animalTile(FarmAnimal animal) => Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:card,borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0xFFECE8DE))),child:Row(children:[
+    Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFFEAF0E3),borderRadius:BorderRadius.circular(13)),child:Icon(animal.type=='Cow'?Icons.pets:animal.type=='Chicken'?Icons.egg_alt:Icons.cruelty_free,color:green)),
+    const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(animal.name,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:12)),Text('${animal.breed} · ${animal.type}',style:const TextStyle(color:muted,fontSize:9)),const SizedBox(height:5),Row(children:[Expanded(child:LinearProgressIndicator(value:animal.hunger/100,minHeight:5,color:const Color(0xFFD6A34F),backgroundColor:const Color(0xFFECEAE2))),const SizedBox(width:6),Text('Fed ${animal.hunger.round()}%',style:const TextStyle(color:muted,fontSize:8))])])),const SizedBox(width:8),Text('${animal.health.round()}%\nhealth',textAlign:TextAlign.center,style:const TextStyle(color:green,fontWeight:FontWeight.w900,fontSize:10))
+  ]));
+
+  Widget _cropsPage() => _scroll(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    _heading('Crops & Harvest','Growth is simulated from live weather and soil moisture',action:_iconButton(Icons.add,_addCrop)),
+    const SizedBox(height:14),
+    _cardBox(child:Row(children:[const Icon(Icons.timelapse,color:green,size:30),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Growing season',style:TextStyle(color:ink,fontWeight:FontWeight.w900)),Text('Farm time: ${farm!.gameHours.floor()} hours · 1 real minute = 1 farm hour',style:const TextStyle(color:muted,fontSize:9))]))])),
+    const SizedBox(height:14),_section('Active fields'),
+    const SizedBox(height:8),...farm!.crops.map((c)=>_cropTile(c)),
+    const SizedBox(height:12),_section('Activity log'),
+    const SizedBox(height:8),...farm!.activity.take(15).map(_activityTile),
+  ]));
+
+  Widget _activityTile(String entry) {
+    final parts=entry.split('|'); final msg=parts.length>1?parts.sublist(1).join('|'):entry;
+    String time='Just now'; if(parts.length>1){try{time=DateFormat('d MMM · h:mm a').format(DateTime.parse(parts[0]).toUtc().add(const Duration(hours:5,minutes:30)));}catch(_){}}
+    return Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:card,borderRadius:BorderRadius.circular(13)),child:Row(children:[const Icon(Icons.check_circle_outline,color:green,size:17),const SizedBox(width:8),Expanded(child:Text(msg,style:const TextStyle(color:ink,fontSize:10))),Text(time,style:const TextStyle(color:muted,fontSize:8))]));
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message), behavior: SnackBarBehavior.floating,
-      backgroundColor: _forest, duration: const Duration(seconds: 2),
-    ));
+  Widget _profilePage() => _scroll(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    _heading('Farm Manager','Green Valley Farm · Srinagar, India'),
+    const SizedBox(height:15),
+    _cardBox(child:Column(children:[const CircleAvatar(radius:31,backgroundColor:Color(0xFFE3EDDF),child:Icon(Icons.agriculture,color:forest,size:31)),const SizedBox(height:8),const Text('Green Valley Farm',style:TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:16)),const Text('Simulation mode · IST (UTC+05:30)',style:TextStyle(color:muted,fontSize:10))])),
+    const SizedBox(height:15),_section('Simulation settings'),
+    ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize:10)),trailing:const Icon(Icons.check_circle,color:green)),
+    ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10))),
+    ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize:10)),onTap:_resetFarm),
+    const SizedBox(height:10),const Text('Your progress is saved automatically on this device. The farm continues to advance while the app is open.',style:TextStyle(color:muted,fontSize:10,height:1.5)),
+  ]));
+
+  Widget _navigation() {
+    const items=[(Icons.home_rounded,'Home'),(Icons.grid_view_rounded,'Farm'),(Icons.pets_rounded,'Livestock'),(Icons.agriculture_rounded,'Crops'),(Icons.person_outline,'Profile')];
+    return Container(decoration:const BoxDecoration(color:card,border:Border(top:BorderSide(color:Color(0xFFE9E4D9)))),padding:const EdgeInsets.fromLTRB(5,7,5,5),child:Row(children:List.generate(items.length,(i){final it=items[i];final active=tab==i;return Expanded(child:InkWell(onTap:()=>setState(()=>tab=i),child:Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(it.$1,color:active?forest:muted,size:21),const SizedBox(height:3),Text(it.$2,style:TextStyle(color:active?forest:muted,fontSize:9,fontWeight:active?FontWeight.w900:FontWeight.w600))]))));})));
   }
+
+  Future<void> _waterCrop(FarmCrop crop) async {
+    double litres=350;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Water ${crop.field}'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Soil moisture: ${crop.moisture.round()}%'),const SizedBox(height:12),Text('${litres.round()} litres'),Slider(value:litres,min:100,max:1200,divisions:22,label:'${litres.round()} L',onChanged:(v)=>setDialog(()=>litres=v)),Text('Tank remaining: ${farm!.waterLitres.round()} L')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Start watering'))])));
+    if(ok==true){try{farm!.water(crop,litres);await _save();_toast('Watering completed · ${litres.round()} L used');}catch(e){_toast(e.toString());}}
+  }
+  void _waterCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
+  Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
+
+  Future<void> _feedAnimals(String type) async {
+    final count=farm!.animals.where((a)=>a.type==type).length;
+    if(count==0){_toast('No $type s on your farm yet. Raise one first.');return;}
+    double kg=(count*.8).clamp(.5,20).toDouble();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Feed $type s'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text('$count animals will receive feed.'),const SizedBox(height:12),Text('${kg.toStringAsFixed(1)} kg'),Slider(value:kg,min:.5,max:20,divisions:39,onChanged:(v)=>setDialog(()=>kg=v)),Text('Available: ${farm!.feedKg.toStringAsFixed(1)} kg')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Feed animals'))])));
+    if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type s fed successfully');}catch(e){_toast(e.toString());}}
+  }
+
+  Future<void> _addAnimal() async {
+    String type='Cow';
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Raise an animal'),content:DropdownButtonFormField<String>(value:type,items:['Cow','Chicken','Sheep','Goat'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>type=v??'Cow')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Add to farm'))])));
+    if(ok==true){setState(()=>farm!.addAnimal(type));await _save();_toast('New $type added to your farm');}
+  }
+
+  Future<void> _addCrop() async {
+    String name='Lettuce';
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Plant a crop'),content:DropdownButtonFormField<String>(value:name,items:['Lettuce','Carrots','Potatoes','Tomatoes','Corn','Wheat'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>name=v??'Lettuce')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Plant crop'))])));
+    if(ok==true){setState(()=>farm!.addCrop(name));await _save();_toast('$name planted. Growth has started.');}
+  }
+
+  Future<void> _harvest(FarmCrop crop) async {try{farm!.harvest(crop);setState((){});await _save();_toast('Harvest recorded');}catch(e){_toast(e.toString());}}
+  Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState(()=>farm=fresh);await store.save(fresh);setState(()=>tab=0);}}
+  Future<void> _save() async {setState((){});await store.save(farm!);}
+  void _toast(String text){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:forest,behavior:SnackBarBehavior.floating));}
 }
 
-class _WeatherLandscapePainter extends CustomPainter {
-  const _WeatherLandscapePainter();
+class _MapPainter extends CustomPainter {
   @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height;
-    canvas.drawRect(Offset.zero & s, Paint()..shader = const LinearGradient(
-      colors: [Color(0xFFB9D6D1), Color(0xFFE4DAB5)], begin: Alignment.topCenter, end: Alignment.bottomCenter,
-    ).createShader(Offset.zero & s));
-    canvas.drawCircle(Offset(w * .78, h * .2), 22, Paint()..color = const Color(0xFFFFE4A1));
-    final hill = Paint()..color = const Color(0xFF8BAF78);
-    final p = Path()..moveTo(0,h*.56)..quadraticBezierTo(w*.23,h*.36,w*.48,h*.57)..quadraticBezierTo(w*.78,h*.35,w,h*.55)..lineTo(w,h)..lineTo(0,h)..close();
-    canvas.drawPath(p,hill);
-    canvas.drawRect(Rect.fromLTWH(0,h*.72,w,h*.28),Paint()..color=const Color(0xFF638F56));
-    final rows = Paint()..color=const Color(0xFFB7A16F)..strokeWidth=2;
-    for(var i=0;i<10;i++){final x=w*(.42+i*.07);canvas.drawLine(Offset(x,h*.72),Offset(x-22,h),rows);}
-    final barn=Rect.fromLTWH(w*.25,h*.43,w*.17,h*.27);
-    canvas.drawRect(barn,Paint()..color=const Color(0xFFA95743));
-    final roof=Path()..moveTo(barn.left-5,barn.top+2)..lineTo(barn.center.dx,barn.top-18)..lineTo(barn.right+5,barn.top+2)..close();
-    canvas.drawPath(roof,Paint()..color=const Color(0xFF68453A));
-    canvas.drawRect(Rect.fromLTWH(barn.left+barn.width*.34,barn.top+barn.height*.5,barn.width*.32,barn.height*.5),Paint()..color=const Color(0xFF6D493A));
-    for(final x in [.12,.88]){
-      final p=Offset(w*x,h*.62);
-      canvas.drawRect(Rect.fromCenter(center:p.translate(0,13),width:6,height:26),Paint()..color=const Color(0xFF76573C));
-      canvas.drawCircle(p,18,Paint()..color=const Color(0xFF3D784A));
-      canvas.drawCircle(p.translate(-10,5),12,Paint()..color=const Color(0xFF4D8A52));
-      canvas.drawCircle(p.translate(10,5),12,Paint()..color=const Color(0xFF4D8A52));
-    }
-  }
+  void paint(Canvas canvas,Size s){final p=Paint();p.color=const Color(0xFFB8A47D);canvas.drawRect(Rect.fromLTWH(s.width*.46,0,s.width*.08,s.height),p);canvas.drawRect(Rect.fromLTWH(0,s.height*.45,s.width,s.height*.08),p);for(int r=0;r<4;r++){for(int c=0;c<6;c++){p.color=const Color(0xFF477D48);canvas.drawCircle(Offset(s.width*(.08+c*.055),s.height*(.12+r*.06)),2.5,p);canvas.drawCircle(Offset(s.width*(.59+c*.055),s.height*(.12+r*.06)),2.5,p);}}}
   @override
-  bool shouldRepaint(covariant _WeatherLandscapePainter oldDelegate) => false;
-}
-
-class _FarmMapPainter extends CustomPainter {
-  const _FarmMapPainter();
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w=s.width,h=s.height;
-    canvas.drawRect(Offset.zero & s,Paint()..color=const Color(0xFF78966B));
-    final road=Paint()..color=const Color(0xFFB6A88B);
-    canvas.drawRect(Rect.fromLTWH(w*.47,0,w*.07,h),road);
-    canvas.drawRect(Rect.fromLTWH(0,h*.46,w,h*.08),road);
-    canvas.drawRect(Rect.fromLTWH(w*.06,h*.06,w*.36,h*.34),Paint()..color=const Color(0xFF8AB36F));
-    canvas.drawRect(Rect.fromLTWH(w*.57,h*.06,w*.36,h*.34),Paint()..color=const Color(0xFF8FAF65));
-    canvas.drawRect(Rect.fromLTWH(w*.06,h*.59,w*.36,h*.34),Paint()..color=const Color(0xFF8AB36F));
-    canvas.drawRect(Rect.fromLTWH(w*.57,h*.59,w*.36,h*.34),Paint()..color=const Color(0xFF91B67B));
-    final crop=Paint()..color=const Color(0xFF3E7948)..strokeWidth=2;
-    for(var r=0;r<5;r++){for(var c=0;c<7;c++){
-      canvas.drawCircle(Offset(w*(.09+c*.047),h*(.1+r*.055)),2.5,crop);
-      canvas.drawCircle(Offset(w*(.60+c*.045),h*(.1+r*.055)),2.5,crop);
-      canvas.drawCircle(Offset(w*(.09+c*.047),h*(.63+r*.055)),2.5,crop);
-    }}
-    final barn=Rect.fromLTWH(w*.17,h*.16,w*.13,h*.14);
-    canvas.drawRect(barn,Paint()..color=const Color(0xFFA6503E));
-    final roof=Path()..moveTo(barn.left-4,barn.top+2)..lineTo(barn.center.dx,barn.top-12)..lineTo(barn.right+4,barn.top+2)..close();
-    canvas.drawPath(roof,Paint()..color=const Color(0xFF654238));
-    canvas.drawCircle(Offset(w*.72,h*.75),w*.055,Paint()..color=const Color(0xFF4D9CC1));
-    canvas.drawCircle(Offset(w*.83,h*.75),w*.055,Paint()..color=const Color(0xFF4D9CC1));
-    for(var i=0;i<7;i++){
-      final p=Offset(w*(.13+(i%4)*.07),h*(.69+(i~/4)*.1));
-      canvas.drawCircle(p,4,Paint()..color=const Color(0xFFF0E7D1));
-      canvas.drawCircle(p.translate(-3,-1),2,Paint()..color=const Color(0xFF4A5146));
-    }
-  }
-  @override
-  bool shouldRepaint(covariant _FarmMapPainter oldDelegate)=>false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
 }
