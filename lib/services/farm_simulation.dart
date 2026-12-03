@@ -34,19 +34,19 @@ class FarmSimulation {
     if (lastTick == null) { lastTick = now; return; }
     final elapsed = now.difference(lastTick!).inSeconds / 60.0;
     if (elapsed <= 0) return;
-    final hours = (elapsed * 1.0).clamp(0.0, 24.0); // one real minute advances one farm hour
+    final hours = (elapsed * 1.0).clamp(0.0, 24.0).toDouble(); // one real minute advances one farm hour
     gameHours += hours;
     final heatFactor = temperature < 8 ? .45 : temperature > 36 ? .55 : temperature > 30 ? .82 : 1.0;
     final humidityFactor = humidity < 30 ? .78 : humidity > 85 ? .92 : 1.0;
     for (final crop in crops) {
-      if (raining) crop.moisture = (crop.moisture + hours * .8).clamp(0, 100);
-      crop.moisture = (crop.moisture - hours * (temperature > 28 ? .22 : .12)).clamp(0, 100);
+      if (raining) crop.moisture = (crop.moisture + hours * .8).clamp(0, 100).toDouble();
+      crop.moisture = (crop.moisture - hours * (temperature > 28 ? .22 : .12)).clamp(0, 100).toDouble();
       final waterFactor = crop.moisture < 20 ? .2 : crop.moisture < 35 ? .55 : crop.moisture > 95 ? .85 : 1.0;
-      crop.progress = (crop.progress + (hours / (crop.daysToGrow * 24)) * 100 * heatFactor * humidityFactor * waterFactor).clamp(0, 100);
+      crop.progress = (crop.progress + (hours / (crop.daysToGrow * 24)) * 100 * heatFactor * humidityFactor * waterFactor).clamp(0, 100).toDouble();
     }
     for (final animal in animals) {
-      animal.hunger = (animal.hunger - hours * .7).clamp(0, 100);
-      if (animal.hunger < 20) animal.health = (animal.health - hours * .08).clamp(0, 100);
+      animal.hunger = (animal.hunger - hours * .7).clamp(0, 100).toDouble();
+      if (animal.hunger < 20) animal.health = (animal.health - hours * .08).clamp(0, 100).toDouble();
     }
     lastTick = now;
   }
@@ -54,13 +54,13 @@ class FarmSimulation {
   void water(FarmCrop crop, double litres) {
     if (litres > waterLitres) throw Exception('Not enough water in the tank.');
     waterLitres -= litres;
-    crop.moisture = (crop.moisture + litres / 35).clamp(0, 100);
+    crop.moisture = (crop.moisture + litres / 35).clamp(0, 100).toDouble();
     log('Watered ${crop.field} with ${litres.round()} L.');
   }
   void feed(String type, double kg) {
     if (kg > feedKg) throw Exception('Not enough feed in storage.');
     feedKg -= kg;
-    for (final a in animals.where((a) => a.type == type)) { a.hunger = (a.hunger + kg * 2).clamp(0, 100); a.health = (a.health + .5).clamp(0, 100); }
+    for (final a in animals.where((a) => a.type == type)) { a.hunger = (a.hunger + kg * 2).clamp(0, 100).toDouble(); a.health = (a.health + .5).clamp(0, 100).toDouble(); }
     log('Fed ${type.toLowerCase()}s with ${kg.toStringAsFixed(1)} kg of feed.');
   }
   void addAnimal(String type) {
