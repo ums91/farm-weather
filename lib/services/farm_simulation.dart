@@ -1,0 +1,101 @@
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class FarmCrop {
+  FarmCrop({required this.name, required this.field, required this.progress, required this.moisture, required this.daysToGrow});
+  String name, field;
+  double progress, moisture;
+  int daysToGrow;
+  Map<String, dynamic> toJson() => {'name': name, 'field': field, 'progress': progress, 'moisture': moisture, 'daysToGrow': daysToGrow};
+  factory FarmCrop.fromJson(Map<String, dynamic> j) => FarmCrop(name: j['name'], field: j['field'], progress: (j['progress'] as num).toDouble(), moisture: (j['moisture'] as num).toDouble(), daysToGrow: j['daysToGrow']);
+}
+
+class FarmAnimal {
+  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75});
+  String name, type, breed;
+  double health, hunger;
+  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger};
+  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble());
+}
+
+class FarmSimulation {
+  FarmSimulation({this.gameHours = 0, this.waterLitres = 8200, this.feedKg = 320, this.lastTick, List<FarmCrop>? crops, List<FarmAnimal>? animals, List<String>? activity})
+      : crops = crops ?? [FarmCrop(name: 'Tomatoes', field: 'Greenhouse', progress: 0, moisture: 68, daysToGrow: 12), FarmCrop(name: 'Corn', field: 'North Field', progress: 0, moisture: 61, daysToGrow: 16), FarmCrop(name: 'Wheat', field: 'East Field', progress: 0, moisture: 72, daysToGrow: 20)],
+        animals = animals ?? [FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian'), FarmAnimal(name: 'Daisy', type: 'Cow', breed: 'Jersey'), FarmAnimal(name: 'Clucky', type: 'Chicken', breed: 'Rhode Island Red'), FarmAnimal(name: 'Cotton', type: 'Sheep', breed: 'Merino')],
+        activity = activity ?? ['Your farm journey begins. Welcome to Green Valley Farm!'];
+  double gameHours, waterLitres, feedKg;
+  DateTime? lastTick;
+  List<FarmCrop> crops;
+  List<FarmAnimal> animals;
+  List<String> activity;
+
+  void advance({required double temperature, required int humidity, required bool raining}) {
+    final now = DateTime.now().toUtc();
+    if (lastTick == null) { lastTick = now; return; }
+    final elapsed = now.difference(lastTick!).inSeconds / 60.0;
+    if (elapsed <= 0) return;
+    final hours = (elapsed * 1.0).clamp(0.0, 24.0); // one real minute advances one farm hour
+    gameHours += hours;
+    final heatFactor = temperature < 8 ? .45 : temperature > 36 ? .55 : temperature > 30 ? .82 : 1.0;
+    final humidityFactor = humidity < 30 ? .78 : humidity > 85 ? .92 : 1.0;
+    for (final crop in crops) {
+      if (raining) crop.moisture = (crop.moisture + hours * .8).clamp(0, 100);
+      crop.moisture = (crop.moisture - hours * (temperature > 28 ? .22 : .12)).clamp(0, 100);
+      final waterFactor = crop.moisture < 20 ? .2 : crop.moisture < 35 ? .55 : crop.moisture > 95 ? .85 : 1.0;
+      crop.progress = (crop.progress + (hours / (crop.daysToGrow * 24)) * 100 * heatFactor * humidityFactor * waterFactor).clamp(0, 100);
+    }
+    for (final animal in animals) {
+      animal.hunger = (animal.hunger - hours * .7).clamp(0, 100);
+      if (animal.hunger < 20) animal.health = (animal.health - hours * .08).clamp(0, 100);
+    }
+    lastTick = now;
+  }
+
+  void water(FarmCrop crop, double litres) {
+    if (litres > waterLitres) throw Exception('Not enough water in the tank.');
+    waterLitres -= litres;
+    crop.moisture = (crop.moisture + litres / 35).clamp(0, 100);
+    log('Watered ${crop.field} with ${litres.round()} L.');
+  }
+  void feed(String type, double kg) {
+    if (kg > feedKg) throw Exception('Not enough feed in storage.');
+    feedKg -= kg;
+    for (final a in animals.where((a) => a.type == type)) { a.hunger = (a.hunger + kg * 2).clamp(0, 100); a.health = (a.health + .5).clamp(0, 100); }
+    log('Fed ${type.toLowerCase()}s with ${kg.toStringAsFixed(1)} kg of feed.');
+  }
+  void addAnimal(String type) {
+    final count = animals.where((a) => a.type == type).length + 1;
+    animals.add(FarmAnimal(name: '${type} $count', type: type, breed: 'Farm-raised'));
+    log('Added a new $type to your livestock.');
+  }
+  void addCrop(String name) {
+    const fields = ['West Field', 'South Field', 'Orchard'];
+    final field = fields[crops.length % fields.length];
+    crops.add(FarmCrop(name: name, field: field, progress: 0, moisture: 65, daysToGrow: name == 'Lettuce' ? 8 : 14));
+    log('Planted $name in $field.');
+  }
+  void harvest(FarmCrop crop) {
+    if (crop.progress < 100) throw Exception('This crop is not ready to harvest yet.');
+    crops.remove(crop);
+    log('Harvested ${crop.name} from ${crop.field}. A new planting can begin.');
+  }
+  void log(String entry) { activity.insert(0, '${DateTime.now().toUtc().toIso8601String()}|$entry'); if (activity.length > 80) activity.removeLast(); }
+
+  Map<String, dynamic> toJson() => {'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'lastTick': lastTick?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => e.toJson()).toList(), 'activity': activity};
+  factory FarmSimulation.fromJson(Map<String, dynamic> j) => FarmSimulation(gameHours: (j['gameHours'] as num?)?.toDouble() ?? 0, waterLitres: (j['waterLitres'] as num?)?.toDouble() ?? 8200, feedKg: (j['feedKg'] as num?)?.toDouble() ?? 320, lastTick: j['lastTick'] == null ? null : DateTime.parse(j['lastTick']), crops: (j['crops'] as List).map((e) => FarmCrop.fromJson(Map<String, dynamic>.from(e))).toList(), animals: (j['animals'] as List).map((e) => FarmAnimal.fromJson(Map<String, dynamic>.from(e))).toList(), activity: List<String>.from(j['activity'] ?? []));
+}
+
+class FarmSimulationStore {
+  static const _key = 'green_valley_farm_save_v1';
+  Future<FarmSimulation> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null) return FarmSimulation();
+    try { return FarmSimulation.fromJson(jsonDecode(raw)); } catch (_) { return FarmSimulation(); }
+  }
+  Future<void> save(FarmSimulation farm) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode(farm.toJson()));
+  }
+  Future<void> reset() async { final prefs = await SharedPreferences.getInstance(); await prefs.remove(_key); }
+}
