@@ -901,6 +901,12 @@ class _FarmMapPainter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(46,43,80,65),const Radius.circular(5)),_white);
     canvas.drawRect(const Rect.fromLTWH(52,47,68,55),Paint()..color=const Color(0xFFE5D8B8));
     final roof=Path()..moveTo(47,62)..lineTo(86,31)..lineTo(125,62)..lineTo(125,67)..lineTo(47,67)..close();canvas.drawPath(roof,_roof);
+    // Recessed windows, roof highlight and a cast shadow give the farmhouse depth.
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(49,47,74,57),const Radius.circular(2)),Paint()..color=const Color(0x22704D35));
+    canvas.drawRect(const Rect.fromLTWH(57,73,14,13),Paint()..color=const Color(0xFF8FC4C9));
+    canvas.drawRect(const Rect.fromLTWH(103,73,13,13),Paint()..color=const Color(0xFF8FC4C9));
+    canvas.drawLine(const Offset(48,61),const Offset(86,31),Paint()..color=const Color(0xFFD98B6A)..strokeWidth=2);
+    canvas.drawRect(const Rect.fromLTWH(48,66,78,3),Paint()..color=const Color(0xFF8F483B));
     canvas.drawRect(const Rect.fromLTWH(80,78,13,24),Paint()..color=const Color(0xFF79533B));
     _tree(canvas,32,37);_tree(canvas,139,42);_tree(canvas,35,117);_tree(canvas,139,119);
     // Water reservoir.
@@ -942,27 +948,53 @@ class _FarmMapPainter extends CustomPainter {
     canvas.restore();
   }
   void _drawCow(Canvas c,double x,double y,double step,{double scale=1}) {
-    c.save(); c.translate(x,y); c.scale(scale);
-    c.drawOval(Rect.fromCenter(center:Offset.zero,width:19,height:10),Paint()..color=const Color(0xFFF4EBDD));
-    c.drawCircle(const Offset(9,-1),4.2,Paint()..color=const Color(0xFFE9D9C7));
-    c.drawCircle(const Offset(11,-2),.7,Paint()..color=ink);
-    c.drawOval(const Rect.fromLTWH(-5,-4,6,5),Paint()..color=const Color(0xFF5B5148));
-    final tail=Paint()..color=const Color(0xFF5D5146)..strokeWidth=1.25..strokeCap=StrokeCap.round;
-    c.drawLine(const Offset(-9,-1),Offset(-12-step*1.4,-5+step),tail);
-    c.drawCircle(Offset(-12-step*1.4,-5+step),1.2,Paint()..color=const Color(0xFF5D5146));
+    final bob=math.cos(step*2.2)*.65;
+    c.drawOval(Rect.fromCenter(center:Offset(x,y+7*scale),width:22*scale,height:5*scale),Paint()..color=const Color(0x440D2A18));
+    c.save(); c.translate(x,y-bob); c.scale(scale);
+    final body=Paint()..color=const Color(0xFFF4EBDD);
+    c.drawOval(const Rect.fromLTWH(-10,-5,20,11),body);
+    c.drawOval(const Rect.fromLTWH(-5,-5,6,5),Paint()..color=const Color(0xFF5B5148));
+    c.drawOval(const Rect.fromLTWH(2,-1,5,4),Paint()..color=const Color(0xFF5B5148));
+    c.drawCircle(Offset(9,-1+math.sin(step)*.45),4.2,Paint()..color=const Color(0xFFE9D9C7));
+    c.drawCircle(Offset(11,-2+math.sin(step)*.45),.7,Paint()..color=ink);
     c.drawCircle(const Offset(7,-5),1.8,Paint()..color=const Color(0xFFE9D9C7));
+    final tail=Paint()..color=const Color(0xFF5D5146)..strokeWidth=1.25..strokeCap=StrokeCap.round;
+    final tailX=-12+math.sin(step*1.7)*2;
+    c.drawLine(const Offset(-9,-1),Offset(tailX,-5+math.cos(step*1.7)*2),tail);
+    c.drawCircle(Offset(tailX,-5+math.cos(step*1.7)*2),1.2,Paint()..color=const Color(0xFF5D5146));
     final legs=Paint()..color=const Color(0xFF5D5146)..strokeWidth=1.5..strokeCap=StrokeCap.round;
-    for(int i=0;i<4;i++){final lx=-6+i*4.0;final swing=(i.isEven?step:-step);c.drawLine(Offset(lx,3),Offset(lx+swing,7),legs);}
+    for(int i=0;i<4;i++){
+      final lx=-6+i*4.0;
+      final gait=math.sin(step*2.4+(i.isEven?0:math.pi));
+      c.drawLine(Offset(lx,4),Offset(lx+gait*1.5,8+math.max(0,-gait)*.8),legs);
+    }
     c.restore();
   }
   void _drawChicken(Canvas c,double x,double y,double step){
-    c.save();c.translate(x,y);c.drawOval(Rect.fromCenter(center:Offset.zero,width:8,height:6),Paint()..color=const Color(0xFFFFF5D9));c.drawCircle(const Offset(4,-2),2.5,Paint()..color=const Color(0xFFFFF5D9));c.drawCircle(const Offset(6,-2),.7,Paint()..color=ink);c.drawCircle(const Offset(4,-5),1.3,Paint()..color=const Color(0xFFC95B45));final leg=Paint()..color=const Color(0xFFB87938)..strokeWidth=1;c.drawLine(Offset(-1,2),Offset(-1+step,5),leg);c.drawLine(const Offset(2,2),Offset(2-step,5),leg);c.restore();
+    final peck=(math.sin(step*1.4)+1)*.5;
+    c.drawOval(Rect.fromCenter(center:Offset(x,y+4),width:10,height:3),Paint()..color=const Color(0x330D2A18));
+    c.save();c.translate(x,y+math.sin(step*2)*.6);
+    c.drawOval(Rect.fromCenter(center:Offset.zero,width:8,height:6),Paint()..color=const Color(0xFFFFF5D9));
+    c.drawCircle(Offset(4, -2+peck*1.4),2.5,Paint()..color=const Color(0xFFFFF5D9));
+    c.drawCircle(Offset(6,-2+peck*1.4),.7,Paint()..color=ink);
+    c.drawCircle(Offset(4,-5+peck*1.4),1.3,Paint()..color=const Color(0xFFC95B45));
+    c.drawLine(Offset(6,-1+peck*1.4),Offset(8,-.5+peck*1.4),Paint()..color=const Color(0xFFCE8C37)..strokeWidth:1.2);
+    final leg=Paint()..color=const Color(0xFFB87938)..strokeWidth=1;
+    c.drawLine(Offset(-1,2),Offset(-1+math.sin(step*3),5),leg);
+    c.drawLine(Offset(2,2),Offset(2-math.sin(step*3),5),leg);
+    c.restore();
   }
   void _plot(Canvas c,Rect r,String zone){c.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0,3)),const Radius.circular(8)),_shadow);c.drawRRect(RRect.fromRectAndRadius(r,const Radius.circular(8)),_edge);c.drawRRect(RRect.fromRectAndRadius(r.deflate(3),const Radius.circular(6)),_soil);}
   void _cropRows(Canvas c,Rect r,{required int rows,required int plants,required int kind}){
     final furrow=Paint()..color=const Color(0xFFB99A70)..strokeWidth=1.5;
     final stem=Paint()..color=const Color(0xFF416F3B)..strokeWidth=1.3..strokeCap=StrokeCap.round;
     final fruit=Paint()..color=const Color(0xFFD95F48);
+    // Subtle alternating soil highlights create a raised-bed, isometric feel.
+    for(int band=0;band<rows;band++){
+      final yy=r.top+7+band*(r.height-14)/(rows-1);
+      c.drawLine(Offset(r.left+3,yy+4),Offset(r.right-3,yy+4),Paint()
+        ..color=const Color(0x33704E31)..strokeWidth=3..strokeCap=StrokeCap.round);
+    }
     for(int row=0;row<rows;row++){
       final y=r.top+7+row*(r.height-14)/(rows-1);
       c.drawLine(Offset(r.left+2,y+3),Offset(r.right-2,y+3),furrow);
