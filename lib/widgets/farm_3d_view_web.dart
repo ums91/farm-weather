@@ -4,9 +4,10 @@ import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 
 class Farm3DView extends StatefulWidget {
-  const Farm3DView({super.key, this.height = 330, this.onZoneSelected});
+  const Farm3DView({super.key, this.height = 330, this.onZoneSelected, this.simulationJson});
   final double height;
   final ValueChanged<String>? onZoneSelected;
+  final String? simulationJson;
   @override
   State<Farm3DView> createState() => _Farm3DViewState();
 }
@@ -15,6 +16,14 @@ class _Farm3DViewState extends State<Farm3DView> {
   static int _nextId = 0;
   late final String _viewType;
   StreamSubscription<html.MessageEvent>? _messages;
+  html.IFrameElement? _frame;
+
+  void _sendState() {
+    final state = widget.simulationJson;
+    if (state != null && _frame?.contentWindow != null) {
+      _frame!.contentWindow!.postMessage('farm-state:$state', '*');
+    }
+  }
 
   @override
   void initState() {
@@ -29,6 +38,8 @@ class _Farm3DViewState extends State<Farm3DView> {
         ..style.height = '100%'
         ..style.display = 'block'
         ..allow = 'accelerometer; autoplay; fullscreen; gyroscope; picture-in-picture';
+      _frame = frame;
+      frame.onLoad.listen((_) => _sendState());
       return frame;
     });
     _messages = html.window.onMessage.listen((event) {
@@ -43,6 +54,7 @@ class _Farm3DViewState extends State<Farm3DView> {
   @override
   void didUpdateWidget(covariant Farm3DView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.simulationJson != widget.simulationJson) _sendState();
   }
 
   @override
