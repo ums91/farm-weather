@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
-import '../services/air_quality_service.dart';
 import '../services/farm_simulation.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
@@ -24,12 +23,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String selectedZone = 'Tomato Field';
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
-  final airQualityService = AirQualityService();
   FarmSimulation? farm;
-  AirQualityReading? airQuality;
-  bool airQualityLoading = true;
-  String airQualityMessage = 'Checking Srinagar monitoring stations…';
-  Timer? airQualityTicker;
   FarmWeather? weather;
   bool loading = true, weatherLoading = true;
   Timer? ticker;
@@ -42,8 +36,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ambient = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
     _initialize();
     _loadWeather();
-    _loadAirQuality();
-    airQualityTicker = Timer.periodic(const Duration(minutes: 15), (_) => _loadAirQuality());
     ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
   }
 
@@ -69,45 +61,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     }
   }
 
-  Future<void> _loadAirQuality() async {
-    try {
-      final result = await airQualityService.fetchForCity('Srinagar');
-      if (!mounted) return;
-      setState(() {
-        airQuality = result;
-        airQualityLoading = false;
-        airQualityMessage = result == null
-            ? 'No matching Srinagar station in the latest snapshot'
-            : 'India monitoring network · refreshed hourly';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        airQualityLoading = false;
-        airQualityMessage = airQuality == null
-            ? 'Air-quality data is temporarily unavailable'
-            : 'Showing the last successful reading';
-      });
-    }
-  }
-
-  Color _airQualityColor(String category) {
-    final band = category.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
-    if (band.contains('good')) return const Color(0xFF27834A);
-    if (band.contains('satisfactory')) return const Color(0xFF76A83B);
-    if (band.contains('moderate')) return const Color(0xFFE0A32D);
-    if (band.contains('poor')) return const Color(0xFFE07832);
-    if (band.contains('severe')) return const Color(0xFF9D3E46);
-    if (band.contains('very')) return const Color(0xFFCB5545);
-    return muted;
-  }
-
-  String _airQualityLabel(String category) {
-    final value = category.replaceAll('_', ' ').replaceAll('-', ' ').trim();
-    if (value.isEmpty || value == 'unknown') return 'Unclassified';
-    return value.split(' ').map((part) => part.isEmpty ? part : '${part[0].toUpperCase()}${part.substring(1)}').join(' ');
-  }
-
   void _advance() {
     if (farm == null || !mounted) return;
     farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.daily.first.rainChance ?? 0) > 65);
@@ -116,7 +69,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   @override
-  void dispose() { ticker?.cancel(); airQualityTicker?.cancel(); ambient.dispose(); super.dispose(); }
+  void dispose() { ticker?.cancel(); ambient.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -142,8 +95,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading(_greeting(), '${_istDate()} · Green Valley Farm'),
     const SizedBox(height: 10),
-    _airQualityCard(),
-    const SizedBox(height: 12),
     _weatherHero(),
     const SizedBox(height: 15),
     _section("Today's conditions", trailing: TextButton(onPressed: _loadWeather, child: const Text('Refresh'))),
@@ -182,75 +133,99 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return 'Keep soil moisture balanced and feed your animals regularly. Crop growth responds to temperature, humidity and moisture.';
   }
 
-  Widget _weatherHero() => ClipRRect(borderRadius: BorderRadius.circular(22), child: Container(
-    height: 190, decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF9BC7C0), Color(0xFF557F5C)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
-    child: Stack(children: [
-      Positioned.fill(child: AnimatedBuilder(animation: ambient, builder: (_,__) => CustomPaint(painter: _HomeFarmScenePainter(phase: ambient.value)))), 
-      Positioned(right: 23, top: 20, child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .82), borderRadius: BorderRadius.circular(18)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.wb_sunny_rounded, size: 15, color: Color(0xFFE4A83A)), SizedBox(width: 4), Text('FARM DAY', style: TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .6))]))),
-      Positioned(left: 16, top: 15, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(20)), child: const Text('📍 Green Valley · Srinagar', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)))),
-      Positioned(left: 17, bottom: 18, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(weather == null ? (weatherLoading ? '…°C' : '24°C') : '${weather!.temperature.round()}°C', style: const TextStyle(color: Colors.white, fontSize: 43, fontWeight: FontWeight.w900, height: 1)),
-        const SizedBox(height: 4), Text(weather?.condition ?? (weatherLoading ? 'Checking weather' : 'Fair conditions · demo weather'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-        Text(weatherMessage, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-      ])),
-    ]),
-  ));
-
-  Widget _airQualityCard() {
-    final reading = airQuality;
-    final color = reading == null ? muted : _airQualityColor(reading.category);
-    return _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.air_rounded, color: green, size: 19),
-        const SizedBox(width: 7),
-        const Expanded(child: Text('Air quality · Srinagar', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 13))),
-        IconButton(
-          tooltip: 'Refresh air quality',
-          visualDensity: VisualDensity.compact,
-          onPressed: airQualityLoading ? null : _loadAirQuality,
-          icon: const Icon(Icons.refresh, size: 18, color: forest),
+  Widget _weatherHero() {
+    final code = weather?.weatherCode ?? 0;
+    final day = weather?.isDay ?? true;
+    final label = weather?.condition ?? (weatherLoading ? 'Reading the skies…' : 'Fair conditions · demo weather');
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        height: 224,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF9BC7C0), Color(0xFF557F5C)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
         ),
-      ]),
-      if (reading == null) ...[
-        Row(children: [
-          Icon(airQualityLoading ? Icons.sync : Icons.info_outline, color: muted, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(airQualityLoading ? 'Loading nearby monitoring data…' : airQualityMessage, style: const TextStyle(color: muted, fontSize: 10))),
-        ]),
-      ] else ...[
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Container(
-            width: 76, height: 76,
-            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(17)),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('${reading.aqi}', style: TextStyle(color: color, fontSize: 27, fontWeight: FontWeight.w900, height: 1)),
-              const SizedBox(height: 3),
-              const Text('AQI', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w800)),
+        child: Stack(children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: ambient,
+                builder: (_, __) => CustomPaint(
+                  painter: _HomeFarmScenePainter(
+                    phase: ambient.value,
+                    weatherCode: code,
+                    isDay: day,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 13,
+            top: 13,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .78),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withValues(alpha: .45)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(_weatherIcon(code, day), size: 15, color: forest),
+                const SizedBox(width: 5),
+                Text(
+                  _weatherSceneName(code),
+                  style: const TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7),
+                ),
+              ]),
+            ),
+          ),
+          Positioned(
+            left: 13,
+            top: 13,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .78), borderRadius: BorderRadius.circular(20)),
+              child: const Text('📍 Green Valley · Srinagar', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
+            ),
+          ),
+          Positioned(
+            left: 17,
+            bottom: 15,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                weather == null ? (weatherLoading ? '…°C' : '24°C') : '${weather!.temperature.round()}°C',
+                style: const TextStyle(color: Colors.white, fontSize: 45, fontWeight: FontWeight.w900, height: 1, shadows: [Shadow(color: Color(0x550D2A18), blurRadius: 9, offset: Offset(0, 2))]),
+              ),
+              const SizedBox(height: 4),
+              Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13, shadows: [Shadow(color: Color(0x660D2A18), blurRadius: 6)])),
+              Text(weatherMessage, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600, shadows: [Shadow(color: Color(0x660D2A18), blurRadius: 5)])),
             ]),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(_airQualityLabel(reading.category), style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900))),
-            const SizedBox(height: 6),
-            Text(reading.station, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
-            Text(reading.state.isEmpty ? reading.city : '${reading.city}, ${reading.state}', style: const TextStyle(color: muted, fontSize: 9)),
-          ])),
         ]),
-        const SizedBox(height: 12),
-        Row(children: [
-          _miniValue('PM2.5', reading.pollutants['pm25']?.toStringAsFixed(1) ?? '—'),
-          _miniValue('PM10', reading.pollutants['pm10']?.toStringAsFixed(1) ?? '—'),
-          _miniValue('NO₂', reading.pollutants['no2']?.toStringAsFixed(1) ?? '—'),
-        ]),
-        const SizedBox(height: 8),
-        Text(
-          '${airQualityMessage} · ${reading.updatedAt == null ? 'timestamp unavailable' : 'updated ${DateFormat('h:mm a').format(reading.updatedAt!.toLocal())}'}',
-          style: const TextStyle(color: muted, fontSize: 8),
-        ),
-      ],
-      const SizedBox(height: 5),
-      const Text('Source: OAQ India mirror · CPCB / partner monitoring networks · unofficial, not AQI.in', style: TextStyle(color: muted, fontSize: 8)),
-    ]));
+      ),
+    );
+  }
+
+  IconData _weatherIcon(int code, bool day) {
+    if (!day && code == 0) return Icons.nightlight_round;
+    if (code == 0) return Icons.wb_sunny_rounded;
+    if (code <= 3 || code == 45 || code == 48) return Icons.cloud_rounded;
+    if (code >= 71 && code <= 86) return Icons.ac_unit_rounded;
+    if (code >= 95 || (code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return Icons.water_drop_rounded;
+    return Icons.cloud_rounded;
+  }
+
+  String _weatherSceneName(int code) {
+    if (code == 0) return 'SUNNY';
+    if (code <= 3 || code == 45 || code == 48) return 'CLOUDY';
+    if (code >= 71 && code <= 86) return 'SNOW';
+    if (code >= 95) return 'THUNDER';
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'RAIN';
+    return 'CLOUDY';
   }
 
   Widget _metric(String title, String value, IconData icon, String note) => _cardBox(padding: 11, child: Row(children: [
@@ -468,50 +443,166 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
 
 class _HomeFarmScenePainter extends CustomPainter {
-  _HomeFarmScenePainter({required this.phase});
+  _HomeFarmScenePainter({required this.phase, required this.weatherCode, required this.isDay});
   final double phase;
+  final int weatherCode;
+  final bool isDay;
+
+  bool get _snow => weatherCode >= 71 && weatherCode <= 86;
+  bool get _rain => (weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || weatherCode >= 95;
+  bool get _cloudy => (weatherCode >= 1 && weatherCode <= 3) || weatherCode == 45 || weatherCode == 48;
+  bool get _storm => weatherCode >= 95;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final sx=size.width/360, sy=size.height/190;
-    canvas.save(); canvas.scale(sx,sy);
-    final sky=Paint()..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFFB7D9D4),Color(0xFF80B7A0)]).createShader(const Rect.fromLTWH(0,0,360,190));
-    canvas.drawRect(const Rect.fromLTWH(0,0,360,190),sky);
-    canvas.drawCircle(const Offset(300,48),22+math.sin(phase*math.pi*2)*1.2,Paint()..color=const Color(0xFFFFE5A2));
-    final far=Path()..moveTo(0,105)..quadraticBezierTo(65,58,125,100)..quadraticBezierTo(190,48,255,100)..quadraticBezierTo(310,67,360,96)..lineTo(360,190)..lineTo(0,190)..close();
-    canvas.drawPath(far,Paint()..color=const Color(0xFF6F9B70));
-    final near=Path()..moveTo(0,132)..quadraticBezierTo(100,96,180,132)..quadraticBezierTo(270,92,360,130)..lineTo(360,190)..lineTo(0,190)..close();
-    canvas.drawPath(near,Paint()..color=const Color(0xFF477A50));
-    // Small farmhouse and barn roof.
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(226,91,62,45),const Radius.circular(4)),Paint()..color=const Color(0xFFE9D9B8));
-    final roof=Path()..moveTo(218,98)..lineTo(257,68)..lineTo(296,98)..close();
-    canvas.drawPath(roof,Paint()..color=const Color(0xFFB65F49));
-    canvas.drawRect(const Rect.fromLTWH(252,112,13,24),Paint()..color=const Color(0xFF76533B));
-    canvas.drawRect(const Rect.fromLTWH(232,105,12,11),Paint()..color=const Color(0xFF9CC9D0));
-    // Orchard trees.
-    for(final p in [const Offset(205,111),const Offset(310,116),const Offset(330,104),const Offset(190,125)]){
-      canvas.drawRect(Rect.fromLTWH(p.dx-2,p.dy,4,13),Paint()..color=const Color(0xFF75533B));
-      canvas.save(); canvas.translate(p.dx,p.dy); canvas.rotate(math.sin(phase*math.pi*2+p.dx)*.035);
-      canvas.drawCircle(Offset.zero,9,Paint()..color=const Color(0xFF315F3C));
-      canvas.drawCircle(const Offset(-3,-3),6,Paint()..color=const Color(0xFF79A95C)); canvas.restore();
+    final sx = size.width / 360, sy = size.height / 224;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    final top = !isDay
+        ? const Color(0xFF182B48)
+        : _storm ? const Color(0xFF526779)
+        : _snow ? const Color(0xFF9DBBCB)
+        : _rain ? const Color(0xFF7899AA)
+        : _cloudy ? const Color(0xFF9CB8C2)
+        : const Color(0xFF83C8DF);
+    final bottom = !isDay
+        ? const Color(0xFF536B78)
+        : _storm ? const Color(0xFF718B8D)
+        : _snow ? const Color(0xFFDCE8E7)
+        : _rain ? const Color(0xFFA9C4C3)
+        : _cloudy ? const Color(0xFFC5D8D2)
+        : const Color(0xFFD6E8C1);
+    final sky = Paint()
+      ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]).createShader(const Rect.fromLTWH(0, 0, 360, 224));
+    canvas.drawRect(const Rect.fromLTWH(0, 0, 360, 224), sky);
+
+    // Atmospheric sun or moon glow.
+    if (!_rain && !_snow && !_storm) {
+      final sunCenter = Offset(293, 48);
+      final pulse = math.sin(phase * math.pi * 2) * 2.0;
+      final glow = Paint()
+        ..shader = RadialGradient(colors: [
+          (isDay ? const Color(0xFFFFF5C2) : const Color(0xFFB9D7F5)).withValues(alpha: .52),
+          (isDay ? const Color(0xFFFFE6A0) : const Color(0xFFB9D7F5)).withValues(alpha: 0),
+        ]).createShader(Rect.fromCircle(center: sunCenter, radius: 43 + pulse));
+      canvas.drawCircle(sunCenter, 43 + pulse, glow);
+      canvas.drawCircle(sunCenter, 19 + pulse * .25, Paint()..color = isDay ? const Color(0xFFFFE9A8) : const Color(0xFFE7F0FF));
+      if (isDay && !_cloudy) {
+        final rays = Paint()..color = const Color(0x66FFF0B6)..strokeWidth = 2.2..strokeCap = StrokeCap.round;
+        for (int i = 0; i < 12; i++) {
+          final a = i * math.pi / 6 + phase * .16;
+          canvas.drawLine(
+            sunCenter + Offset(math.cos(a) * 26, math.sin(a) * 26),
+            sunCenter + Offset(math.cos(a) * 34, math.sin(a) * 34),
+            rays,
+          );
+        }
+      }
+    } else if (!isDay) {
+      canvas.drawCircle(const Offset(292, 48), 17, Paint()..color = const Color(0xFFE6EFF8));
+      canvas.drawCircle(const Offset(300, 41), 16, Paint()..color = top);
     }
-    // Foreground cultivated rows.
-    final rows=Paint()..color=const Color(0xFFB68B55)..strokeWidth=2..strokeCap=StrokeCap.round;
-    for(int i=0;i<7;i++){
-      final y=148+i*8.0;
-      canvas.drawLine(Offset(12,y),Offset(174,y-5),rows);
-      for(int j=0;j<8;j++){
-        final x=20+j*20.0+(i.isEven?0:5)+math.sin(phase*math.pi*2+i*.7+j*.18)*.7;
-        canvas.drawOval(Rect.fromCenter(center:Offset(x,y-3),width:7,height:3),Paint()..color=i.isEven?const Color(0xFFB8D16F):const Color(0xFF8EBC62));
+
+    // Layered drifting clouds, denser during overcast and precipitation.
+    final cloudCount = _storm || _rain || _snow ? 4 : _cloudy ? 5 : 2;
+    for (int i = 0; i < cloudCount; i++) {
+      final baseX = (i * 112.0 + 28 + phase * (_storm ? 38 : 24) * (i.isEven ? 1 : -1)) % 430 - 35;
+      final y = 35.0 + (i % 3) * 20.0;
+      final opacity = _cloudy || _rain || _snow || _storm ? .78 : .34;
+      final cloudPaint = Paint()..color = (_storm ? const Color(0xFF52616D) : const Color(0xFFF4F7F3)).withValues(alpha: opacity);
+      canvas.drawOval(Rect.fromLTWH(baseX - 4, y + 8, 74, 22), cloudPaint);
+      canvas.drawCircle(Offset(baseX + 13, y + 8), 15, cloudPaint);
+      canvas.drawCircle(Offset(baseX + 32, y), 21, cloudPaint);
+      canvas.drawCircle(Offset(baseX + 52, y + 9), 14, cloudPaint);
+      if (_storm) {
+        canvas.drawOval(Rect.fromLTWH(baseX + 4, y + 22, 55, 14), Paint()..color = const Color(0xFF405260).withValues(alpha: .55));
       }
     }
-    // Soft clouds.
-    final cloud=Paint()..color=Colors.white.withValues(alpha:.42);
-    final drift=(phase*115)%390-15;
-    canvas.drawCircle(Offset(62+drift,42),10,cloud);canvas.drawCircle(Offset(75+drift,38),13,cloud);canvas.drawCircle(Offset(89+drift,43),9,cloud);
+
+    // Distant mountain silhouettes and rolling green fields.
+    final far = Path()
+      ..moveTo(0, 125)..quadraticBezierTo(65, 75, 125, 119)
+      ..quadraticBezierTo(190, 58, 255, 117)
+      ..quadraticBezierTo(310, 78, 360, 112)
+      ..lineTo(360, 224)..lineTo(0, 224)..close();
+    canvas.drawPath(far, Paint()..color: _snow ? const Color(0xFF8BAA9C) : const Color(0xFF719C79));
+    // Snow caps on the far ridges.
+    if (_snow) {
+      final cap = Paint()..color = const Color(0xFFEAF2EF).withValues(alpha: .9);
+      final ridge = Path()..moveTo(75, 98)..lineTo(91, 86)..lineTo(106, 100)..lineTo(98, 96)..lineTo(91, 100)..close();
+      canvas.drawPath(ridge, cap);
+      final ridge2 = Path()..moveTo(198, 88)..lineTo(218, 69)..lineTo(238, 91)..lineTo(225, 84)..lineTo(217, 90)..close();
+      canvas.drawPath(ridge2, cap);
+    }
+    final near = Path()
+      ..moveTo(0, 151)..quadraticBezierTo(100, 111, 180, 151)
+      ..quadraticBezierTo(270, 107, 360, 146)
+      ..lineTo(360, 224)..lineTo(0, 224)..close();
+    canvas.drawPath(near, Paint()..color: _snow ? const Color(0xFFB9D0C1) : const Color(0xFF477A50));
+
+    // Farmhouse and warm windows.
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(226, 111, 62, 45), const Radius.circular(4)), Paint()..color = const Color(0xFFE9D9B8));
+    final roof = Path()..moveTo(218, 118)..lineTo(257, 88)..lineTo(296, 118)..close();
+    canvas.drawPath(roof, Paint()..color = const Color(0xFFB65F49));
+    canvas.drawRect(const Rect.fromLTWH(252, 132, 13, 24), Paint()..color = const Color(0xFF76533B));
+    canvas.drawRect(const Rect.fromLTWH(232, 125, 12, 11), Paint()..color = const Color(0xFF9CC9D0));
+    if (!isDay) {
+      canvas.drawRect(const Rect.fromLTWH(232, 125, 12, 11), Paint()..color = const Color(0xFFFFD98A));
+    }
+
+    // Orchard trees sway gently in the wind.
+    for (final p in [const Offset(205, 131), const Offset(310, 136), const Offset(330, 124), const Offset(190, 145)]) {
+      canvas.drawRect(Rect.fromLTWH(p.dx - 2, p.dy, 4, 13), Paint()..color = const Color(0xFF75533B));
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(math.sin(phase * math.pi * 2 + p.dx) * (_rain || _storm ? .07 : .035));
+      canvas.drawCircle(Offset.zero, 9, Paint()..color = const Color(0xFF315F3C));
+      canvas.drawCircle(const Offset(-3, -3), 6, Paint()..color = const Color(0xFF79A95C));
+      canvas.restore();
+    }
+
+    // Foreground cultivated rows and animated crop leaves.
+    final rows = Paint()..color = const Color(0xFFB68B55)..strokeWidth = 2..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 7; i++) {
+      final y = 177 + i * 7.0;
+      canvas.drawLine(Offset(12, y), Offset(174, y - 5), rows);
+      for (int j = 0; j < 8; j++) {
+        final sway = math.sin(phase * math.pi * 2 + i * .7 + j * .18) * (_storm || _rain ? 2.4 : 1.3);
+        final x = 20 + j * 20.0 + (i.isEven ? 0 : 5) + sway;
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, y - 3), width: 7, height: 3), Paint()..color = i.isEven ? const Color(0xFFB8D16F) : const Color(0xFF8EBC62));
+      }
+    }
+
+    // Rain streaks or soft drifting snow particles.
+    if (_rain || _snow) {
+      for (int i = 0; i < 74; i++) {
+        final x = (i * 47.0 + phase * (_snow ? 18 : 110) + math.sin(i * 2.1) * 9) % 380 - 10;
+        final y = (i * 31.0 + phase * (_snow ? 46 : 245)) % 235 - 8;
+        if (_snow) {
+          final radius = 1.2 + (i % 4) * .55;
+          final flake = Paint()..color = Colors.white.withValues(alpha: .45 + (i % 3) * .15);
+          canvas.drawCircle(Offset(x + math.sin(phase * 6 + i) * 5, y), radius, flake);
+        } else {
+          final drop = Paint()..color = const Color(0xBFEAF7FF).withValues(alpha: _storm ? .75 : .62)..strokeWidth = i % 4 == 0 ? 1.8 : 1.1..strokeCap = StrokeCap.round;
+          canvas.drawLine(Offset(x, y), Offset(x - 4, y + 12 + (i % 3) * 3), drop);
+        }
+      }
+    }
+
+    // A soft mist veil adds depth to rainy and snowy conditions.
+    if (_rain || _snow || _cloudy) {
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 145, 360, 79),
+        Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .02), Colors.white.withValues(alpha: _snow ? .22 : .08)]).createShader(const Rect.fromLTWH(0, 145, 360, 79)),
+      );
+    }
     canvas.restore();
   }
+
   @override
-  bool shouldRepaint(covariant _HomeFarmScenePainter oldDelegate)=>oldDelegate.phase!=phase;
+  bool shouldRepaint(covariant _HomeFarmScenePainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.weatherCode != weatherCode || oldDelegate.isDay != isDay;
 }
 
 class _FarmMapPainter extends CustomPainter {
