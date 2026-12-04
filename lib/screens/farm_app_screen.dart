@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
 import '../services/farm_simulation.dart';
+import '../widgets/farm_3d_view.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
 
@@ -311,46 +312,28 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   void _openFullMap() {
     showDialog<void>(context: context, barrierColor: const Color(0x990D2418), builder: (dialogContext) => Dialog(
-      insetPadding: const EdgeInsets.all(14),
+      insetPadding: const EdgeInsets.all(12),
       backgroundColor: card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Farm map', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w900)),
+              Text('Explore your 3D farm', style: TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)),
               SizedBox(height: 3),
-              Text('Explore every corner of Green Valley', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+              Text('Drag to orbit · Scroll to zoom · Select weather', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
             ])),
             IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close, color: forest)),
           ]),
           const SizedBox(height: 8),
           LayoutBuilder(builder: (context, constraints) {
-            final mapWidth = constraints.maxWidth;
-            final mapHeight = mapWidth * 330 / 360;
-            return SizedBox(
-              width: mapWidth,
-              height: mapHeight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (details) => setState(() => selectedZone = _zoneAt(details.localPosition, Size(mapWidth, mapHeight))),
-                  child: AnimatedBuilder(
-                    animation: ambient,
-                    builder: (_, __) => CustomPaint(
-                      painter: _FarmMapPainter(selected: selectedZone, phase: ambient.value),
-                      size: Size.infinite,
-                    ),
-                  ),
-                ),
-              ),
-            );
+            final mapHeight = (constraints.maxWidth * .82).clamp(260.0, 480.0);
+            return Farm3DView(height: mapHeight);
           }),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(children: [
-            Expanded(child: Text(selectedZone, style: const TextStyle(color: forest, fontSize: 14, fontWeight: FontWeight.w900))),
+            Expanded(child: Text('Selected zone: $selectedZone', style: const TextStyle(color: forest, fontSize: 12, fontWeight: FontWeight.w900))),
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Done')),
           ]),
         ]),
@@ -358,20 +341,32 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ));
   }
 
-  Widget _farmMap() => LayoutBuilder(builder:(context,constraints){
-    final w=constraints.maxWidth;
-    return Container(height:330,width:double.infinity,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFD7DDCC)),boxShadow:[BoxShadow(color:forest.withValues(alpha:.08),blurRadius:12,offset:const Offset(0,5))]),child:Stack(children:[
-      Positioned.fill(child:GestureDetector(
-        behavior:HitTestBehavior.opaque,
-        onTapUp:(details)=>setState(()=>selectedZone=_zoneAt(details.localPosition,Size(w,330))),
-        child:AnimatedBuilder(animation:ambient,builder:(_,__)=>CustomPaint(painter:_FarmMapPainter(selected:selectedZone,phase:ambient.value),size:Size.infinite)),
+  Widget _farmMap() => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: const Color(0xFFD7DDCC)),
+      boxShadow: [BoxShadow(color: forest.withValues(alpha: .08), blurRadius: 12, offset: const Offset(0, 5))],
+    ),
+    child: Stack(children: [
+      const Farm3DView(height: 330),
+      Positioned(left: 12, top: 10, child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(20)),
+        child: const Text('3D FARM · INTERACTIVE', style: TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6)),
       )),
-      Positioned(left:12,top:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.9),borderRadius:BorderRadius.circular(20)),child:const Text('GREEN VALLEY  ·  12.5 ha',style:TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:.6)))),
-      Positioned(right:10,top:10,child:Material(color:Colors.white.withValues(alpha:.92),shape:const CircleBorder(),child:InkWell(onTap:_openFullMap,customBorder:const CircleBorder(),child:const SizedBox(width:34,height:34,child:Icon(Icons.fullscreen,color:forest,size:18))))),
-      Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(20)),child:const Row(children:[Icon(Icons.touch_app,color:green,size:13),SizedBox(width:5),Text('Tap a field or building to explore',style:TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w700))]))),
-      Positioned(right:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(20)),child:Text('${_zones.length-1} zones',style:const TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w800)))),
-    ]));
-  });
+      Positioned(right: 10, top: 10, child: Material(
+        color: Colors.white.withValues(alpha: .94),
+        shape: const CircleBorder(),
+        child: InkWell(onTap: _openFullMap, customBorder: const CircleBorder(), child: const SizedBox(width: 34, height: 34, child: Icon(Icons.fullscreen, color: forest, size: 18))),
+      )),
+      Positioned(left: 10, bottom: 10, child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(20)),
+        child: const Row(children: [Icon(Icons.threed_rotation, color: green, size: 13), SizedBox(width: 5), Text('Drag to orbit · Tap a zone', style: TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w700))]),
+      )),
+    ]),
+  );
 
   Widget _zoneDetail(){
     final fieldCrops = selectedZone=='Tomato Field'
