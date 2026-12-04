@@ -141,10 +141,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading(_greeting(), '${_istDate()} · Green Valley Farm'),
-    const SizedBox(height: 16),
-    _weatherHero(),
-    const SizedBox(height: 12),
+    const SizedBox(height: 10),
     _airQualityCard(),
+    const SizedBox(height: 12),
+    _weatherHero(),
     const SizedBox(height: 15),
     _section("Today's conditions", trailing: TextButton(onPressed: _loadWeather, child: const Text('Refresh'))),
     GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 1.8, children: [
