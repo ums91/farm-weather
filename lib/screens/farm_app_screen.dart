@@ -328,7 +328,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ]),
           const SizedBox(height: 8),
           LayoutBuilder(builder: (context, constraints) {
-            final mapHeight = (constraints.maxWidth * .82).clamp(260.0, 480.0);
+            final mapHeight = (constraints.maxWidth * .82).clamp(260.0, 480.0).toDouble();
             return Farm3DView(height: mapHeight);
           }),
           const SizedBox(height: 10),
