@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
+import '../services/air_quality_service.dart';
 import '../services/farm_simulation.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
@@ -23,7 +24,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String selectedZone = 'Tomato Field';
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
+  final airQualityService = AirQualityService();
   FarmSimulation? farm;
+  AirQualityReading? airQuality;
+  bool airQualityLoading = true;
+  String airQualityMessage = 'Checking Srinagar monitoring stations…';
+  Timer? airQualityTicker;
   FarmWeather? weather;
   bool loading = true, weatherLoading = true;
   Timer? ticker;
@@ -36,6 +42,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ambient = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
     _initialize();
     _loadWeather();
+    _loadAirQuality();
+    airQualityTicker = Timer.periodic(const Duration(minutes: 15), (_) => _loadAirQuality());
     ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
   }
 
@@ -61,6 +69,45 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     }
   }
 
+  Future<void> _loadAirQuality() async {
+    try {
+      final result = await airQualityService.fetchForCity('Srinagar');
+      if (!mounted) return;
+      setState(() {
+        airQuality = result;
+        airQualityLoading = false;
+        airQualityMessage = result == null
+            ? 'No matching Srinagar station in the latest snapshot'
+            : 'India monitoring network · refreshed hourly';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        airQualityLoading = false;
+        airQualityMessage = airQuality == null
+            ? 'Air-quality data is temporarily unavailable'
+            : 'Showing the last successful reading';
+      });
+    }
+  }
+
+  Color _airQualityColor(String category) {
+    final band = category.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
+    if (band.contains('good')) return const Color(0xFF27834A);
+    if (band.contains('satisfactory')) return const Color(0xFF76A83B);
+    if (band.contains('moderate')) return const Color(0xFFE0A32D);
+    if (band.contains('poor')) return const Color(0xFFE07832);
+    if (band.contains('severe')) return const Color(0xFF9D3E46);
+    if (band.contains('very')) return const Color(0xFFCB5545);
+    return muted;
+  }
+
+  String _airQualityLabel(String category) {
+    final value = category.replaceAll('_', ' ').replaceAll('-', ' ').trim();
+    if (value.isEmpty || value == 'unknown') return 'Unclassified';
+    return value.split(' ').map((part) => part.isEmpty ? part : '${part[0].toUpperCase()}${part.substring(1)}').join(' ');
+  }
+
   void _advance() {
     if (farm == null || !mounted) return;
     farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.daily.first.rainChance ?? 0) > 65);
@@ -69,7 +116,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   @override
-  void dispose() { ticker?.cancel(); ambient.dispose(); super.dispose(); }
+  void dispose() { ticker?.cancel(); airQualityTicker?.cancel(); ambient.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +143,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _heading(_greeting(), '${_istDate()} · Green Valley Farm'),
     const SizedBox(height: 16),
     _weatherHero(),
+    const SizedBox(height: 12),
+    _airQualityCard(),
     const SizedBox(height: 15),
     _section("Today's conditions", trailing: TextButton(onPressed: _loadWeather, child: const Text('Refresh'))),
     GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 1.8, children: [
@@ -146,6 +195,63 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ])),
     ]),
   ));
+
+  Widget _airQualityCard() {
+    final reading = airQuality;
+    final color = reading == null ? muted : _airQualityColor(reading.category);
+    return _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.air_rounded, color: green, size: 19),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('Air quality · Srinagar', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 13))),
+        IconButton(
+          tooltip: 'Refresh air quality',
+          visualDensity: VisualDensity.compact,
+          onPressed: airQualityLoading ? null : _loadAirQuality,
+          icon: const Icon(Icons.refresh, size: 18, color: forest),
+        ),
+      ]),
+      if (reading == null) ...[
+        Row(children: [
+          Icon(airQualityLoading ? Icons.sync : Icons.info_outline, color: muted, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(airQualityLoading ? 'Loading nearby monitoring data…' : airQualityMessage, style: const TextStyle(color: muted, fontSize: 10))),
+        ]),
+      ] else ...[
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 76, height: 76,
+            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(17)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('${reading.aqi}', style: TextStyle(color: color, fontSize: 27, fontWeight: FontWeight.w900, height: 1)),
+              const SizedBox(height: 3),
+              const Text('AQI', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(_airQualityLabel(reading.category), style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900))),
+            const SizedBox(height: 6),
+            Text(reading.station, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
+            Text(reading.state.isEmpty ? reading.city : '${reading.city}, ${reading.state}', style: const TextStyle(color: muted, fontSize: 9)),
+          ])),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          _miniValue('PM2.5', reading.pollutants['pm25']?.toStringAsFixed(1) ?? '—'),
+          _miniValue('PM10', reading.pollutants['pm10']?.toStringAsFixed(1) ?? '—'),
+          _miniValue('NO₂', reading.pollutants['no2']?.toStringAsFixed(1) ?? '—'),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+          '${airQualityMessage} · ${reading.updatedAt == null ? 'timestamp unavailable' : 'updated ${DateFormat('h:mm a').format(reading.updatedAt!.toLocal())}'}',
+          style: const TextStyle(color: muted, fontSize: 8),
+        ),
+      ],
+      const SizedBox(height: 5),
+      const Text('Source: OAQ India mirror · CPCB / partner monitoring networks · unofficial, not AQI.in', style: TextStyle(color: muted, fontSize: 8)),
+    ]));
+  }
 
   Widget _metric(String title, String value, IconData icon, String note) => _cardBox(padding: 11, child: Row(children: [
     Icon(icon, color: green, size: 22), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
