@@ -862,7 +862,7 @@ class _HomeFarmScenePainter extends CustomPainter {
     } else if (isDay) {
       final light = Paint()
         ..shader = RadialGradient(colors: [const Color(0xFFFFF4CE).withValues(alpha: .12), Colors.transparent])
-            .createShader(const Rect.fromCircle(center: const Offset(92, 170), radius: 90));
+            .createShader(Rect.fromCircle(center: const Offset(92, 170), radius: 90));
       canvas.drawCircle(const Offset(92, 170), 90, light);
     }
   }
