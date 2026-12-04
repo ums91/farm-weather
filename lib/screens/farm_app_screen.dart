@@ -81,16 +81,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ])));
   }
 
-  Widget _scroll(Widget child) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(18, 15, 18, 24), child: child);
+  Widget _scroll(Widget child) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: child)));
   Widget _heading(String title, String subtitle, {Widget? action}) => Row(children: [
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
-      const SizedBox(height: 3), Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
+      Text(title, style: const TextStyle(color: ink, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -1.0, height: 1.05)),
+      const SizedBox(height: 6), Text(subtitle, style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .1)),
     ])),
     action ?? _iconButton(Icons.notifications_none, () => _toast('You are all caught up')),
   ]);
-  Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 40, height: 40, child: Icon(icon, color: forest, size: 19))));
-  Widget _section(String title, {Widget? trailing}) => Row(children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900))), if (trailing != null) trailing]);
+  Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, elevation: 1.5, shadowColor: forest.withValues(alpha: .10), shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 44, height: 44, child: Icon(icon, color: forest, size: 20))));
+  Widget _section(String title, {Widget? trailing}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.35))), if (trailing != null) trailing]);
 
   Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading(_greeting(), '${_istDate()} · Green Valley Farm'),
@@ -228,15 +228,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return 'CLOUDY';
   }
 
-  Widget _metric(String title, String value, IconData icon, String note) => _cardBox(padding: 11, child: Row(children: [
-    Icon(icon, color: green, size: 22), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+  Widget _metric(String title, String value, IconData icon, String note) => _cardBox(padding: 12, child: Row(children: [
+    Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: green, size: 20)),
+    const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
       Text(title, style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
-      Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
-      Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 8)),
+      const SizedBox(height: 2), Text(value, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: -.45)),
+      const SizedBox(height: 1), Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 8)),
     ])),
   ]));
-  Widget _stat(String value, String label, IconData icon) => _cardBox(padding: 10, child: Column(children: [Icon(icon, color: green), const SizedBox(height: 5), Text(value, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)), Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 8))]));
-  Widget _cardBox({required Widget child, double padding = 14}) => Container(width: double.infinity, padding: EdgeInsets.all(padding), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE8DE))), child: child);
+  Widget _stat(String value, String label, IconData icon) => _cardBox(padding: 12, child: Column(children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: green, size: 18)), const SizedBox(height: 7), Text(value, style: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.5)), Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w600))]));
+  Widget _cardBox({required Widget child, double padding = 15}) => Container(width: double.infinity, padding: EdgeInsets.all(padding), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFE8E9DF)), boxShadow: [BoxShadow(color: const Color(0xFF294D35).withValues(alpha: .055), blurRadius: 18, offset: const Offset(0, 7))]), child: child);
 
   static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','Animal Area','Water Tank','Storage'];
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -400,8 +401,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   ]));
 
   Widget _navigation() {
-    const items=[(Icons.home_rounded,'Home'),(Icons.grid_view_rounded,'Farm'),(Icons.pets_rounded,'Livestock'),(Icons.agriculture_rounded,'Crops'),(Icons.person_outline,'Profile')];
-    return Container(decoration:const BoxDecoration(color:card,border:Border(top:BorderSide(color:Color(0xFFE9E4D9)))),padding:const EdgeInsets.fromLTRB(5,7,5,5),child:Row(children:List.generate(items.length,(i){final it=items[i];final active=tab==i;return Expanded(child:InkWell(onTap:()=>setState(()=>tab=i),child:Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(it.$1,color:active?forest:muted,size:21),const SizedBox(height:3),Text(it.$2,style:TextStyle(color:active?forest:muted,fontSize:9,fontWeight:active?FontWeight.w900:FontWeight.w600))]))));})));
+    const items=[(Icons.home_rounded,'Home'),(Icons.grid_view_rounded,'Farm'),(Icons.pets_rounded,'Livestock'),(Icons.agriculture_rounded,'Crops'),(Icons.person_outline_rounded,'Profile')];
+    return Container(decoration: BoxDecoration(color: card, border: const Border(top: BorderSide(color: Color(0xFFE9EDE4))), boxShadow: [BoxShadow(color: forest.withValues(alpha: .045), blurRadius: 16, offset: const Offset(0, -5))]), padding: const EdgeInsets.fromLTRB(9, 9, 9, 7), child: Row(children: List.generate(items.length, (i) {
+      final it = items[i]; final active = tab == i;
+      return Expanded(child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => setState(() => tab = i), child: AnimatedContainer(duration: const Duration(milliseconds: 220), curve: Curves.easeOut, margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 7), decoration: BoxDecoration(color: active ? const Color(0xFFEAF1E7) : Colors.transparent, borderRadius: BorderRadius.circular(15)), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(it.$1, color: active ? forest : muted, size: 20), const SizedBox(height: 4), Text(it.$2, style: TextStyle(color: active ? forest : muted, fontSize: 9, letterSpacing: .1, fontWeight: active ? FontWeight.w900 : FontWeight.w600))]))));
+    })));
   }
 
   Future<void> _waterCrop(FarmCrop crop) async {
