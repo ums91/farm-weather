@@ -947,6 +947,10 @@ class _FarmMapPainter extends CustomPainter {
     c.drawCircle(const Offset(9,-1),4.2,Paint()..color=const Color(0xFFE9D9C7));
     c.drawCircle(const Offset(11,-2),.7,Paint()..color=ink);
     c.drawOval(const Rect.fromLTWH(-5,-4,6,5),Paint()..color=const Color(0xFF5B5148));
+    final tail=Paint()..color=const Color(0xFF5D5146)..strokeWidth=1.25..strokeCap=StrokeCap.round;
+    c.drawLine(const Offset(-9,-1),Offset(-12-step*1.4,-5+step),tail);
+    c.drawCircle(Offset(-12-step*1.4,-5+step),1.2,Paint()..color=const Color(0xFF5D5146));
+    c.drawCircle(const Offset(7,-5),1.8,Paint()..color=const Color(0xFFE9D9C7));
     final legs=Paint()..color=const Color(0xFF5D5146)..strokeWidth=1.5..strokeCap=StrokeCap.round;
     for(int i=0;i<4;i++){final lx=-6+i*4.0;final swing=(i.isEven?step:-step);c.drawLine(Offset(lx,3),Offset(lx+swing,7),legs);}
     c.restore();
@@ -980,7 +984,24 @@ class _FarmMapPainter extends CustomPainter {
     }
     c.drawRRect(RRect.fromRectAndRadius(r.deflate(1),const Radius.circular(4)),Paint()..color=const Color(0x55E7D8B7)..style=PaintingStyle.stroke..strokeWidth=1);
   }
-  void _tree(Canvas c,double x,double y,{double r=8}){c.drawCircle(Offset(x+2,y+3),r+1,_shadow);c.drawCircle(Offset(x,y),r,_edge);c.drawCircle(Offset(x-2,y-2),r*.7,_lightLeaf);}
+  void _tree(Canvas c,double x,double y,{double r=8}){
+    final sway=math.sin(phase*math.pi*2+x*.07)*.055;
+    c.drawOval(Rect.fromCenter(center:Offset(x+2,y+r*.72),width:r*2.1,height:r*.62),_shadow);
+    c.drawRect(Rect.fromLTWH(x-1.6,y,3.2,r*1.45),Paint()..color=const Color(0xFF76533A));
+    c.save();
+    c.translate(x,y);
+    c.rotate(sway);
+    c.drawCircle(Offset.zero,r,_edge);
+    c.drawCircle(Offset(-r*.34,-r*.23),r*.72,_lightLeaf);
+    c.drawCircle(Offset(r*.34,-r*.18),r*.64,Paint()..color=const Color(0xFF5F984F));
+    c.drawCircle(Offset(r*.05,r*.28),r*.58,Paint()..color=const Color(0xFF3F7846));
+    for(int i=0;i<5;i++){
+      final lx=math.sin(i*2.4)*r*.55;
+      final ly=math.cos(i*1.8)*r*.45;
+      c.drawCircle(Offset(lx,ly),r*.11,Paint()..color=const Color(0xFFB2C96B).withValues(alpha:.8));
+    }
+    c.restore();
+  }
   @override
   bool shouldRepaint(covariant _FarmMapPainter old)=>old.selected!=selected||old.phase!=phase;
 }
