@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -329,7 +330,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(height: 8),
           LayoutBuilder(builder: (context, constraints) {
             final mapHeight = (constraints.maxWidth * .82).clamp(260.0, 480.0).toDouble();
-            return Farm3DView(height: mapHeight, onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); });
+            return Farm3DView(height: mapHeight, simulationJson: jsonEncode(farm!.toJson()), onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); });
           }),
           const SizedBox(height: 10),
           Row(children: [
@@ -349,7 +350,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       boxShadow: [BoxShadow(color: forest.withValues(alpha: .08), blurRadius: 12, offset: const Offset(0, 5))],
     ),
     child: Stack(children: [
-      Farm3DView(height: 330, onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); }),
+      Farm3DView(height: 330, simulationJson: jsonEncode(farm!.toJson()), onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); }),
       Positioned(left: 12, top: 10, child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(20)),
