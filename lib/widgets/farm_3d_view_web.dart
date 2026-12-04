@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'dart:html' as html;
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 
 class Farm3DView extends StatefulWidget {
-  const Farm3DView({super.key, this.height = 330});
+  const Farm3DView({super.key, this.height = 330, this.onZoneSelected});
   final double height;
+  final ValueChanged<String>? onZoneSelected;
   @override
   State<Farm3DView> createState() => _Farm3DViewState();
 }
@@ -12,6 +14,8 @@ class Farm3DView extends StatefulWidget {
 class _Farm3DViewState extends State<Farm3DView> {
   static int _nextId = 0;
   late final String _viewType;
+  StreamSubscription<html.MessageEvent>? _messages;
+
   @override
   void initState() {
     super.initState();
@@ -27,6 +31,24 @@ class _Farm3DViewState extends State<Farm3DView> {
         ..allow = 'accelerometer; autoplay; fullscreen; gyroscope; picture-in-picture';
       return frame;
     });
+    _messages = html.window.onMessage.listen((event) {
+      final data = event.data;
+      if (data is String && data.startsWith('farm-zone:')) {
+        final zone = data.substring('farm-zone:'.length);
+        widget.onZoneSelected?.call(zone);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant Farm3DView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+  }
+
+  @override
+  void dispose() {
+    _messages?.cancel();
+    super.dispose();
   }
 
   @override
