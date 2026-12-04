@@ -706,6 +706,11 @@ class _HomeFarmScenePainter extends CustomPainter {
       ..lineTo(360, 224)..lineTo(0, 224)..close();
     canvas.drawPath(near, Paint()..color = _snow ? const Color(0xFFB9D0C1) : const Color(0xFF477A50));
 
+    // Atmospheric depth: moving cloud shadows, distant birds and textured hills.
+    _paintCloudShadows(canvas);
+    _paintBirds(canvas);
+    _paintHillsideDetails(canvas);
+
     // Farmhouse and warm windows.
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(226, 111, 62, 45), const Radius.circular(4)), Paint()..color = const Color(0xFFE9D9B8));
     final roof = Path()..moveTo(218, 118)..lineTo(257, 88)..lineTo(296, 118)..close();
@@ -739,6 +744,10 @@ class _HomeFarmScenePainter extends CustomPainter {
       }
     }
 
+    // Foreground vegetation responds to wind with independent, natural sway.
+    _paintForegroundGrass(canvas);
+    if (!_rain && !_snow && !_storm) _paintWindParticles(canvas);
+
     // Rain streaks or soft drifting snow particles.
     if (_rain || _snow) {
       for (int i = 0; i < 74; i++) {
@@ -755,6 +764,8 @@ class _HomeFarmScenePainter extends CustomPainter {
       }
     }
 
+    _paintWeatherSurface(canvas);
+
     // A soft mist veil adds depth to rainy and snowy conditions.
     if (_rain || _snow || _cloudy) {
       canvas.drawRect(
@@ -763,6 +774,97 @@ class _HomeFarmScenePainter extends CustomPainter {
       );
     }
     canvas.restore();
+  }
+
+  void _paintCloudShadows(Canvas canvas) {
+    final shadow = Paint()
+      ..color = const Color(0xFF355B43).withValues(alpha: _storm ? .16 : .075)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+    for (int i = 0; i < 3; i++) {
+      final x = ((i * 148.0 + phase * 54) % 470) - 65;
+      final y = 151.0 + i * 13;
+      canvas.drawOval(Rect.fromLTWH(x, y, 92, 15), shadow);
+    }
+  }
+
+  void _paintBirds(Canvas canvas) {
+    if (!isDay || _rain || _snow || _storm) return;
+    for (int i = 0; i < 3; i++) {
+      final x = ((phase * 82 + i * 43 + 12) % 420) - 30;
+      final y = 76.0 + math.sin(phase * math.pi * 4 + i) * 4 + i * 7;
+      final flap = math.sin(phase * math.pi * 10 + i * 1.7) * 3.2;
+      final p = Paint()..color = const Color(0xFF40545A).withValues(alpha: .62);
+      canvas.drawLine(Offset(x - 5, y + flap), Offset(x, y), p..strokeWidth = 1.2..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset(x, y), Offset(x + 5, y + flap), p..strokeWidth = 1.2..strokeCap = StrokeCap.round);
+    }
+  }
+
+  void _paintHillsideDetails(Canvas canvas) {
+    final distantTree = Paint()..color = const Color(0xFF416E50).withValues(alpha: .55);
+    for (int i = 0; i < 22; i++) {
+      final x = i * 18.0 - 5;
+      final y = 137.0 + math.sin(i * .75) * 5;
+      canvas.drawCircle(Offset(x, y), 3.5 + (i % 3), distantTree);
+    }
+    final contour = Paint()
+      ..color = const Color(0xFFDAE4B7).withValues(alpha: .20)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    for (int i = 0; i < 4; i++) {
+      final path = Path()
+        ..moveTo(-8, 159 + i * 8.0)
+        ..quadraticBezierTo(100, 143 + i * 7.0, 184, 161 + i * 5.0)
+        ..quadraticBezierTo(270, 143 + i * 8.0, 368, 158 + i * 7.0);
+      canvas.drawPath(path, contour);
+    }
+  }
+
+  void _paintForegroundGrass(Canvas canvas) {
+    final stem = Paint()..strokeWidth = 1.25..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 58; i++) {
+      final x = i * 6.5 - 8;
+      final baseY = 219.0 - (i % 5) * 2.0;
+      final height = 5.0 + (i % 4) * 2.0;
+      final sway = math.sin(phase * math.pi * 2 + i * .63) * (_storm || _rain ? 4.2 : 2.0);
+      stem.color = (i.isEven ? const Color(0xFF315D38) : const Color(0xFF9AB866)).withValues(alpha: .78);
+      canvas.drawLine(Offset(x, baseY), Offset(x + sway, baseY - height), stem);
+    }
+  }
+
+  void _paintWindParticles(Canvas canvas) {
+    final dust = Paint()..strokeWidth = 1.4..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 15; i++) {
+      final x = (i * 31.0 + phase * 95) % 390 - 12;
+      final y = 157.0 + (i * 17.0) % 56 + math.sin(phase * 6 + i) * 3;
+      dust.color = const Color(0xFFFFF4C7).withValues(alpha: .28 + (i % 3) * .08);
+      canvas.drawLine(Offset(x, y), Offset(x + 3, y - 1), dust);
+    }
+  }
+
+  void _paintWeatherSurface(Canvas canvas) {
+    if (_rain || _storm) {
+      final puddle = Paint()..color = const Color(0xFFB9DCE0).withValues(alpha: .23);
+      for (int i = 0; i < 5; i++) {
+        final x = 26.0 + i * 73;
+        final y = 207.0 + (i % 2) * 7;
+        final pulse = (math.sin(phase * math.pi * 2 + i) + 1) * 2.0;
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: 15 + pulse * 2, height: 2.5 + pulse * .25), puddle);
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: 23 + pulse * 3, height: 5 + pulse), Paint()
+          ..color = const Color(0xFFDBF3F4).withValues(alpha: .16)
+          ..style = PaintingStyle.stroke..strokeWidth = .7);
+      }
+    } else if (_snow) {
+      final drift = Paint()..color = const Color(0xFFEAF4F2).withValues(alpha: .65);
+      final path = Path()
+        ..moveTo(0, 213)..quadraticBezierTo(90, 204, 174, 214)
+        ..quadraticBezierTo(270, 203, 360, 212)..lineTo(360, 224)..lineTo(0, 224)..close();
+      canvas.drawPath(path, drift);
+    } else if (isDay) {
+      final light = Paint()
+        ..shader = RadialGradient(colors: [const Color(0xFFFFF4CE).withValues(alpha: .12), Colors.transparent])
+            .createShader(const Rect.fromCircle(center: const Offset(92, 170), radius: 90));
+      canvas.drawCircle(const Offset(92, 170), 90, light);
+    }
   }
 
   @override
