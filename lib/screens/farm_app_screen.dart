@@ -526,7 +526,7 @@ class _HomeFarmScenePainter extends CustomPainter {
       ..quadraticBezierTo(190, 58, 255, 117)
       ..quadraticBezierTo(310, 78, 360, 112)
       ..lineTo(360, 224)..lineTo(0, 224)..close();
-    canvas.drawPath(far, Paint()..color: _snow ? const Color(0xFF8BAA9C) : const Color(0xFF719C79));
+    canvas.drawPath(far, Paint()..color = _snow ? const Color(0xFF8BAA9C) : const Color(0xFF719C79));
     // Snow caps on the far ridges.
     if (_snow) {
       final cap = Paint()..color = const Color(0xFFEAF2EF).withValues(alpha: .9);
@@ -539,7 +539,7 @@ class _HomeFarmScenePainter extends CustomPainter {
       ..moveTo(0, 151)..quadraticBezierTo(100, 111, 180, 151)
       ..quadraticBezierTo(270, 107, 360, 146)
       ..lineTo(360, 224)..lineTo(0, 224)..close();
-    canvas.drawPath(near, Paint()..color: _snow ? const Color(0xFFB9D0C1) : const Color(0xFF477A50));
+    canvas.drawPath(near, Paint()..color = _snow ? const Color(0xFFB9D0C1) : const Color(0xFF477A50));
 
     // Farmhouse and warm windows.
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(226, 111, 62, 45), const Radius.circular(4)), Paint()..color = const Color(0xFFE9D9B8));
