@@ -76,7 +76,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (loading || farm == null) return const Scaffold(backgroundColor: paper, body: Center(child: CircularProgressIndicator(color: forest)));
     final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _profilePage()];
     return Scaffold(backgroundColor: paper, body: SafeArea(child: Column(children: [
-      Expanded(child: IndexedStack(index: tab, children: pages)),
+      Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic, transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(.035, 0), end: Offset.zero).animate(animation), child: child)), child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]))),
       _navigation(),
     ])));
   }
@@ -400,7 +400,7 @@ class _HomeFarmScenePainter extends CustomPainter {
     }
     // Soft clouds.
     final cloud=Paint()..color=Colors.white.withValues(alpha:.42);
-    final drift=(phase*24)%390-15;
+    final drift=(phase*115)%390-15;
     canvas.drawCircle(Offset(62+drift,42),10,cloud);canvas.drawCircle(Offset(75+drift,38),13,cloud);canvas.drawCircle(Offset(89+drift,43),9,cloud);
     canvas.restore();
   }
@@ -443,7 +443,7 @@ class _FarmMapPainter extends CustomPainter {
     _plot(canvas,const Rect.fromLTWH(207,20,128,105),'Water Tank');
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(221,35,99,37),const Radius.circular(13)),_water);
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(221,80,99,28),const Radius.circular(10)),Paint()..color=const Color(0xFF4E9EAE));
-    for(int i=0;i<5;i++){final ripple=math.sin(phase*math.pi*2+i*.8)*2;canvas.drawLine(Offset(230+i*18,42+ripple),Offset(230+i*18,64-ripple),Paint()..color=const Color(0x668DE0E8)..strokeWidth=2);}
+    for(int i=0;i<5;i++){final ripple=math.sin(phase*math.pi*2+i*.8)*3.8;canvas.drawLine(Offset(230+i*18,42+ripple),Offset(230+i*18,64-ripple),Paint()..color=const Color(0x668DE0E8)..strokeWidth=2);}
     for(int i=0;i<3;i++){final x=232+(phase*55+i*39)%78;canvas.drawLine(Offset(x,53),Offset(x+12,53),Paint()..color=const Color(0x66E4FAF5)..strokeWidth=2);}
     // Crop beds with furrows and individual plants.
     _plot(canvas,const Rect.fromLTWH(18,188,145,112),'Tomato Field');
@@ -459,7 +459,13 @@ class _FarmMapPainter extends CustomPainter {
     // Barn/paddock on left-bottom edge.
     _plot(canvas,const Rect.fromLTWH(18,126,145,20),'Animal Area');
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(27,127,55,17),const Radius.circular(3)),Paint()..color=const Color(0xFFB75C45));
-    for(int i=0;i<5;i++){_tree(canvas,100+i*11,136,r:5);}
+    // Moving livestock: clear, readable silhouettes that walk around the paddock.
+    final cowX=88+(phase*46)%48;
+    _drawCow(canvas, cowX, 136, math.sin(phase*math.pi*8)*1.4);
+    final secondX=143-((phase*38)%43);
+    _drawCow(canvas, secondX, 136, math.sin(phase*math.pi*8+1.4)*1.4, scale:.72);
+    final chickenX=92+((phase*62+22)%48);
+    _drawChicken(canvas,chickenX,141,math.sin(phase*math.pi*10)*1.1);
     // Storage shed and silo.
     _plot(canvas,const Rect.fromLTWH(207,126,136,20),'Storage');
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(218,125,42,20),const Radius.circular(3)),Paint()..color=const Color(0xFFD7C69F));
@@ -471,6 +477,19 @@ class _FarmMapPainter extends CustomPainter {
     if(rects.containsKey(selected)){final r=rects[selected]!;canvas.drawRRect(RRect.fromRectAndRadius(r.inflate(3),const Radius.circular(9)),Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3);}
     canvas.restore();
   }
+  void _drawCow(Canvas c,double x,double y,double step,{double scale=1}) {
+    c.save(); c.translate(x,y); c.scale(scale);
+    c.drawOval(Rect.fromCenter(center:Offset.zero,width:19,height:10),Paint()..color=const Color(0xFFF4EBDD));
+    c.drawCircle(const Offset(9,-1),4.2,Paint()..color=const Color(0xFFE9D9C7));
+    c.drawCircle(const Offset(11,-2),.7,Paint()..color=ink);
+    c.drawOval(const Rect.fromLTWH(-5,-4,6,5),Paint()..color=const Color(0xFF5B5148));
+    final legs=Paint()..color=const Color(0xFF5D5146)..strokeWidth=1.5..strokeCap=StrokeCap.round;
+    for(int i=0;i<4;i++){final lx=-6+i*4.0;final swing=(i.isEven?step:-step);c.drawLine(Offset(lx,3),Offset(lx+swing,7),legs);}
+    c.restore();
+  }
+  void _drawChicken(Canvas c,double x,double y,double step){
+    c.save();c.translate(x,y);c.drawOval(Rect.fromCenter(center:Offset.zero,width:8,height:6),Paint()..color=const Color(0xFFFFF5D9));c.drawCircle(const Offset(4,-2),2.5,Paint()..color=const Color(0xFFFFF5D9));c.drawCircle(const Offset(6,-2),.7,Paint()..color=ink);c.drawCircle(const Offset(4,-5),1.3,Paint()..color=const Color(0xFFC95B45));final leg=Paint()..color=const Color(0xFFB87938)..strokeWidth=1;c.drawLine(Offset(-1,2),Offset(-1+step,5),leg);c.drawLine(const Offset(2,2),Offset(2-step,5),leg);c.restore();
+  }
   void _plot(Canvas c,Rect r,String zone){c.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0,3)),const Radius.circular(8)),_shadow);c.drawRRect(RRect.fromRectAndRadius(r,const Radius.circular(8)),_edge);c.drawRRect(RRect.fromRectAndRadius(r.deflate(3),const Radius.circular(6)),_soil);}
   void _cropRows(Canvas c,Rect r,{required int rows,required int plants,required int kind}){
     final furrow=Paint()..color=const Color(0xFFB99A70)..strokeWidth=1.5;
@@ -481,7 +500,7 @@ class _FarmMapPainter extends CustomPainter {
       c.drawLine(Offset(r.left+2,y+3),Offset(r.right-2,y+3),furrow);
       for(int col=0;col<plants;col++){
         final x=r.left+7+col*(r.width-14)/(plants-1);
-        final sway=math.sin(phase*math.pi*2+row*.8+col*.22)*1.15;
+        final sway=math.sin(phase*math.pi*2+row*.8+col*.22)*2.7;
         final center=Offset(x+sway,y);
         c.drawLine(Offset(x+sway,y+3),Offset(x+sway,y-2),stem);
         if(kind==0){
