@@ -242,7 +242,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','Animal Area','Water Tank','Storage'];
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading('My Farm', 'Green Valley Farm · 12.5 ha'),
-    const SizedBox(height: 12),
+    const SizedBox(height: 14),
+    _farmOverviewStrip(),
+    const SizedBox(height: 14),
     SizedBox(height: 38, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _zones.length, separatorBuilder: (_,__)=>const SizedBox(width:7), itemBuilder:(context,i){
       final name=_zones[i]; final active=selectedZone==name;
       return ChoiceChip(label:Text(name,style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,color:active?Colors.white:forest)),selected:active,onSelected:(_)=>setState(()=>selectedZone=name),selectedColor:forest,backgroundColor:card,side:BorderSide(color:active?forest:const Color(0xFFE4E6DC)),showCheckmark:false,padding:const EdgeInsets.symmetric(horizontal:5));
@@ -267,28 +269,99 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ]),
   ]));
 
+  Widget _farmOverviewStrip() => Row(children: [
+    Expanded(child: _farmMiniStat(Icons.crop_landscape, '12.5 ha', 'Total area')),
+    const SizedBox(width: 7),
+    Expanded(child: _farmMiniStat(Icons.grass, '${farm!.crops.length}', 'Active crops')),
+    const SizedBox(width: 7),
+    Expanded(child: _farmMiniStat(Icons.pets, '${farm!.animals.length}', 'Livestock')),
+    const SizedBox(width: 7),
+    Expanded(child: _farmMiniStat(Icons.water_drop, '${(farm!.waterLitres / 1000).toStringAsFixed(1)}k L', 'Water')),
+  ]);
+
+  Widget _farmMiniStat(IconData icon, String value, String label) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE8E9DF))),
+    child: Column(children: [
+      Icon(icon, color: green, size: 17),
+      const SizedBox(height: 5),
+      FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900))),
+      const SizedBox(height: 2),
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
+    ]),
+  );
+
+  String _zoneAt(Offset position, Size size) {
+    final x = position.dx / size.width, y = position.dy / size.height;
+    if (x > .06 && x < .43 && y > .06 && y < .41) return 'Farmhouse';
+    if (x > .57 && x < .94 && y > .05 && y < .38) return 'Water Tank';
+    if (x > .04 && x < .46 && y > .56 && y < .93) return 'Tomato Field';
+    if (x > .54 && x < .96 && y > .57 && y < .93) return 'Vegetable Field';
+    if (x > .56 && x < .96 && y > .52 && y < .57) return 'Corn Field';
+    if (x > .04 && x < .46 && y > .37 && y < .46) return 'Animal Area';
+    if (x > .56 && x < .96 && y > .37 && y < .46) return 'Storage';
+    return 'Overview';
+  }
+
+  void _openFullMap() {
+    showDialog<void>(context: context, barrierColor: const Color(0x990D2418), builder: (dialogContext) => Dialog(
+      insetPadding: const EdgeInsets.all(14),
+      backgroundColor: card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Farm map', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w900)),
+              SizedBox(height: 3),
+              Text('Explore every corner of Green Valley', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+            ])),
+            IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close, color: forest)),
+          ]),
+          const SizedBox(height: 8),
+          LayoutBuilder(builder: (context, constraints) {
+            final mapWidth = constraints.maxWidth;
+            final mapHeight = mapWidth * 330 / 360;
+            return SizedBox(
+              width: mapWidth,
+              height: mapHeight,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (details) => setState(() => selectedZone = _zoneAt(details.localPosition, Size(mapWidth, mapHeight))),
+                  child: AnimatedBuilder(
+                    animation: ambient,
+                    builder: (_, __) => CustomPaint(
+                      painter: _FarmMapPainter(selected: selectedZone, phase: ambient.value),
+                      size: Size.infinite,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: Text(selectedZone, style: const TextStyle(color: forest, fontSize: 14, fontWeight: FontWeight.w900))),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Done')),
+          ]),
+        ]),
+      ),
+    ));
+  }
+
   Widget _farmMap() => LayoutBuilder(builder:(context,constraints){
     final w=constraints.maxWidth;
     return Container(height:330,width:double.infinity,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFD7DDCC)),boxShadow:[BoxShadow(color:forest.withValues(alpha:.08),blurRadius:12,offset:const Offset(0,5))]),child:Stack(children:[
       Positioned.fill(child:GestureDetector(
         behavior:HitTestBehavior.opaque,
-        onTapUp:(details){
-          final x=details.localPosition.dx/w, y=details.localPosition.dy/330;
-          String zone='Overview';
-          // Hit regions mirror the actual parcels painted below (normalized 0–1).
-          if(x>.06&&x<.43&&y>.06&&y<.41) zone='Farmhouse';
-          else if(x>.57&&x<.94&&y>.05&&y<.38) zone='Water Tank';
-          else if(x>.04&&x<.46&&y>.56&&y<.93) zone='Tomato Field';
-          else if(x>.54&&x<.96&&y>.57&&y<.93) zone='Vegetable Field';
-          else if(x>.56&&x<.96&&y>.52&&y<.57) zone='Corn Field';
-          else if(x>.04&&x<.46&&y>.37&&y<.46) zone='Animal Area';
-          else if(x>.56&&x<.96&&y>.37&&y<.46) zone='Storage';
-          setState(()=>selectedZone=zone);
-        },
-        child:AnimatedBuilder(animation:ambient,builder:(_,__)=>CustomPaint(painter:_FarmMapPainter(selected:selectedZone,phase:ambient.value),size:Size.infinite)), 
+        onTapUp:(details)=>setState(()=>selectedZone=_zoneAt(details.localPosition,Size(w,330))),
+        child:AnimatedBuilder(animation:ambient,builder:(_,__)=>CustomPaint(painter:_FarmMapPainter(selected:selectedZone,phase:ambient.value),size:Size.infinite)),
       )),
       Positioned(left:12,top:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.9),borderRadius:BorderRadius.circular(20)),child:const Text('GREEN VALLEY  ·  12.5 ha',style:TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:.6)))),
-      Positioned(right:10,top:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.9),shape:BoxShape.circle),child:const Icon(Icons.fullscreen,color:forest,size:17))),
+      Positioned(right:10,top:10,child:Material(color:Colors.white.withValues(alpha:.92),shape:const CircleBorder(),child:InkWell(onTap:_openFullMap,customBorder:const CircleBorder(),child:const SizedBox(width:34,height:34,child:Icon(Icons.fullscreen,color:forest,size:18))))),
       Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(20)),child:const Row(children:[Icon(Icons.touch_app,color:green,size:13),SizedBox(width:5),Text('Tap a field or building to explore',style:TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w700))]))),
       Positioned(right:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(20)),child:Text('${_zones.length-1} zones',style:const TextStyle(color:forest,fontSize:9,fontWeight:FontWeight.w800)))),
     ]));
