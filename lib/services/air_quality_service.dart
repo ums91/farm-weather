@@ -26,10 +26,10 @@ class AirQualityReading {
 }
 
 class AirQualityService {
-  static const _baseUrl = 'https://oaq.pages.dev';
+  static const _host = 'oaq.pages.dev';
 
   Future<AirQualityReading?> fetchForCity(String city) async {
-    final uri = Uri.https(_baseUrl, '/index.json');
+    final uri = Uri.https(_host, '/index.json');
     final response = await http
         .get(uri, headers: const {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 15));
