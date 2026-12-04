@@ -978,7 +978,7 @@ class _FarmMapPainter extends CustomPainter {
     c.drawCircle(Offset(4, -2+peck*1.4),2.5,Paint()..color=const Color(0xFFFFF5D9));
     c.drawCircle(Offset(6,-2+peck*1.4),.7,Paint()..color=ink);
     c.drawCircle(Offset(4,-5+peck*1.4),1.3,Paint()..color=const Color(0xFFC95B45));
-    c.drawLine(Offset(6,-1+peck*1.4),Offset(8,-.5+peck*1.4),Paint()..color=const Color(0xFFCE8C37)..strokeWidth:1.2);
+    c.drawLine(Offset(6,-1+peck*1.4),Offset(8,-.5+peck*1.4),Paint()..color=const Color(0xFFCE8C37)..strokeWidth=1.2);
     final leg=Paint()..color=const Color(0xFFB87938)..strokeWidth=1;
     c.drawLine(Offset(-1,2),Offset(-1+math.sin(step*3),5),leg);
     c.drawLine(Offset(2,2),Offset(2-math.sin(step*3),5),leg);
