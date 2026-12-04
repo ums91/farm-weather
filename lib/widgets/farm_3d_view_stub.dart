@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 class Farm3DView extends StatelessWidget {
-  const Farm3DView({super.key, this.height = 330});
+  const Farm3DView({super.key, this.height = 330, this.simulationJson});
   final double height;
+  final String? simulationJson;
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
