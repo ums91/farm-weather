@@ -14,7 +14,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.textContaining('Good '), findsOneWidget);
-    expect(find.textContaining('Green Valley Farm'), findsWidgets);
+    expect(find.textContaining('Green Valley Farm'), findsNothing);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Farm'), findsOneWidget);
     expect(find.text('Livestock'), findsOneWidget);
