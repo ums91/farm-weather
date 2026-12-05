@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
 import '../services/farm_simulation.dart';
@@ -31,13 +32,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Timer? ticker;
   late final AnimationController ambient;
   String weatherMessage = 'Fetching live farm weather…';
+  String selectedCity = 'Srinagar';
+  String selectedCountry = 'India';
+  bool weatherAlertSeen = false;
 
   @override
   void initState() {
     super.initState();
     ambient = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
     _initialize();
-    _loadWeather();
+    _restoreWeatherCity();
     ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
   }
 
@@ -50,22 +54,76 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Future<void> _loadWeather() async {
-    setState(() => weatherLoading = true);
+    if (mounted) setState(() => weatherLoading = true);
     try {
-      final places = await weatherService.searchLocations('Srinagar');
-      final place = places.firstWhere((p) => p.name.toLowerCase() == 'srinagar', orElse: () => places.first);
+      final places = await weatherService.searchLocations(selectedCity);
+      if (places.isEmpty) throw Exception('No matching city was found.');
+      final place = places.firstWhere((p) => p.name.toLowerCase() == selectedCity.toLowerCase(), orElse: () => places.first);
       final result = await weatherService.fetchWeather(place);
       if (!mounted) return;
-      setState(() { weather = result; weatherLoading = false; weatherMessage = 'Live weather · Srinagar'; });
+      setState(() { weather = result; selectedCity = place.name; selectedCountry = place.country; weatherLoading = false; weatherMessage = 'Live weather · ${place.name}, ${place.country}'; });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('farm_weather_city', place.name);
+      await prefs.setString('farm_weather_country', place.country);
     } catch (_) {
       if (!mounted) return;
       setState(() { weatherLoading = false; weatherMessage = 'Live weather unavailable · simulation uses mild default conditions'; });
     }
   }
 
+  Future<void> _restoreWeatherCity() async {
+    final prefs = await SharedPreferences.getInstance();
+    selectedCity = prefs.getString('farm_weather_city') ?? 'Srinagar';
+    selectedCountry = prefs.getString('farm_weather_country') ?? 'India';
+    if (mounted) await _loadWeather();
+  }
+
+  Future<void> _chooseCity() async {
+    final controller = TextEditingController(text: selectedCity);
+    List<LocationResult> matches = [];
+    bool searching = false;
+    String? error;
+    await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, refresh) => AlertDialog(
+      title: const Text('Choose farm weather location'),
+      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: controller, textInputAction: TextInputAction.search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search any city', border: OutlineInputBorder()), onSubmitted: (_) async { refresh(() { searching = true; error = null; }); try { final found = await weatherService.searchLocations(controller.text.trim()); refresh(() { matches = found; searching = false; if (found.isEmpty) error = 'No cities found. Try another spelling.'; }); } catch (_) { refresh(() { searching = false; error = 'Could not search cities. Check your connection.'; }); } }),
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: searching ? null : () async { refresh(() { searching = true; error = null; }); try { final found = await weatherService.searchLocations(controller.text.trim()); refresh(() { matches = found; searching = false; if (found.isEmpty) error = 'No cities found. Try another spelling.'; }); } catch (_) { refresh(() { searching = false; error = 'Could not search cities. Check your connection.'; }); } }, icon: const Icon(Icons.search), label: const Text('Search'))),
+        if (searching) const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()),
+        if (error != null) Text(error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+        if (matches.isNotEmpty) SizedBox(height: 220, child: ListView.builder(shrinkWrap: true, itemCount: matches.length, itemBuilder: (_, i) { final place = matches[i]; return ListTile(dense: true, leading: const Icon(Icons.location_city, color: green), title: Text(place.name), subtitle: Text(place.country), onTap: () { setState(() { selectedCity = place.name; selectedCountry = place.country; }); Navigator.pop(dialogContext); _loadWeather(); }); })),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+    )));
+    controller.dispose();
+  }
+
+  List<String> _farmAlerts() {
+    final alerts = <String>[];
+    for (final crop in farm!.crops) {
+      if (crop.progress >= 100) alerts.add('${crop.name} in ${crop.field} is ready to harvest.');
+      else if (crop.moisture < 30) alerts.add('${crop.field} is dry (${crop.moisture.round()}% soil moisture). Water the ${crop.name.toLowerCase()} crop.');
+    }
+    for (final animal in farm!.animals) { if (animal.hunger < 25) alerts.add('${animal.name} needs feeding. Hunger is ${animal.hunger.round()}%.'); if (animal.health < 55) alerts.add('${animal.name} health needs attention (${animal.health.round()}%).'); }
+    if (farm!.waterLitres < 1000) alerts.add('Water reserve is low. Refill the tank soon.');
+    if (farm!.feedKg < 25) alerts.add('Animal feed stock is running low.');
+    if (weather != null && weather!.temperature > 34) alerts.add('Heat stress risk: check soil moisture and avoid midday watering.');
+    if (weather != null && weather!.temperature < 5) alerts.add('Cold stress risk: monitor frost-sensitive crops.');
+    return alerts;
+  }
+
+  void _showNotifications() {
+    final alerts = _farmAlerts();
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Row(children: [const Expanded(child: Text('Farm notifications')), if (alerts.isNotEmpty) Text('${alerts.length} active', style: const TextStyle(color: green, fontSize: 11, fontWeight: FontWeight.w800))]),
+      content: SizedBox(width: 420, child: alerts.isEmpty ? const Text('All clear. Your crops, livestock and farm supplies are looking good.') : ListView(shrinkWrap: true, children: alerts.map((a) => ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.notifications_active_outlined, color: green), title: Text(a, style: const TextStyle(fontSize: 12)), dense: true)).toList())),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+    ));
+  }
+
   void _advance() {
     if (farm == null || !mounted) return;
-    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.daily.first.rainChance ?? 0) > 65);
+    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.precipitationProbability ?? 0) > 0 || (weather?.daily.first.rainChance ?? 0) > 65);
     setState(() {});
     store.save(farm!);
   }
@@ -97,11 +155,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ])),
     action ?? _iconButton(Icons.notifications_none, () => _toast('You are all caught up')),
   ]);
+  Widget _notificationButton() => Stack(clipBehavior: Clip.none, children: [ _iconButton(Icons.notifications_none, _showNotifications), if (_farmAlerts().isNotEmpty) Positioned(right: 0, top: 0, child: Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFD65F45), shape: BoxShape.circle))) ]);
   Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, elevation: 1.5, shadowColor: forest.withValues(alpha: .10), shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 44, height: 44, child: Icon(icon, color: forest, size: 20))));
   Widget _section(String title, {Widget? trailing}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.35))), if (trailing != null) trailing]);
 
   Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _heading(_greeting(), '${_istDate()} · Green Valley Farm'),
+    _heading(_greeting(), '${_istDate()} · ${farm!.farmName}', action: _notificationButton()),
     const SizedBox(height: 10),
     _weatherHero(),
     const SizedBox(height: 15),
@@ -197,7 +256,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .78), borderRadius: BorderRadius.circular(20)),
-              child: const Text('📍 Green Valley · Srinagar', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
+              child: InkWell(onTap: _chooseCity, borderRadius: BorderRadius.circular(20), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.location_on, color: forest, size: 13), const SizedBox(width: 4), Text('$selectedCity · Change', style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800))])), 
             ),
           ),
           Positioned(
@@ -249,7 +308,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','Animal Area','Water Tank','Storage'];
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _heading('My Farm', 'Green Valley Farm · 12.5 ha'),
+    _heading('My Farm', '${farm!.farmName} · 12.5 ha', action: _notificationButton()),
     const SizedBox(height: 14),
     _farmOverviewStrip(),
     const SizedBox(height: 14),
@@ -547,12 +606,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Widget _profilePage() => _scroll(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    _heading('Farm Manager','Green Valley Farm · Srinagar, India'),
+    _heading('Farm Manager','${farm!.farmName} · $selectedCity, $selectedCountry', action: _notificationButton()),
     const SizedBox(height:15),
-    _cardBox(child:Column(children:[const CircleAvatar(radius:31,backgroundColor:Color(0xFFE3EDDF),child:Icon(Icons.agriculture,color:forest,size:31)),const SizedBox(height:8),const Text('Green Valley Farm',style:TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:16)),const Text('Simulation mode · IST (UTC+05:30)',style:TextStyle(color:muted,fontSize:10))])),
+    _cardBox(child:Column(children:[const CircleAvatar(radius:31,backgroundColor:Color(0xFFE3EDDF),child:Icon(Icons.agriculture,color:forest,size:31)),const SizedBox(height:8),Text(farm!.farmName,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:16)),Text('Simulation mode · IST (UTC+05:30)',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:8),OutlinedButton.icon(onPressed:_renameFarm,icon:const Icon(Icons.edit_outlined),label:const Text('Rename farm'))])),
+
     const SizedBox(height:15),_section('Simulation settings'),
     ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize:10)),trailing:const Icon(Icons.check_circle,color:green)),
-    ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10))),
+    ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
     ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize:10)),onTap:_resetFarm),
     const SizedBox(height:10),const Text('Your progress is saved automatically on this device. The farm continues to advance while the app is open.',style:TextStyle(color:muted,fontSize:10,height:1.5)),
   ]));
