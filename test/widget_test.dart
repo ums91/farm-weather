@@ -30,6 +30,6 @@ void main() {
 
     expect(find.text('Your animals'), findsOneWidget);
     expect(find.text('Raise animal'), findsOneWidget);
-    expect(find.text('Feeding station'), findsOneWidget);
+    expect(find.text('Feed storage'), findsOneWidget);
   });
 }
