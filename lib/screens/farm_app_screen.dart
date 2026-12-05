@@ -699,58 +699,170 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _miniValue(String label,String value)=>Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:muted,fontSize:8)),Text(value,style:const TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:10))]));
   Widget _exploreTile(IconData icon,String title,String subtitle,VoidCallback action)=>Material(color:card,borderRadius:BorderRadius.circular(14),child:InkWell(onTap:action,borderRadius:BorderRadius.circular(14),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:green,size:21),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w900)),Text(subtitle,style:const TextStyle(color:muted,fontSize:8))])),const Icon(Icons.chevron_right,color:muted,size:17)]))));
 
-  Widget _cropTile(FarmCrop crop, {bool compact = false}) => AnimatedContainer(
-    duration: const Duration(milliseconds: 500),
-    curve: Curves.easeOutCubic,
-    margin: const EdgeInsets.only(bottom: 9),
-    padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(
-      color: card,
-      borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: crop.progress >= 100 ? const Color(0xFFB7D5AD) : const Color(0xFFECE8DE)),
-      boxShadow: [BoxShadow(color: forest.withValues(alpha: crop.progress >= 100 ? .07 : .025), blurRadius: 12, offset: const Offset(0, 4))],
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        _cropArtwork(crop.name, size: 46),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(crop.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
-          Text('${crop.field} · ${crop.daysToGrow} day growing cycle', style: const TextStyle(color: muted, fontSize: 9)),
-        ])),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
-          transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
-          child: Text(crop.progress >= 100 ? 'READY' : '${crop.progress.round()}%', key: ValueKey(crop.progress >= 100 ? 'ready' : crop.progress.round()), style: TextStyle(color: crop.progress >= 100 ? green : forest, fontWeight: FontWeight.w900, fontSize: 11)),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: (crop.progress / 100).clamp(0.0, 1.0)),
-          duration: const Duration(milliseconds: 850),
-          curve: Curves.easeOutCubic,
-          builder: (context, value, _) => LinearProgressIndicator(value: value, minHeight: 8, color: crop.progress >= 100 ? const Color(0xFF5B9B4C) : green, backgroundColor: const Color(0xFFE8EAE3)),
+  String _cropStage(FarmCrop crop) {
+    final p = crop.progress;
+    if (p < 20) return 'Establishment';
+    if (p < 45) return 'Vegetative growth';
+    if (p < 70) return 'Flowering & development';
+    if (p < 90) return 'Fruit / grain filling';
+    return p >= 100 ? 'Harvest ready' : 'Maturity';
+  }
+
+  String _cropCareTip(FarmCrop crop) {
+    final name = crop.name.toLowerCase();
+    if (name.contains('tomato')) return 'Keep moisture steady during flowering and fruit set. Avoid wetting foliage late in the day and support heavy stems as fruit develops.';
+    if (name.contains('corn') || name.contains('maize')) return 'Prioritise even soil moisture during rapid stem growth and tasselling. Keep weeds down while plants establish.';
+    if (name.contains('wheat')) return 'Maintain even moisture during stem extension and grain filling. Watch for leaf spots when foliage stays wet.';
+    if (name.contains('lettuce') || name.contains('spinach') || name.contains('cabbage')) return 'Keep the root zone consistently moist, but not waterlogged. Good airflow helps reduce leaf disease in humid weather.';
+    if (name.contains('carrot')) return 'Use gentle, even watering to support straight root development. Avoid repeated wet-dry swings and compacted soil.';
+    if (name.contains('potato')) return 'Keep moisture consistent during tuber formation. Avoid prolonged waterlogging, which can increase tuber rot risk.';
+    return 'Check soil moisture before watering, keep weeds under control and inspect new leaves regularly for pests or disease symptoms.';
+  }
+
+  void _showCropDetails(FarmCrop crop) {
+    final estimate = _harvestEstimate(crop);
+    final stages = <(String, double)>[
+      ('Establishment', 0),
+      ('Vegetative growth', 20),
+      ('Flowering & development', 45),
+      ('Fruit / grain filling', 70),
+      ('Maturity', 90),
+      ('Harvest ready', 100),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: .78,
+        minChildSize: .55,
+        maxChildSize: .94,
+        expand: false,
+        builder: (context, scrollController) => Container(
+          decoration: const BoxDecoration(color: paper, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+            children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFD4D9CE), borderRadius: BorderRadius.circular(4)))),
+              const SizedBox(height: 16),
+              Row(children: [
+                _cropArtwork(crop.name, size: 58),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(crop.name, style: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w900)),
+                  Text('${crop.field} · ${_cropStage(crop)}', style: const TextStyle(color: muted, fontSize: 11)),
+                ])),
+                Text('${crop.progress.round()}%', style: const TextStyle(color: forest, fontSize: 19, fontWeight: FontWeight.w900)),
+              ]),
+              const SizedBox(height: 14),
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (crop.progress / 100).clamp(0.0, 1.0), minHeight: 10, color: green, backgroundColor: const Color(0xFFE3E8DE))),
+              const SizedBox(height: 16),
+              _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Growth journey', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 13)),
+                const SizedBox(height: 12),
+                ...stages.map((stage) {
+                  final complete = crop.progress >= stage.$2;
+                  final current = _cropStage(crop) == stage.$1;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(children: [
+                      Icon(complete ? Icons.check_circle : current ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: complete ? green : muted, size: 17),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(stage.$1, style: TextStyle(color: complete ? forest : muted, fontSize: 10, fontWeight: current ? FontWeight.w900 : FontWeight.w600))),
+                      Text('${stage.$2.round()}%', style: const TextStyle(color: muted, fontSize: 9)),
+                    ]),
+                  );
+                }),
+              ])),
+              const SizedBox(height: 12),
+              _section('Current growing conditions'),
+              const SizedBox(height: 7),
+              _growthImpact(crop),
+              const SizedBox(height: 12),
+              _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [Icon(Icons.spa_outlined, color: green, size: 18), SizedBox(width: 7), Text('Care guidance', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 12))]),
+                const SizedBox(height: 7),
+                Text(_cropCareTip(crop), style: const TextStyle(color: muted, fontSize: 10, height: 1.5)),
+                const SizedBox(height: 8),
+                Text('Soil moisture: ${crop.moisture.round()}%  ·  Growing cycle: ${crop.daysToGrow} farm days', style: const TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w800)),
+              ])),
+              const SizedBox(height: 12),
+              _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Harvest outlook', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 12)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Baseline', style: TextStyle(color: muted, fontSize: 9)), Text(crop.progress >= 100 ? 'Ready now' : DateFormat('d MMM · h:mm a').format(estimate.baselineDate), style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w900))])),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Weather-adjusted', style: TextStyle(color: muted, fontSize: 9)), Text(crop.progress >= 100 ? 'Ready now' : DateFormat('d MMM · h:mm a').format(estimate.adjustedDate), style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w900))])),
+                ]),
+                const SizedBox(height: 6),
+                const Text('Estimate uses the next 7 days of forecast conditions and the farm simulation clock.', style: TextStyle(color: muted, fontSize: 9, height: 1.4)),
+              ])),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(onPressed: () { Navigator.pop(sheetContext); _waterSpecific(crop); }, icon: const Icon(Icons.water_drop_outlined), label: const Text('Water field'))),
+                const SizedBox(width: 9),
+                Expanded(child: FilledButton.icon(onPressed: crop.progress >= 100 ? () { Navigator.pop(sheetContext); _harvest(crop); } : null, icon: const Icon(Icons.agriculture), label: const Text('Harvest'))),
+              ]),
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: 8),
-      _growthImpact(crop),
-      const SizedBox(height: 8),
-      Row(children: [
-        const Icon(Icons.water_drop_outlined, color: Color(0xFF6DAAB4), size: 13),
-        const SizedBox(width: 4),
-        Text('Soil moisture ${crop.moisture.round()}%', style: const TextStyle(color: muted, fontSize: 9)),
-        const Spacer(),
-        if (crop.progress >= 100) const Row(children: [Icon(Icons.check_circle, color: green, size: 13), SizedBox(width: 4), Text('Ready to harvest', style: TextStyle(color: green, fontSize: 9, fontWeight: FontWeight.w800))]),
-      ]),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: OutlinedButton(onPressed: () => _waterSpecific(crop), child: const Text('Water', style: TextStyle(fontSize: 10)))),
-        const SizedBox(width: 8),
-        Expanded(child: FilledButton(onPressed: crop.progress >= 100 ? () => _harvest(crop) : null, child: Text(crop.progress >= 100 ? 'Harvest' : 'Growing', style: const TextStyle(fontSize: 10)))),
-      ]),
-    ]),
+    );
+  }
+
+  Widget _cropTile(FarmCrop crop, {bool compact = false}) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => _showCropDetails(crop),
+      borderRadius: BorderRadius.circular(17),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: crop.progress >= 100 ? const Color(0xFFB7D5AD) : const Color(0xFFECE8DE)),
+          boxShadow: [BoxShadow(color: forest.withValues(alpha: crop.progress >= 100 ? .07 : .025), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            _cropArtwork(crop.name, size: 46),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(crop.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
+              Text('${crop.field} · ${crop.daysToGrow} day growing cycle', style: const TextStyle(color: muted, fontSize: 9)),
+            ])),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
+              child: Text(crop.progress >= 100 ? 'READY' : '${crop.progress.round()}%', key: ValueKey(crop.progress >= 100 ? 'ready' : crop.progress.round()), style: TextStyle(color: crop.progress >= 100 ? green : forest, fontWeight: FontWeight.w900, fontSize: 11)),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: (crop.progress / 100).clamp(0.0, 1.0)),
+            duration: const Duration(milliseconds: 850),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) => LinearProgressIndicator(value: value, minHeight: 8, color: crop.progress >= 100 ? const Color(0xFF5B9B4C) : green, backgroundColor: const Color(0xFFE8EAE3)),
+          )),
+          const SizedBox(height: 8),
+          _growthImpact(crop),
+          const SizedBox(height: 8),
+          Row(children: [
+            const Icon(Icons.water_drop_outlined, color: Color(0xFF6DAAB4), size: 13),
+            const SizedBox(width: 4),
+            Text('Soil moisture ${crop.moisture.round()}%', style: const TextStyle(color: muted, fontSize: 9)),
+            const Spacer(),
+            if (crop.progress >= 100) const Row(children: [Icon(Icons.check_circle, color: green, size: 13), SizedBox(width: 4), Text('Ready to harvest', style: TextStyle(color: green, fontSize: 9, fontWeight: FontWeight.w800))]),
+          ]),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _showCropDetails(crop), icon: const Icon(Icons.open_in_new, size: 14), label: const Text('Crop details', style: TextStyle(fontSize: 9)))),
+        ]),
+      ),
+    ),
   );
 
   Widget _livestockPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
