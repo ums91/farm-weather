@@ -23,6 +23,7 @@ class FarmAppScreen extends StatefulWidget {
 class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProviderStateMixin {
   int tab = 0;
   String selectedZone = 'Tomato Field';
+  String livestockFilter = 'All';
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
   FarmSimulation? farm;
@@ -872,15 +873,111 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   );
 
   Widget _livestockPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _heading('Livestock', 'Raise, feed and care for your animals', action: _iconButton(Icons.add, _addAnimal)),
+    _heading('Livestock', 'Daily care, feeding and animal wellbeing', action: _iconButton(Icons.add, _addAnimal)),
     const SizedBox(height: 14),
-    Row(children:[Expanded(child:_stat('${farm!.animals.length}','Total animals',Icons.pets)),const SizedBox(width:8),Expanded(child:_stat('${_avgHealth().round()}%','Health',Icons.favorite)),const SizedBox(width:8),Expanded(child:_stat('${farm!.feedKg.round()} kg','Feed stock',Icons.grass))]),
-    const SizedBox(height:16),
-    _section('Your animals', trailing: TextButton.icon(onPressed:_addAnimal,icon:const Icon(Icons.add,size:16),label:const Text('Raise animal'))),
-    ...farm!.animals.map(_animalTile),
-    const SizedBox(height:10),
-    _cardBox(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Feeding station',style:TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:15)),const SizedBox(height:5),Text('Feed available: ${farm!.feedKg.toStringAsFixed(1)} kg',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:10),Wrap(spacing:7,runSpacing:7,children:['Cow','Chicken','Sheep','Goat'].map((type)=>FilledButton.tonal(onPressed:()=>_feedAnimals(type),child:Text('Feed $type s'))).toList()),const SizedBox(height:8),Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:_restockFeed,icon:const Icon(Icons.add,size:15),label:const Text('Restock +50 kg')))])),
+    Row(children: [
+      Expanded(child: _livestockGauge('Health', _avgHealth(), green, 'Average condition')),
+      const SizedBox(width: 8),
+      Expanded(child: _livestockGauge('Fed', farm!.animals.isEmpty ? 0 : farm!.animals.map((a) => a.hunger).reduce((a,b) => a+b) / farm!.animals.length, const Color(0xFFD59A45), 'Hunger reserve')),
+      const SizedBox(width: 8),
+      Expanded(child: _livestockGauge('Feed stock', (farm!.feedKg / 400 * 100).clamp(0, 100).toDouble(), const Color(0xFF5A9AB2), '${farm!.feedKg.round()} kg left')),
+    ]),
+    const SizedBox(height: 14),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Expanded(child: Text("Today's feeding rhythm", style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 13))), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFF1EADB), borderRadius: BorderRadius.circular(10)), child: const Text('CARE PLAN', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900)))]),
+      const SizedBox(height: 13),
+      Row(children: [
+        _feedingStep('06:00', 'Hay & silage', 6),
+        _feedingStep('12:00', 'Grain mix', 12),
+        _feedingStep('18:00', 'Evening feed', 18),
+      ]),
+      const SizedBox(height: 8),
+      const Text('Suggested routine · tap a category below to feed those animals now.', style: TextStyle(color: muted, fontSize: 9)),
+    ])),
+    const SizedBox(height: 16),
+    _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
+    const SizedBox(height: 8),
+    SizedBox(height: 102, child: ListView(
+      scrollDirection: Axis.horizontal,
+      children: [
+        _animalCategory('All', '🐾', farm!.animals.length),
+        _animalCategory('Cow', '🐄', farm!.animals.where((a) => a.type == 'Cow').length),
+        _animalCategory('Chicken', '🐓', farm!.animals.where((a) => a.type == 'Chicken').length),
+        _animalCategory('Sheep', '🐑', farm!.animals.where((a) => a.type == 'Sheep').length),
+        _animalCategory('Goat', '🐐', farm!.animals.where((a) => a.type == 'Goat').length),
+      ],
+    )),
+    const SizedBox(height: 14),
+    _section(livestockFilter == 'All' ? 'Your animals' : 'Your ${livestockFilter.toLowerCase()}s'),
+    const SizedBox(height: 8),
+    if (farm!.animals.where((a) => livestockFilter == 'All' || a.type == livestockFilter).isEmpty)
+      _cardBox(child: Column(children: [
+        const Text('🌱', style: TextStyle(fontSize: 30)),
+        const SizedBox(height: 5),
+        Text('No ${livestockFilter.toLowerCase()}s yet', style: const TextStyle(color: forest, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        const Text('Add an animal to grow your farm.', style: TextStyle(color: muted, fontSize: 10)),
+        const SizedBox(height: 8),
+        FilledButton.tonal(onPressed: _addAnimal, child: const Text('Raise animal')),
+      ]))
+    else
+      ...farm!.animals.where((a) => livestockFilter == 'All' || a.type == livestockFilter).map(_animalTile),
+    const SizedBox(height: 8),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [Icon(Icons.inventory_2_outlined, color: green, size: 18), SizedBox(width: 7), Text('Feed storage', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 13))]),
+      const SizedBox(height: 5),
+      Text('${farm!.feedKg.toStringAsFixed(1)} kg available for ${farm!.animals.length} animals', style: const TextStyle(color: muted, fontSize: 10)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 7, runSpacing: 7, children: ['Cow','Chicken','Sheep','Goat'].map((type) => FilledButton.tonal(onPressed: () => _feedAnimals(type), child: Text('Feed ${type}s'))).toList()),
+      const SizedBox(height: 6),
+      Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _restockFeed, icon: const Icon(Icons.add, size: 15), label: const Text('Restock +50 kg'))),
+    ])),
   ]));
+
+  Widget _livestockGauge(String label, double value, Color color, String subtitle) => _cardBox(padding: 10, child: Column(children: [
+    SizedBox(width: 48, height: 48, child: Stack(alignment: Alignment.center, children: [
+      SizedBox.expand(child: CircularProgressIndicator(value: (value / 100).clamp(0.0, 1.0), strokeWidth: 5, backgroundColor: const Color(0xFFE8EAE2), valueColor: AlwaysStoppedAnimation<Color>(color))),
+      Text('${value.round()}%', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900)),
+    ])),
+    const SizedBox(height: 7),
+    Text(label, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 10)),
+    const SizedBox(height: 2),
+    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 7)),
+  ]));
+
+  Widget _feedingStep(String time, String label, int hour) {
+    final now = _istNow().hour;
+    final passed = now >= hour;
+    return Expanded(child: Column(children: [
+      Icon(passed ? Icons.check_circle : Icons.radio_button_unchecked, color: passed ? green : const Color(0xFFC5C8BC), size: 19),
+      Container(height: 3, margin: const EdgeInsets.symmetric(vertical: 6), decoration: BoxDecoration(color: passed ? green : const Color(0xFFE5E7DE), borderRadius: BorderRadius.circular(3))),
+      Text(time, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 10)),
+      const SizedBox(height: 3),
+      Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 8)),
+      const SizedBox(height: 3),
+      Text(passed ? 'Elapsed' : 'Upcoming', style: TextStyle(color: passed ? green : muted, fontSize: 7, fontWeight: FontWeight.w800)),
+    ]));
+  }
+
+  Widget _animalCategory(String type, String emoji, int count) {
+    final active = livestockFilter == type;
+    return GestureDetector(
+      onTap: () => setState(() => livestockFilter = type),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        width: 72,
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+        decoration: BoxDecoration(color: active ? const Color(0xFFE4EFDF) : card, borderRadius: BorderRadius.circular(16), border: Border.all(color: active ? green : const Color(0xFFE8E9DF), width: active ? 1.5 : 1)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(emoji, style: const TextStyle(fontSize: 25)),
+          const SizedBox(height: 3),
+          Text('$count', style: const TextStyle(color: forest, fontSize: 13, fontWeight: FontWeight.w900)),
+          Text(type, style: TextStyle(color: active ? forest : muted, fontSize: 8, fontWeight: FontWeight.w800)),
+        ]),
+      ),
+    );
+  }
 
   double _avgHealth() => farm!.animals.isEmpty ? 100 : farm!.animals.map((a)=>a.health).reduce((a,b)=>a+b)/farm!.animals.length;
   Widget _animalTile(FarmAnimal animal) => AnimatedContainer(
