@@ -149,6 +149,8 @@ class _PixelFarmPainter extends CustomPainter {
     _text(c, label, r.left + 12, r.top + 9, size: 7, color: fg);
   }
 
+  FarmCrop? _pickFirst(Iterable<FarmCrop> items) => items.isEmpty ? null : items.first;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
@@ -179,9 +181,9 @@ class _PixelFarmPainter extends CustomPainter {
     }
     _tree(canvas, 25, 54, 1.15); _tree(canvas, 132, 61, 1.0); _tree(canvas, 129, 139, .75);
 
-    final tomato = crops.where((c) => c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato')).firstOrNull;
-    final veg = crops.where((c) => c.name.toLowerCase().contains('lettuce') || c.name.toLowerCase().contains('carrot') || c.field.toLowerCase().contains('vegetable')).firstOrNull;
-    final corn = crops.where((c) => c.name.toLowerCase().contains('corn') || c.name.toLowerCase().contains('wheat') || c.field.toLowerCase().contains('corn')).firstOrNull;
+    final tomato = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato')));
+    final veg = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('lettuce') || c.name.toLowerCase().contains('carrot') || c.field.toLowerCase().contains('vegetable')));
+    final corn = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('corn') || c.name.toLowerCase().contains('wheat') || c.field.toLowerCase().contains('corn')));
     _plot(canvas, const Rect.fromLTWH(218, 36, 115, 111), leaf: const Color(0xFF69B84C), rows: 7, cols: 8, growth: (tomato?.progress ?? 55) / 100, selected: selectedZone == 'Tomato Field');
     _plot(canvas, const Rect.fromLTWH(25, 219, 113, 102), leaf: const Color(0xFF9CCB50), rows: 5, cols: 6, growth: (veg?.progress ?? 55) / 100, selected: selectedZone == 'Vegetable Field');
     _plot(canvas, const Rect.fromLTWH(219, 219, 114, 102), leaf: const Color(0xFFB1B84A), rows: 5, cols: 7, growth: (corn?.progress ?? 55) / 100, selected: selectedZone == 'Corn Field');
