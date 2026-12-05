@@ -168,9 +168,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(width: 9),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(crop.name, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900)),
-            Text('\${crop.field} · \${crop.progress.round()}% grown', style: const TextStyle(color: muted, fontSize: 9)),
+            Text('${crop.field} · ${crop.progress.round()}% grown', style: const TextStyle(color: muted, fontSize: 9)),
           ])),
-          Text(ready ? 'READY' : '\${estimate.adjustedDays.toStringAsFixed(1)} farm days', style: const TextStyle(color: green, fontSize: 10, fontWeight: FontWeight.w900)),
+          Text(ready ? 'READY' : '${estimate.adjustedDays.toStringAsFixed(1)} farm days', style: const TextStyle(color: green, fontSize: 10, fontWeight: FontWeight.w900)),
         ]),
         const SizedBox(height: 11),
         Row(children: [
@@ -189,9 +189,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: estimate.factor, minHeight: 6, color: estimate.factor < .65 ? const Color(0xFFC17A43) : green, backgroundColor: const Color(0xFFE9EDE5))),
         const SizedBox(height: 6),
         Text(ready ? 'Harvest this crop when convenient.' : shift > .15
-          ? 'Current outlook may delay harvest by about \${shift.toStringAsFixed(1)} farm days.'
+          ? 'Current outlook may delay harvest by about ${shift.toStringAsFixed(1)} farm days.'
           : shift < -.15
-            ? 'Current outlook may bring harvest forward by about \${shift.abs().toStringAsFixed(1)} farm days.'
+            ? 'Current outlook may bring harvest forward by about ${shift.abs().toStringAsFixed(1)} farm days.'
             : 'Current outlook is close to the crop’s baseline schedule.',
           style: const TextStyle(color: muted, fontSize: 9, height: 1.35)),
         const SizedBox(height: 3),
@@ -212,16 +212,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       advice.add({'icon': Icons.spa, 'title': moisture >= 95 ? 'Waterlogging watch' : 'Fungal disease watch', 'summary': 'High humidity / damp foliage can favour fungal problems.', 'detail': 'Humid air and persistently wet leaves can increase the risk of diseases such as mildew, blight or leaf spots in susceptible crops. This is a risk signal, not a diagnosis.', 'action': 'Inspect leaf undersides, improve airflow, avoid overhead watering and let saturated soil drain.', 'color': const Color(0xFFB17A36)});
     }
     if (rain >= 60 || weather!.precipitationProbability > 0) {
-      advice.add({'icon': Icons.grain, 'title': 'Rain in the outlook', 'summary': '\${rain}% peak rain chance over the next 3 days.', 'detail': 'Rain may replenish soil moisture, but repeated heavy rain can waterlog roots, wash nutrients away and make field access difficult.', 'action': 'Check drainage, postpone irrigation where soil is already moist and avoid working saturated beds.', 'color': const Color(0xFF4F8DA0)});
+      advice.add({'icon': Icons.grain, 'title': 'Rain in the outlook', 'summary': '${rain}% peak rain chance over the next 3 days.', 'detail': 'Rain may replenish soil moisture, but repeated heavy rain can waterlog roots, wash nutrients away and make field access difficult.', 'action': 'Check drainage, postpone irrigation where soil is already moist and avoid working saturated beds.', 'color': const Color(0xFF4F8DA0)});
     }
     if (weather!.temperature >= 31) {
-      advice.add({'icon': Icons.wb_sunny, 'title': 'Heat & evaporation', 'summary': '\${weather!.temperature.round()}°C can increase crop water demand.', 'detail': 'Hot conditions can increase evaporation and cause temporary wilting or heat stress, especially in young plants and shallow-rooted crops.', 'action': 'Check soil before watering; irrigate early morning and use mulch where appropriate.', 'color': const Color(0xFFC17A43)});
+      advice.add({'icon': Icons.wb_sunny, 'title': 'Heat & evaporation', 'summary': '${weather!.temperature.round()}°C can increase crop water demand.', 'detail': 'Hot conditions can increase evaporation and cause temporary wilting or heat stress, especially in young plants and shallow-rooted crops.', 'action': 'Check soil before watering; irrigate early morning and use mulch where appropriate.', 'color': const Color(0xFFC17A43)});
     }
     if (weather!.temperature <= 7) {
       advice.add({'icon': Icons.ac_unit, 'title': 'Cold stress watch', 'summary': 'Low temperatures may slow sensitive crops.', 'detail': 'Cold nights can slow growth and may damage frost-sensitive leaves or flowers. Actual frost risk depends on minimum temperature and local exposure.', 'action': 'Watch overnight lows and protect sensitive seedlings with suitable row cover.', 'color': const Color(0xFF668FA8)});
     }
     if (moisture < 35) {
-      advice.add({'icon': Icons.water_drop, 'title': 'Soil moisture deficit', 'summary': 'Average field moisture is \${moisture.round()}%.', 'detail': 'Dry root zones restrict nutrient uptake and can slow leaf and fruit development.', 'action': 'Water the driest beds in measured amounts and recheck moisture before repeating.', 'color': const Color(0xFF4F8DA0)});
+      advice.add({'icon': Icons.water_drop, 'title': 'Soil moisture deficit', 'summary': 'Average field moisture is ${moisture.round()}%.', 'detail': 'Dry root zones restrict nutrient uptake and can slow leaf and fruit development.', 'action': 'Water the driest beds in measured amounts and recheck moisture before repeating.', 'color': const Color(0xFF4F8DA0)});
     }
     if (advice.isEmpty) {
       advice.add({'icon': Icons.check_circle, 'title': 'Growing conditions look balanced', 'summary': 'No major weather stress signal right now.', 'detail': 'Current temperature, humidity and soil moisture do not trigger the app’s main weather-risk thresholds. Keep monitoring as the forecast changes.', 'action': 'Maintain steady watering and inspect crops regularly.', 'color': green});
