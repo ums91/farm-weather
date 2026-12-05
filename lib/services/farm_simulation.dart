@@ -93,7 +93,7 @@ class FarmSimulation {
 }
 
 class FarmSimulationStore {
-  static const _key = 'green_valley_farm_save_v1';
+  static const _key = 'farm_simulation_save_v2';
   Future<FarmSimulation> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
