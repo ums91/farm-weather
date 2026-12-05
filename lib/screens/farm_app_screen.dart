@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -7,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
 import '../services/farm_simulation.dart';
-import '../widgets/farm_3d_view.dart';
+import '../widgets/pixel_farm_map.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
 
@@ -596,17 +595,23 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Explore your 3D farm', style: TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)),
+              Text('Explore your farm', style: TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)),
               SizedBox(height: 3),
-              Text('Drag to orbit · Scroll to zoom · Select weather', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+              Text('Tap an illustrated zone to explore it', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
             ])),
             IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close, color: forest)),
           ]),
           const SizedBox(height: 8),
-          LayoutBuilder(builder: (context, constraints) {
-            final mapHeight = (constraints.maxWidth * .82).clamp(260.0, 480.0).toDouble();
-            return Farm3DView(height: mapHeight, simulationJson: jsonEncode(farm!.toJson()), onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); });
-          }),
+          AnimatedBuilder(
+            animation: ambient,
+            builder: (_, __) => PixelFarmMap(
+              phase: ambient.value,
+              selectedZone: selectedZone,
+              crops: farm!.crops,
+              animals: farm!.animals,
+              onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
+            ),
+          ),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: Text('Selected zone: $selectedZone', style: const TextStyle(color: forest, fontSize: 12, fontWeight: FontWeight.w900))),
@@ -619,27 +624,28 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Widget _farmMap() => Container(
     width: double.infinity,
+    padding: const EdgeInsets.all(7),
     decoration: BoxDecoration(
+      color: const Color(0xFFDAE8C9),
       borderRadius: BorderRadius.circular(22),
       border: Border.all(color: const Color(0xFFD7DDCC)),
       boxShadow: [BoxShadow(color: forest.withValues(alpha: .08), blurRadius: 12, offset: const Offset(0, 5))],
     ),
     child: Stack(children: [
-      Farm3DView(height: 330, simulationJson: jsonEncode(farm!.toJson()), onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); }),
-      Positioned(left: 12, top: 10, child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(20)),
-        child: const Text('3D FARM · INTERACTIVE', style: TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6)),
-      )),
-      Positioned(right: 10, top: 10, child: Material(
+      AnimatedBuilder(
+        animation: ambient,
+        builder: (_, __) => PixelFarmMap(
+          phase: ambient.value,
+          selectedZone: selectedZone,
+          crops: farm!.crops,
+          animals: farm!.animals,
+          onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
+        ),
+      ),
+      Positioned(right: 9, top: 9, child: Material(
         color: Colors.white.withValues(alpha: .94),
         shape: const CircleBorder(),
         child: InkWell(onTap: _openFullMap, customBorder: const CircleBorder(), child: const SizedBox(width: 34, height: 34, child: Icon(Icons.fullscreen, color: forest, size: 18))),
-      )),
-      Positioned(left: 10, bottom: 10, child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(20)),
-        child: const Row(children: [Icon(Icons.threed_rotation, color: green, size: 13), SizedBox(width: 5), Text('Drag to orbit · Tap a zone', style: TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w700))]),
       )),
     ]),
   );
