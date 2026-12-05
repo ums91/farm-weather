@@ -398,6 +398,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       Text(_farmTip(), style: const TextStyle(color: muted, fontSize: 11, height: 1.5)),
     ])),
     const SizedBox(height: 17),
+    _section('7-day farm weather', trailing: TextButton(onPressed: _loadWeather, child: const Text('Refresh'))),
+    const SizedBox(height: 8),
+    _weatherForecastPanel(),
+    const SizedBox(height: 16),
     _section('Weather impact & field tips', trailing: Text('LIVE', style: TextStyle(color: green, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
     const SizedBox(height: 8),
     _weatherAdvisoryCards(),
@@ -414,6 +418,65 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (_averageMoisture() < 35) return 'Your fields are getting dry. Open Farm and water crops that need moisture.';
     if (weather != null && weather!.humidity > 80) return 'Humidity is high. Monitor leaves for signs of fungal disease and avoid overwatering.';
     return 'Keep soil moisture balanced and feed your animals regularly. Crop growth responds to temperature, humidity and moisture.';
+  }
+
+  Widget _weatherForecastPanel() {
+    if (weather == null || weather!.daily.isEmpty) {
+      return _cardBox(child: const Text('The farm forecast will appear when live weather loads.', style: TextStyle(color: muted, fontSize: 10)));
+    }
+    final days = weather!.daily.take(7).toList();
+    final dryFields = farm!.crops.where((crop) => crop.moisture < 42).length;
+    final rainyDays = days.where((day) => day.rainChance >= 60).length;
+    final recommendation = rainyDays >= 2
+        ? 'Rain is likely on several days. Check drainage and pause watering where the soil is already moist.'
+        : dryFields > 0
+            ? '$dryFields field(s) are running dry. Plan measured early-morning watering and recheck moisture after each session.'
+            : weather!.temperature >= 30
+                ? 'Warm conditions may increase evaporation. Check the root zone early in the morning and use mulch where suitable.'
+                : 'No major weather-driven action is flagged. Keep moisture steady and inspect crops regularly.';
+    return _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: Text('Daily outlook', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 12))),
+        Text(selectedCity, style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
+      ]),
+      const SizedBox(height: 8),
+      ...days.asMap().entries.map((entry) {
+        final i = entry.key;
+        final day = entry.value;
+        final dateLabel = i == 0 ? 'Today' : DateFormat('EEEE').format(day.date);
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(border: i == days.length - 1 ? null : const Border(bottom: BorderSide(color: Color(0xFFECEDE5)))),
+          child: Row(children: [
+            SizedBox(width: 66, child: Text(dateLabel, style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800))),
+            Icon(_weatherIcon(day.weatherCode, true), color: const Color(0xFFD39B45), size: 17),
+            const SizedBox(width: 7),
+            Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
+              value: ((day.max - day.min).abs() / 20).clamp(.12, 1.0),
+              minHeight: 6,
+              color: const Color(0xFF8EBD83),
+              backgroundColor: const Color(0xFFE9EDE5),
+            ))),
+            const SizedBox(width: 7),
+            SizedBox(width: 72, child: Text('${day.min.round()}°  ·  ${day.max.round()}°', textAlign: TextAlign.end, style: const TextStyle(color: ink, fontSize: 9, fontWeight: FontWeight.w800))),
+            const SizedBox(width: 8),
+            SizedBox(width: 34, child: Text('${day.rainChance}%', textAlign: TextAlign.end, style: const TextStyle(color: Color(0xFF5B91A6), fontSize: 9, fontWeight: FontWeight.w800))),
+          ]),
+        );
+      }),
+      const SizedBox(height: 10),
+      Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFEAF2E7), borderRadius: BorderRadius.circular(13)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.agriculture_outlined, color: green, size: 18),
+        const SizedBox(width: 8),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Farm recommendation', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(recommendation, style: const TextStyle(color: ink, fontSize: 9, height: 1.4)),
+        ])),
+      ])),
+      const SizedBox(height: 5),
+      const Text('Forecast values are weather-provider estimates; field advice also considers the simulation soil-moisture readings.', style: TextStyle(color: muted, fontSize: 8, height: 1.35)),
+    ]));
   }
 
   Widget _weatherHero() {
