@@ -126,6 +126,149 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFF0F4EA), borderRadius: BorderRadius.circular(13)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.insights, color: green, size: 15), const SizedBox(width: 6), const Expanded(child: Text('What is affecting growth now?', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))), Text('${(total * 100).round()}% rate', style: const TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))]), const SizedBox(height: 8), Row(children: [factor('Temperature', heat), factor('Humidity', humidity), factor('Soil moisture', moisture)]), const SizedBox(height: 6), Text(_growthStatus(crop), style: const TextStyle(color: ink, fontSize: 9, height: 1.35)), if (weather != null) Text('${weather!.temperature.toStringAsFixed(1)}°C · ${weather!.humidity}% humidity · ${weather!.precipitationProbability > 0 ? 'Rain currently recorded' : 'No current rainfall'}', style: const TextStyle(color: muted, fontSize: 8))]));
   }
 
+
+  double _dailyHeatFactor(double temperature) => temperature < 8 ? .45 : temperature > 36 ? .55 : temperature > 30 ? .82 : 1.0;
+  double _dailyHumidityFactor() { final h = weather?.humidity ?? 55; return h < 30 ? .78 : h > 85 ? .92 : 1.0; }
+
+  double _weatherForecastFactor(FarmCrop crop) {
+    if (weather == null || weather!.daily.isEmpty) return _heatGrowthFactor() * _humidityGrowthFactor() * _moistureGrowthFactor(crop);
+    final days = weather!.daily.take(7).toList();
+    var projectedMoisture = crop.moisture;
+    var sum = 0.0;
+    for (final day in days) {
+      final averageTemperature = (day.max + day.min) / 2;
+      projectedMoisture = (projectedMoisture + day.rainChance / 100 * 9 - (averageTemperature > 28 ? .22 : .12)).clamp(0.0, 100.0);
+      final waterFactor = projectedMoisture < 20 ? .2 : projectedMoisture < 35 ? .55 : projectedMoisture > 95 ? .85 : 1.0;
+      sum += _dailyHeatFactor(averageTemperature) * _dailyHumidityFactor() * waterFactor;
+    }
+    return (sum / days.length).clamp(.2, 1.0);
+  }
+
+  ({double baselineDays, double adjustedDays, double factor, DateTime baselineDate, DateTime adjustedDate}) _harvestEstimate(FarmCrop crop) {
+    final remaining = (100 - crop.progress).clamp(0.0, 100.0);
+    final baselineDays = crop.daysToGrow * remaining / 100;
+    final factor = _weatherForecastFactor(crop);
+    final adjustedDays = baselineDays / factor;
+    final now = _istNow();
+    return (baselineDays: baselineDays, adjustedDays: adjustedDays, factor: factor,
+      baselineDate: now.add(Duration(minutes: (baselineDays * 24).round())),
+      adjustedDate: now.add(Duration(minutes: (adjustedDays * 24).round())));
+  }
+
+  Widget _harvestForecastTile(FarmCrop crop) {
+    final estimate = _harvestEstimate(crop);
+    final shift = estimate.adjustedDays - estimate.baselineDays;
+    final ready = crop.progress >= 100;
+    const dateStyle = TextStyle(color: forest, fontSize: 12, fontWeight: FontWeight.w900);
+    return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE6EBDD))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.calendar_month, color: green, size: 19)),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(crop.name, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900)),
+            Text('\${crop.field} · \${crop.progress.round()}% grown', style: const TextStyle(color: muted, fontSize: 9)),
+          ])),
+          Text(ready ? 'READY' : '\${estimate.adjustedDays.toStringAsFixed(1)} farm days', style: const TextStyle(color: green, fontSize: 10, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 11),
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Baseline harvest', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 3),
+            Text(ready ? 'Ready now' : DateFormat('EEE, d MMM').format(estimate.baselineDate), style: dateStyle),
+          ])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Weather-adjusted', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 3),
+            Text(ready ? 'Ready now' : DateFormat('EEE, d MMM').format(estimate.adjustedDate), style: dateStyle),
+          ])),
+        ]),
+        const SizedBox(height: 8),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: estimate.factor, minHeight: 6, color: estimate.factor < .65 ? const Color(0xFFC17A43) : green, backgroundColor: const Color(0xFFE9EDE5))),
+        const SizedBox(height: 6),
+        Text(ready ? 'Harvest this crop when convenient.' : shift > .15
+          ? 'Current outlook may delay harvest by about \${shift.toStringAsFixed(1)} farm days.'
+          : shift < -.15
+            ? 'Current outlook may bring harvest forward by about \${shift.abs().toStringAsFixed(1)} farm days.'
+            : 'Current outlook is close to the crop’s baseline schedule.',
+          style: const TextStyle(color: muted, fontSize: 9, height: 1.35)),
+        const SizedBox(height: 3),
+        const Text('Projection uses the 7-day forecast, current humidity and soil moisture. One farm day = 24 real minutes in this simulation.', style: TextStyle(color: muted, fontSize: 8, height: 1.3)),
+      ]),
+    );
+  }
+
+  List<Map<String, dynamic>> _weatherAdvice() {
+    final advice = <Map<String, dynamic>>[];
+    if (weather == null) {
+      advice.add({'icon': Icons.cloud_off, 'title': 'Weather not available', 'summary': 'Forecast-based advice will appear when weather loads.', 'detail': 'Select a city or refresh weather to calculate field conditions.', 'action': 'Check your weather connection.', 'color': muted});
+      return advice;
+    }
+    final moisture = _averageMoisture();
+    final rain = weather!.daily.isEmpty ? 0 : weather!.daily.take(3).map((d) => d.rainChance).fold<int>(0, (a, b) => a > b ? a : b);
+    if (weather!.humidity >= 80 || moisture >= 88) {
+      advice.add({'icon': Icons.spa, 'title': moisture >= 95 ? 'Waterlogging watch' : 'Fungal disease watch', 'summary': 'High humidity / damp foliage can favour fungal problems.', 'detail': 'Humid air and persistently wet leaves can increase the risk of diseases such as mildew, blight or leaf spots in susceptible crops. This is a risk signal, not a diagnosis.', 'action': 'Inspect leaf undersides, improve airflow, avoid overhead watering and let saturated soil drain.', 'color': const Color(0xFFB17A36)});
+    }
+    if (rain >= 60 || weather!.precipitationProbability > 0) {
+      advice.add({'icon': Icons.grain, 'title': 'Rain in the outlook', 'summary': '\${rain}% peak rain chance over the next 3 days.', 'detail': 'Rain may replenish soil moisture, but repeated heavy rain can waterlog roots, wash nutrients away and make field access difficult.', 'action': 'Check drainage, postpone irrigation where soil is already moist and avoid working saturated beds.', 'color': const Color(0xFF4F8DA0)});
+    }
+    if (weather!.temperature >= 31) {
+      advice.add({'icon': Icons.wb_sunny, 'title': 'Heat & evaporation', 'summary': '\${weather!.temperature.round()}°C can increase crop water demand.', 'detail': 'Hot conditions can increase evaporation and cause temporary wilting or heat stress, especially in young plants and shallow-rooted crops.', 'action': 'Check soil before watering; irrigate early morning and use mulch where appropriate.', 'color': const Color(0xFFC17A43)});
+    }
+    if (weather!.temperature <= 7) {
+      advice.add({'icon': Icons.ac_unit, 'title': 'Cold stress watch', 'summary': 'Low temperatures may slow sensitive crops.', 'detail': 'Cold nights can slow growth and may damage frost-sensitive leaves or flowers. Actual frost risk depends on minimum temperature and local exposure.', 'action': 'Watch overnight lows and protect sensitive seedlings with suitable row cover.', 'color': const Color(0xFF668FA8)});
+    }
+    if (moisture < 35) {
+      advice.add({'icon': Icons.water_drop, 'title': 'Soil moisture deficit', 'summary': 'Average field moisture is \${moisture.round()}%.', 'detail': 'Dry root zones restrict nutrient uptake and can slow leaf and fruit development.', 'action': 'Water the driest beds in measured amounts and recheck moisture before repeating.', 'color': const Color(0xFF4F8DA0)});
+    }
+    if (advice.isEmpty) {
+      advice.add({'icon': Icons.check_circle, 'title': 'Growing conditions look balanced', 'summary': 'No major weather stress signal right now.', 'detail': 'Current temperature, humidity and soil moisture do not trigger the app’s main weather-risk thresholds. Keep monitoring as the forecast changes.', 'action': 'Maintain steady watering and inspect crops regularly.', 'color': green});
+    }
+    return advice;
+  }
+
+  void _showWeatherAdvice(Map<String, dynamic> item) {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      icon: Icon(item['icon'] as IconData, color: item['color'] as Color, size: 30),
+      title: Text(item['title'] as String),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(item['detail'] as String, style: const TextStyle(fontSize: 12, height: 1.5)),
+        const SizedBox(height: 12),
+        const Text('Recommended action', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(height: 4),
+        Text(item['action'] as String, style: const TextStyle(fontSize: 12, height: 1.45)),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Got it'))],
+    ));
+  }
+
+  Widget _weatherAdvisoryCards() {
+    final items = _weatherAdvice();
+    return SizedBox(height: 142, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(width: 9),
+      itemBuilder: (context, i) {
+        final item = items[i];
+        final color = item['color'] as Color;
+        return SizedBox(width: 252, child: Material(color: card, borderRadius: BorderRadius.circular(17),
+          child: InkWell(borderRadius: BorderRadius.circular(17), onTap: () => _showWeatherAdvice(item),
+            child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: color.withValues(alpha: .24))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Icon(item['icon'] as IconData, color: color, size: 19), const Spacer(), const Icon(Icons.arrow_outward, color: muted, size: 14)]),
+                const SizedBox(height: 8),
+                Text(item['title'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Expanded(child: Text(item['summary'] as String, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 9, height: 1.35))),
+                const Text('TAP FOR FARM TIP', style: TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
+              ]),
+            ),
+          ),
+        ));
+      },
+    ));
+  }
+
   List<String> _farmAlerts() {
     final alerts = <String>[];
     for (final crop in farm!.crops) {
@@ -213,6 +356,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const SizedBox(height: 7),
       Text(_farmTip(), style: const TextStyle(color: muted, fontSize: 11, height: 1.5)),
     ])),
+    const SizedBox(height: 17),
+    _section('Weather impact & field tips', trailing: Text('LIVE', style: TextStyle(color: green, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
+    const SizedBox(height: 8),
+    _weatherAdvisoryCards(),
     const SizedBox(height: 17),
     _section('Recent farm activity'),
     const SizedBox(height: 8),
