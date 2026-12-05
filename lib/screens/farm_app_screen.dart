@@ -34,7 +34,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String weatherMessage = 'Fetching live farm weather…';
   String selectedCity = 'Srinagar';
   String selectedCountry = 'India';
-  bool weatherAlertSeen = false;
 
   @override
   void initState() {
@@ -113,7 +112,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String _growthStatus(FarmCrop crop) {
     if (weather == null) return 'Weather data unavailable — using mild default conditions';
     final factors = [_heatGrowthFactor(), _humidityGrowthFactor(), _moistureGrowthFactor(crop)];
-    final lowest = factors.reduce(math.min);
+    final lowest = factors.reduce((a, b) => a < b ? a : b);
     if (lowest < .6) return 'Growth slowed by ${factors.indexOf(lowest) == 0 ? 'temperature' : factors.indexOf(lowest) == 1 ? 'humidity' : 'low soil moisture'}';
     if (lowest < .9) return 'Growth slightly reduced by current conditions';
     if (weather!.precipitationProbability > 0) return 'Rain is replenishing soil moisture';
@@ -182,7 +181,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       Text(title, style: const TextStyle(color: ink, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -1.0, height: 1.05)),
       const SizedBox(height: 6), Text(subtitle, style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .1)),
     ])),
-    action ?? _iconButton(Icons.notifications_none, () => _toast('You are all caught up')),
+    if (action == null) _notificationButton() else Row(mainAxisSize: MainAxisSize.min, children: [action, const SizedBox(width: 7), _notificationButton()]),
   ]);
   Widget _notificationButton() => Stack(clipBehavior: Clip.none, children: [ _iconButton(Icons.notifications_none, _showNotifications), if (_farmAlerts().isNotEmpty) Positioned(right: 0, top: 0, child: Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFD65F45), shape: BoxShape.circle))) ]);
   Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, elevation: 1.5, shadowColor: forest.withValues(alpha: .10), shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 44, height: 44, child: Icon(icon, color: forest, size: 20))));
