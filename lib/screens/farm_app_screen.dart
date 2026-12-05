@@ -155,6 +155,47 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       adjustedDate: now.add(Duration(minutes: (adjustedDays * 24).round())));
   }
 
+  String _cropEmoji(String cropName) {
+    final name = cropName.toLowerCase();
+    if (name.contains('corn') || name.contains('maize')) return '🌽';
+    if (name.contains('wheat')) return '🌾';
+    if (name.contains('lettuce') || name.contains('cabbage') || name.contains('spinach')) return '🥬';
+    if (name.contains('tomato')) return '🍅';
+    if (name.contains('carrot')) return '🥕';
+    if (name.contains('potato')) return '🥔';
+    if (name.contains('rice')) return '🌾';
+    if (name.contains('strawberry')) return '🍓';
+    if (name.contains('apple')) return '🍎';
+    if (name.contains('pumpkin')) return '🎃';
+    if (name.contains('grape')) return '🍇';
+    if (name.contains('pepper') || name.contains('chilli') || name.contains('chili')) return '🫑';
+    if (name.contains('cucumber')) return '🥒';
+    if (name.contains('broccoli')) return '🥦';
+    if (name.contains('eggplant') || name.contains('aubergine')) return '🍆';
+    if (name.contains('onion')) return '🧅';
+    if (name.contains('garlic')) return '🧄';
+    return '🌱';
+  }
+
+  Widget _cropArtwork(String cropName, {double size = 38}) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF0F5E8), Color(0xFFE2EEDC)],
+        ),
+        borderRadius: BorderRadius.circular(size * .31),
+        border: Border.all(color: const Color(0xFFDCE8D5)),
+        boxShadow: [BoxShadow(color: forest.withValues(alpha: .06), blurRadius: 7, offset: const Offset(0, 2))],
+      ),
+      child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15)),
+    );
+  }
+
   Widget _harvestForecastTile(FarmCrop crop) {
     final estimate = _harvestEstimate(crop);
     final shift = estimate.adjustedDays - estimate.baselineDays;
@@ -164,7 +205,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE6EBDD))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.calendar_month, color: green, size: 19)),
+          _cropArtwork(crop.name, size: 42),
           const SizedBox(width: 9),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(crop.name, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900)),
@@ -671,7 +712,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFFEAF0E3), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.eco, color: green)),
+        _cropArtwork(crop.name, size: 46),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(crop.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
