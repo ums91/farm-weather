@@ -98,6 +98,35 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     controller.dispose();
   }
 
+  Future<void> _renameFarm() async {
+    final controller = TextEditingController(text: farm!.farmName);
+    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Name your farm'), content: TextField(controller: controller, autofocus: true, maxLength: 32, decoration: const InputDecoration(hintText: 'Enter a farm name')), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save'))]));
+    controller.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    setState(() => farm!.farmName = name);
+    await _save();
+  }
+
+  double _heatGrowthFactor() { final t = weather?.temperature ?? 24; return t < 8 ? .45 : t > 36 ? .55 : t > 30 ? .82 : 1.0; }
+  double _humidityGrowthFactor() { final h = weather?.humidity ?? 55; return h < 30 ? .78 : h > 85 ? .92 : 1.0; }
+  double _moistureGrowthFactor(FarmCrop crop) => crop.moisture < 20 ? .2 : crop.moisture < 35 ? .55 : crop.moisture > 95 ? .85 : 1.0;
+  String _growthStatus(FarmCrop crop) {
+    if (weather == null) return 'Weather data unavailable — using mild default conditions';
+    final factors = [_heatGrowthFactor(), _humidityGrowthFactor(), _moistureGrowthFactor(crop)];
+    final lowest = factors.reduce(math.min);
+    if (lowest < .6) return 'Growth slowed by ${factors.indexOf(lowest) == 0 ? 'temperature' : factors.indexOf(lowest) == 1 ? 'humidity' : 'low soil moisture'}';
+    if (lowest < .9) return 'Growth slightly reduced by current conditions';
+    if (weather!.precipitationProbability > 0) return 'Rain is replenishing soil moisture';
+    return 'Conditions are favourable for growth';
+  }
+
+  Widget _growthImpact(FarmCrop crop) {
+    final heat = _heatGrowthFactor(), humidity = _humidityGrowthFactor(), moisture = _moistureGrowthFactor(crop);
+    final total = heat * humidity * moisture;
+    Widget factor(String label, double value) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(color: muted, fontSize: 8)), const SizedBox(height: 3), Text('${(value * 100).round()}%', style: TextStyle(color: value < .6 ? const Color(0xFFB45D45) : value < .9 ? const Color(0xFFB17A36) : green, fontSize: 11, fontWeight: FontWeight.w900))]));
+    return Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFF0F4EA), borderRadius: BorderRadius.circular(13)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.insights, color: green, size: 15), const SizedBox(width: 6), const Expanded(child: Text('What is affecting growth now?', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))), Text('${(total * 100).round()}% rate', style: const TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))]), const SizedBox(height: 8), Row(children: [factor('Temperature', heat), factor('Humidity', humidity), factor('Soil moisture', moisture)]), const SizedBox(height: 6), Text(_growthStatus(crop), style: const TextStyle(color: ink, fontSize: 9, height: 1.35)), if (weather != null) Text('${weather!.temperature.toStringAsFixed(1)}°C · ${weather!.humidity}% humidity · ${weather!.precipitationProbability > 0 ? 'Rain currently recorded' : 'No current rainfall'}', style: const TextStyle(color: muted, fontSize: 8))]));
+  }
+
   List<String> _farmAlerts() {
     final alerts = <String>[];
     for (final crop in farm!.crops) {
@@ -518,6 +547,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           builder: (context, value, _) => LinearProgressIndicator(value: value, minHeight: 8, color: crop.progress >= 100 ? const Color(0xFF5B9B4C) : green, backgroundColor: const Color(0xFFE8EAE3)),
         ),
       ),
+      const SizedBox(height: 8),
+      _growthImpact(crop),
       const SizedBox(height: 8),
       Row(children: [
         const Icon(Icons.water_drop_outlined, color: Color(0xFF6DAAB4), size: 13),
