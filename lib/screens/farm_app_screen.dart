@@ -177,12 +177,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Baseline harvest', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
             const SizedBox(height: 3),
-            Text(ready ? 'Ready now' : DateFormat('EEE, d MMM').format(estimate.baselineDate), style: dateStyle),
+            Text(ready ? 'Ready now' : DateFormat('EEE, d MMM · h:mm a').format(estimate.baselineDate), style: dateStyle),
           ])),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Weather-adjusted', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
             const SizedBox(height: 3),
-            Text(ready ? 'Ready now' : DateFormat('EEE, d MMM').format(estimate.adjustedDate), style: dateStyle),
+            Text(ready ? 'Ready now' : DateFormat('EEE, d MMM · h:mm a').format(estimate.adjustedDate), style: dateStyle),
           ])),
         ]),
         const SizedBox(height: 8),
@@ -195,7 +195,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             : 'Current outlook is close to the crop’s baseline schedule.',
           style: const TextStyle(color: muted, fontSize: 9, height: 1.35)),
         const SizedBox(height: 3),
-        const Text('Projection uses the 7-day forecast, current humidity and soil moisture. One farm day = 24 real minutes in this simulation.', style: TextStyle(color: muted, fontSize: 8, height: 1.3)),
+        const Text('Projection averages the next 7 days of weather with current humidity and soil moisture. One farm day = 24 real minutes in this simulation.', style: TextStyle(color: muted, fontSize: 8, height: 1.3)),
       ]),
     );
   }
