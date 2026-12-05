@@ -980,25 +980,31 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   double _avgHealth() => farm!.animals.isEmpty ? 100 : farm!.animals.map((a)=>a.health).reduce((a,b)=>a+b)/farm!.animals.length;
+  String _animalEmoji(String type) => type == 'Cow' ? '🐄' : type == 'Chicken' ? '🐓' : type == 'Sheep' ? '🐑' : type == 'Goat' ? '🐐' : '🐾';
+
   Widget _animalTile(FarmAnimal animal) => AnimatedContainer(
-    duration: const Duration(milliseconds: 450),
+    duration: const Duration(milliseconds: 420),
     curve: Curves.easeOutCubic,
     margin: const EdgeInsets.only(bottom: 9),
-    padding: const EdgeInsets.all(13),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(17), border: Border.all(color: animal.health < 45 ? const Color(0xFFE9C8B8) : const Color(0xFFECE8DE))),
     child: Row(children: [
       AnimatedBuilder(
         animation: ambient,
         builder: (_, child) => Transform.translate(offset: Offset(0, math.sin(ambient.value * math.pi * 2 + animal.name.hashCode % 9) * 1.7), child: child),
         child: Container(
-          width: 46, height: 46,
-          decoration: BoxDecoration(color: const Color(0xFFEAF0E3), borderRadius: BorderRadius.circular(14)),
-          child: Icon(animal.type == 'Cow' ? Icons.pets : animal.type == 'Chicken' ? Icons.egg_alt : Icons.cruelty_free, color: green, size: 23),
+          width: 54, height: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFF0F4E8), Color(0xFFE2EEDC)]), borderRadius: BorderRadius.circular(16)),
+          child: Text(_animalEmoji(animal.type), style: const TextStyle(fontSize: 30)),
         ),
       ),
       const SizedBox(width: 11),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(animal.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
+        Row(children: [
+          Expanded(child: Text(animal.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12))),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: animal.health < 55 ? const Color(0xFFF8E9E1) : const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(9)), child: Text('${animal.health.round()}% health', style: TextStyle(color: animal.health < 55 ? const Color(0xFFB45D45) : green, fontSize: 8, fontWeight: FontWeight.w900))),
+        ]),
         Text('${animal.breed} · ${animal.type}', style: const TextStyle(color: muted, fontSize: 9)),
         const SizedBox(height: 7),
         Row(children: [
@@ -1014,11 +1020,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           Text('${animal.hunger.round()}%', style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w800)),
         ]),
       ])),
-      const SizedBox(width: 10),
-      Column(children: [
-        Text('${animal.health.round()}%', style: TextStyle(color: animal.health < 45 ? const Color(0xFFB45D45) : green, fontWeight: FontWeight.w900, fontSize: 12)),
-        const Text('HEALTH', style: TextStyle(color: muted, fontWeight: FontWeight.w800, fontSize: 7, letterSpacing: .5)),
-      ]),
+      const SizedBox(width: 5),
+      IconButton(
+        tooltip: 'Feed ${animal.type}',
+        onPressed: () => _feedAnimals(animal.type),
+        icon: const Icon(Icons.restaurant, color: green, size: 18),
+        style: IconButton.styleFrom(backgroundColor: const Color(0xFFEAF1E7), padding: const EdgeInsets.all(9)),
+      ),
     ]),
   );
 
