@@ -992,13 +992,38 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _miniValue(String label,String value)=>Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:muted,fontSize:8)),Text(value,style:const TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:10))]));
   Widget _exploreTile(IconData icon,String title,String subtitle,VoidCallback action)=>Material(color:card,borderRadius:BorderRadius.circular(14),child:InkWell(onTap:action,borderRadius:BorderRadius.circular(14),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:green,size:21),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w900)),Text(subtitle,style:const TextStyle(color:muted,fontSize:8))])),const Icon(Icons.chevron_right,color:muted,size:17)]))));
 
+  int _cropStageIndex(FarmCrop crop) {
+    final p = crop.progress.clamp(0.0, 100.0);
+    if (p >= 100) return 5;
+    if (p >= 90) return 4;
+    if (p >= 70) return 3;
+    if (p >= 45) return 2;
+    if (p >= 20) return 1;
+    return 0;
+  }
+
   String _cropStage(FarmCrop crop) {
-    final p = crop.progress;
-    if (p < 20) return 'Establishment';
-    if (p < 45) return 'Vegetative growth';
-    if (p < 70) return 'Flowering & development';
-    if (p < 90) return 'Fruit / grain filling';
-    return p >= 100 ? 'Harvest ready' : 'Maturity';
+    const names = ['Establishment', 'Vegetative growth', 'Flowering & development', 'Fruit / grain filling', 'Maturity', 'Harvest ready'];
+    return names[_cropStageIndex(crop)];
+  }
+
+  Widget _cropProgressBar(FarmCrop crop, {double height = 8}) {
+    final target = (crop.progress / 100).clamp(0.0, 1.0).toDouble();
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('crop-progress-${crop.field}-${crop.name}'),
+      tween: Tween<double>(begin: 0, end: target),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (_, value, __) => ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: LinearProgressIndicator(
+          value: value.clamp(0.0, 1.0),
+          minHeight: height,
+          color: crop.progress >= 100 ? const Color(0xFF5B9B4C) : green,
+          backgroundColor: const Color(0xFFE8EAE3),
+        ),
+      ),
+    );
   }
 
   String _cropCareTip(FarmCrop crop) {
@@ -1053,21 +1078,27 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                 Text('${crop.progress.round()}%', style: const TextStyle(color: forest, fontSize: 19, fontWeight: FontWeight.w900)),
               ]),
               const SizedBox(height: 14),
-              ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (crop.progress / 100).clamp(0.0, 1.0), minHeight: 10, color: green, backgroundColor: const Color(0xFFE3E8DE))),
+              _cropProgressBar(crop, height: 10),
               const SizedBox(height: 16),
               _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Growth journey', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 12),
-                ...stages.map((stage) {
-                  final complete = crop.progress >= stage.$2;
-                  final current = _cropStage(crop) == stage.$1;
+                Row(children: [
+                  Expanded(child: Text('Stage ${_cropStageIndex(crop) + 1} of 6 · ${_cropStage(crop)}', style: const TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w800))),
+                  Text('${(100 - crop.progress.clamp(0.0, 100.0)).round()}% remaining', style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
+                ]),
+                const SizedBox(height: 10),
+                ...stages.asMap().entries.map((entry) {
+                  final stage = entry.value;
+                  final current = entry.key == _cropStageIndex(crop);
+                  final complete = entry.key < _cropStageIndex(crop) || crop.progress >= 100;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Row(children: [
-                      Icon(complete ? Icons.check_circle : current ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: complete ? green : muted, size: 17),
+                      Icon(complete ? Icons.check_circle : current ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: complete || current ? green : muted, size: 17),
                       const SizedBox(width: 9),
-                      Expanded(child: Text(stage.$1, style: TextStyle(color: complete ? forest : muted, fontSize: 10, fontWeight: current ? FontWeight.w900 : FontWeight.w600))),
-                      Text('${stage.$2.round()}%', style: const TextStyle(color: muted, fontSize: 9)),
+                      Expanded(child: Text(stage.$1, style: TextStyle(color: complete || current ? forest : muted, fontSize: 10, fontWeight: current ? FontWeight.w900 : FontWeight.w600))),
+                      Text(current && !complete ? 'In progress' : complete ? 'Complete' : '${stage.$2.round()}%', style: TextStyle(color: current ? green : muted, fontSize: 9, fontWeight: current ? FontWeight.w800 : FontWeight.w500)),
                     ]),
                   );
                 }),
@@ -1139,12 +1170,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             ),
           ]),
           const SizedBox(height: 12),
-          ClipRRect(borderRadius: BorderRadius.circular(8), child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0, end: (crop.progress / 100).clamp(0.0, 1.0)),
-            duration: const Duration(milliseconds: 850),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, _) => LinearProgressIndicator(value: value, minHeight: 8, color: crop.progress >= 100 ? const Color(0xFF5B9B4C) : green, backgroundColor: const Color(0xFFE8EAE3)),
-          )),
+          _cropProgressBar(crop, height: 8),
           const SizedBox(height: 8),
           _growthImpact(crop),
           const SizedBox(height: 8),
