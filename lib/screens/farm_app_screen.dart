@@ -1323,6 +1323,29 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _heading('Crops & Harvest','Growth is simulated from live weather and soil moisture',action:_iconButton(Icons.add,_addCrop)),
     const SizedBox(height:14),
     _cardBox(child:Row(children:[const Icon(Icons.timelapse,color:green,size:30),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Growing season',style:TextStyle(color:ink,fontWeight:FontWeight.w900)),Text('Farm time: ${farm!.gameHours.floor()} hours · 1 real minute = 1 farm hour',style:const TextStyle(color:muted,fontSize:9))]))])),
+    const SizedBox(height:10),
+    _cardBox(child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Farm economy', style: TextStyle(color: ink, fontWeight: FontWeight.w900)),
+        Text('Level ${farm!.level} · ${farm!.experience % 250}/250 XP to next level', style: const TextStyle(color: muted, fontSize: 9)),
+      ])),
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text('${farm!.coins} coins', style: const TextStyle(color: forest, fontSize: 17, fontWeight: FontWeight.w900)),
+        const Text('Wallet', style: TextStyle(color: muted, fontSize: 9)),
+      ]),
+    ])),
+    const SizedBox(height:12),_section('Produce inventory'),
+    const SizedBox(height:8),
+    if (farm!.inventory.isEmpty)
+      _cardBox(child: const Text('Your harvested produce will appear here. Sell it at the market to earn coins.', style: TextStyle(color: muted, fontSize: 10)))
+    else
+      ...farm!.inventory.entries.map((entry) => _cardBox(child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(entry.key, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
+          Text('${entry.value.toStringAsFixed(1)} kg in storage', style: const TextStyle(color: muted, fontSize: 10)),
+        ])),
+        FilledButton.tonal(onPressed: () => _sellProduce(entry.key, entry.value), child: const Text('Sell all')),
+      ]))),
     const SizedBox(height:14),_section('Weather-adjusted harvest forecast'),
     const SizedBox(height:8),
     if (farm!.crops.isEmpty) _cardBox(child: const Text('Plant a crop to see its harvest forecast.', style: TextStyle(color: muted, fontSize: 11))) else ...farm!.crops.map(_harvestForecastTile),
@@ -1411,7 +1434,39 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if(ok==true){setState(()=>farm!.addCrop(name));await _save();_toast('$name planted. Growth has started.');}
   }
 
-  Future<void> _harvest(FarmCrop crop) async {try{farm!.harvest(crop);setState((){});await _save();_toast('Harvest recorded');}catch(e){_toast(e.toString());}}
+  Future<void> _harvest(FarmCrop crop) async {
+    try {
+      final reward = farm!.harvest(crop);
+      await _save();
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: const Row(children: [Icon(Icons.agriculture, color: green), SizedBox(width: 8), Text('Harvest complete')]),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${reward.crop} harvested successfully', style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(14)), child: Column(children: [
+            Text('${reward.quantityKg.toStringAsFixed(1)} kg', style: const TextStyle(color: forest, fontSize: 26, fontWeight: FontWeight.w900)),
+            const Text('Added to produce inventory', style: TextStyle(color: muted, fontSize: 10)),
+            const SizedBox(height: 8),
+            Text('+ ${reward.xp} XP', style: const TextStyle(color: green, fontWeight: FontWeight.w900)),
+          ])),
+          const SizedBox(height: 10),
+          Text('Farm level ${farm!.level} · ${farm!.experience} XP total', style: const TextStyle(color: muted, fontSize: 11)),
+          const Text('Your field is now clear and ready for replanting.', style: TextStyle(color: muted, fontSize: 11)),
+        ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Continue'))],
+      ));
+      if (mounted) setState(() {});
+    } catch (e) { _toast(e.toString()); }
+  }
+
+  Future<void> _sellProduce(String crop, double quantity) async {
+    try {
+      final earned = farm!.sellProduce(crop, quantity);
+      await _save();
+      _toast('Sold ${quantity.toStringAsFixed(1)} kg of $crop · +$earned coins');
+    } catch (e) { _toast(e.toString()); }
+  }
   Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState(()=>farm=fresh);await store.save(fresh);setState(()=>tab=0);}}
   Future<void> _save() async {setState((){});await store.save(farm!);}
   void _toast(String text){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:forest,behavior:SnackBarBehavior.floating));}
