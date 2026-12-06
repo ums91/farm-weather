@@ -1017,7 +1017,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       builder: (_, value, __) => ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: LinearProgressIndicator(
-          value: value.clamp(0.0, 1.0),
+          value: value.clamp(0.0, 1.0).toDouble(),
           minHeight: height,
           color: crop.progress >= 100 ? const Color(0xFF5B9B4C) : green,
           backgroundColor: const Color(0xFFE8EAE3),
