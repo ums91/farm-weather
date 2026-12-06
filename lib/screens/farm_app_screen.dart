@@ -971,7 +971,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         const SizedBox(height:10),
         const Text('This plot is ready for planting. Add a crop to start its growth cycle.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
         const SizedBox(height:8),
-        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addCrop,icon:const Icon(Icons.add),label:const Text('Plant a crop'),style:FilledButton.styleFrom(backgroundColor:forest))),
+        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_addCrop(field:selectedZone),icon:const Icon(Icons.add),label:const Text('Replant this plot'),style:FilledButton.styleFrom(backgroundColor:forest))),
       ],
       if(selectedZone=='Animal Area')... [const SizedBox(height:10),Row(children:[Expanded(child:FilledButton(onPressed:()=>setState(()=>tab=2),style:FilledButton.styleFrom(backgroundColor:forest),child:const Text('Open livestock'))),const SizedBox(width:8),OutlinedButton(onPressed:_addAnimal,child:const Text('Raise animal'))])],
       if(selectedZone=='Water Tank')... [
@@ -1590,10 +1590,42 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if(ok==true){try{farm!.buyAnimal(type);await _save();_toast('New $type purchased for your farm');}catch(e){_toast(e.toString());}}
   }
 
-  Future<void> _addCrop() async {
-    String name='Lettuce';
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Plant a crop'),content:DropdownButtonFormField<String>(value:name,items:FarmSimulation.seedPrices.keys.map((e)=>DropdownMenuItem(value:e,child:Text('$e · ${FarmSimulation.cropGrowDays[e] ?? 14} days'))).toList(),onChanged:(v)=>setDialog(()=>name=v??'Lettuce')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Plant crop'))])));
-    if(ok==true){try{farm!.addCrop(name);await _save();_toast('$name planted. Growth has started.');}catch(e){_toast(e.toString());}}
+  Future<void> _addCrop({String? field}) async {
+    final available = FarmSimulation.seedPrices.keys.where((crop) => (farm!.seeds[crop] ?? 0) > 0).toList();
+    if (available.isEmpty) {
+      _toast('No seeds in storage. Visit the Market to buy a seed pack.');
+      return;
+    }
+    String name = available.first;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: Text(field == null ? 'Plant a crop' : 'Replant $field'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (field != null) const Text('Choose a seed for this cleared plot. The new crop will start at 0% growth.', style: TextStyle(color: muted, fontSize: 11)),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: name,
+            isExpanded: true,
+            items: available.map((crop) => DropdownMenuItem(value: crop, child: Text('$crop · ${FarmSimulation.cropGrowDays[crop] ?? 14} days'))).toList(),
+            onChanged: (value) => setDialog(() => name = value ?? available.first),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Plant crop')),
+        ],
+      )),
+    );
+    if (ok == true) {
+      try {
+        farm!.addCrop(name, field: field);
+        await _save();
+        _toast('$name planted in ${field ?? 'your field'}. Growth has started at 0%.');
+      } catch (e) {
+        _toast(e.toString());
+      }
+    }
   }
 
   Future<void> _harvest(FarmCrop crop) async {
