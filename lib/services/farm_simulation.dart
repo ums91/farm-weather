@@ -211,14 +211,17 @@ class FarmSimulation {
     animals.add(FarmAnimal(name: '${type} $count', type: type, breed: 'Farm-raised'));
     log('Added a new $type to your livestock.');
   }
-  void addCrop(String name) {
+  void addCrop(String name, {String? field}) {
     if ((seeds[name] ?? 0) <= 0) throw Exception('No $name seeds available. Buy a seed pack at the market.');
-    seeds[name] = seeds[name]! - 1;
     const fields = ['West Field', 'South Field', 'Orchard'];
-    final field = fields[crops.length % fields.length];
+    final targetField = field ?? fields[crops.length % fields.length];
+    if (crops.any((crop) => crop.field == targetField)) {
+      throw Exception('$targetField already has a growing crop. Harvest it before replanting.');
+    }
+    seeds[name] = seeds[name]! - 1;
     final days = cropGrowDays[name] ?? 14;
-    crops.add(FarmCrop(name: name, field: field, progress: 0, moisture: 65, daysToGrow: days));
-    log('Planted $name in $field.');
+    crops.add(FarmCrop(name: name, field: targetField, progress: 0, moisture: 65, daysToGrow: days));
+    log('Planted $name in $targetField. A new growing cycle has started.');
   }
   FarmHarvestReward harvest(FarmCrop crop) {
     if (crop.progress < 100) throw Exception('This crop is not ready to harvest yet.');
