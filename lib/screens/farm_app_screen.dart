@@ -752,9 +752,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         const SizedBox(height: 10),
         ClipRRect(borderRadius: BorderRadius.circular(15), child: AnimatedBuilder(
           animation: ambient,
-          builder: (_, __) => CustomPaint(
-            size: const Size(double.infinity, 188),
-            painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+          builder: (_, __) => SizedBox(
+            width: double.infinity,
+            height: 188,
+            child: CustomPaint(
+              painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+            ),
           ),
         )),
         if (zone == 'Tomato Field' || zone == 'Vegetable Field' || zone == 'Corn Field') ...[
