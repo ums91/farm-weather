@@ -34,7 +34,7 @@ The crop and livestock card photographs are served from Wikimedia Commons. Each 
 
 ### Crop photographs
 
-- Lettuce — [Fresh lettuce](https://commons.wikimedia.org/wiki/File:Fresh_lettuce.jpg), Hajia Hijjah.
+- Lettuce — [Fresh lettuce](https://commons.wikimedia.org/wiki/File:Fresh_lettuce.jpg), Hajia Hijjah, CC BY-SA 4.0.
 - Carrots — [Fresh Carrots](https://commons.wikimedia.org/wiki/File:Fresh_Carrots.jpg), Yerson Retamel, CC0.
 - Potatoes — [Fresh potatoes](https://commons.wikimedia.org/wiki/File:Fresh_potatoes.jpg), Zainab musa shu'aibu, CC BY-SA 4.0.
 - Tomatoes — [Fresh tomatoes fruit](https://commons.wikimedia.org/wiki/File:Fresh_tomatoes_fruit.jpg), Bamjos, CC0.
