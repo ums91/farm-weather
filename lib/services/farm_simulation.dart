@@ -11,11 +11,12 @@ class FarmCrop {
 }
 
 class FarmAnimal {
-  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75, this.hydration = 75});
+  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75, this.hydration = 75, this.energy = 100});
   String name, type, breed;
-  double health, hunger, hydration;
-  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger, 'hydration': hydration};
-  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble(), hydration: (j['hydration'] as num?)?.toDouble() ?? 75);
+  double health, hunger, hydration, energy;
+  String routineState(double farmHour) => energy < 18 ? 'Resting' : (farmHour >= 20 || farmHour < 6 ? 'Sleeping' : 'Active');
+  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger, 'hydration': hydration, 'energy': energy};
+  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble(), hydration: (j['hydration'] as num?)?.toDouble() ?? 75, energy: (j['energy'] as num?)?.toDouble() ?? 100);
 }
 
 String _randomFarmName() {
@@ -31,6 +32,7 @@ class FarmSimulation {
         activity = activity ?? ['Your farm journey begins. Welcome to your new farm!'];
   String farmName;
   double gameHours, waterLitres, feedKg;
+  bool autoCareEnabled;
   DateTime? lastTick;
   List<FarmCrop> crops;
   List<FarmAnimal> animals;
@@ -42,7 +44,14 @@ class FarmSimulation {
     final elapsed = now.difference(lastTick!).inSeconds / 60.0;
     if (elapsed <= 0) return;
     final hours = (elapsed * 1.0).clamp(0.0, 24.0).toDouble(); // one real minute advances one farm hour
+    final previousHour = gameHours.floor();
     gameHours += hours;
+    if (autoCareEnabled) {
+      for (var absoluteHour = previousHour + 1; absoluteHour <= gameHours.floor(); absoluteHour++) {
+        final hourOfDay = absoluteHour % 24;
+        if (hourOfDay == 6 || hourOfDay == 12 || hourOfDay == 18) _runScheduledCare(hourOfDay);
+      }
+    }
     final heatFactor = temperature < 8 ? .45 : temperature > 36 ? .55 : temperature > 30 ? .82 : 1.0;
     final humidityFactor = humidity < 30 ? .78 : humidity > 85 ? .92 : 1.0;
     for (final crop in crops) {
@@ -55,10 +64,28 @@ class FarmSimulation {
       final heatStress = temperature >= 30 ? 1.35 : temperature >= 25 ? 1.12 : 1.0;
       animal.hunger = (animal.hunger - hours * .7).clamp(0, 100).toDouble();
       animal.hydration = (animal.hydration - hours * .55 * heatStress).clamp(0, 100).toDouble();
-      if (animal.hunger < 20 || animal.hydration < 18) animal.health = (animal.health - hours * (animal.hydration < 18 ? .12 : .08)).clamp(0, 100).toDouble();
+      final farmHour = gameHours % 24;
+      final sleeping = farmHour >= 20 || farmHour < 6;
+      animal.energy = (animal.energy + hours * (sleeping ? 1.8 : -0.48)).clamp(0, 100).toDouble();
+      if (animal.hunger < 20 || animal.hydration < 18 || animal.energy < 12) animal.health = (animal.health - hours * (animal.hydration < 18 ? .12 : .08)).clamp(0, 100).toDouble();
     }
     lastTick = now;
   }
+
+  void _runScheduledCare(int hour) {
+    var fed = 0;
+    var watered = 0;
+    for (final animal in animals) {
+      final feedAmount = animal.type == 'Cow' ? 1.1 : animal.type == 'Chicken' ? .07 : .28;
+      if (feedKg >= feedAmount) { feedKg -= feedAmount; animal.hunger = (animal.hunger + feedAmount * 2.4).clamp(0, 100).toDouble(); fed++; }
+      final waterAmount = animal.type == 'Cow' ? 1.4 : animal.type == 'Chicken' ? .08 : .3;
+      if (waterLitres >= waterAmount) { waterLitres -= waterAmount; final gain = waterAmount * (animal.type == 'Chicken' ? 400 : animal.type == 'Cow' ? 22 : 70); animal.hydration = (animal.hydration + gain).clamp(0, 100).toDouble(); watered++; }
+    }
+    log('Scheduled ${hour.toString().padLeft(2, '0')}:00 care: $fed animals fed and $watered given fresh water.');
+  }
+
+  int get farmHour => gameHours.floor() % 24;
+  int get farmDay => (gameHours / 24).floor() + 1;
 
   void water(FarmCrop crop, double litres) {
     if (litres > waterLitres) throw Exception('Not enough water in the tank.');
@@ -124,8 +151,8 @@ class FarmSimulation {
   }
   void log(String entry) { activity.insert(0, '${DateTime.now().toUtc().toIso8601String()}|$entry'); if (activity.length > 80) activity.removeLast(); }
 
-  Map<String, dynamic> toJson() => {'farmName': farmName, 'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'lastTick': lastTick?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => e.toJson()).toList(), 'activity': activity};
-  factory FarmSimulation.fromJson(Map<String, dynamic> j) => FarmSimulation(farmName: j['farmName'] as String?, gameHours: (j['gameHours'] as num?)?.toDouble() ?? 0, waterLitres: (j['waterLitres'] as num?)?.toDouble() ?? 8200, feedKg: (j['feedKg'] as num?)?.toDouble() ?? 320, lastTick: j['lastTick'] == null ? null : DateTime.parse(j['lastTick']), crops: (j['crops'] as List).map((e) => FarmCrop.fromJson(Map<String, dynamic>.from(e))).toList(), animals: (j['animals'] as List).map((e) => FarmAnimal.fromJson(Map<String, dynamic>.from(e))).toList(), activity: List<String>.from(j['activity'] ?? []));
+  Map<String, dynamic> toJson() => {'farmName': farmName, 'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'autoCareEnabled': autoCareEnabled, 'lastTick': lastTick?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => e.toJson()).toList(), 'activity': activity};
+  factory FarmSimulation.fromJson(Map<String, dynamic> j) => FarmSimulation(farmName: j['farmName'] as String?, gameHours: (j['gameHours'] as num?)?.toDouble() ?? 0, waterLitres: (j['waterLitres'] as num?)?.toDouble() ?? 8200, feedKg: (j['feedKg'] as num?)?.toDouble() ?? 320, autoCareEnabled: j['autoCareEnabled'] as bool? ?? true, lastTick: j['lastTick'] == null ? null : DateTime.parse(j['lastTick']), crops: (j['crops'] as List).map((e) => FarmCrop.fromJson(Map<String, dynamic>.from(e))).toList(), animals: (j['animals'] as List).map((e) => FarmAnimal.fromJson(Map<String, dynamic>.from(e))).toList(), activity: List<String>.from(j['activity'] ?? []));
 }
 
 class FarmSimulationStore {
