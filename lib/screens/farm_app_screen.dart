@@ -35,6 +35,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String weatherMessage = 'Fetching live farm weather…';
   String selectedCity = 'Srinagar';
   String selectedCountry = 'India';
+  String? wateringField;
+  String? feedingAnimalName;
 
   @override
   void initState() {
@@ -894,7 +896,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                   width: 360,
                   height: 188,
                   child: CustomPaint(
-                    painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+                    painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true, watering: wateringField != null && (crop?.field == wateringField || zone == 'Vegetable Field')),
                   ),
                 ),
               ),
@@ -1337,7 +1339,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _waterCrop(FarmCrop crop) async {
     double litres=350;
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Water ${crop.field}'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Soil moisture: ${crop.moisture.round()}%'),const SizedBox(height:12),Text('${litres.round()} litres'),Slider(value:litres,min:100,max:1200,divisions:22,label:'${litres.round()} L',onChanged:(v)=>setDialog(()=>litres=v)),Text('Tank remaining: ${farm!.waterLitres.round()} L')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Start watering'))])));
-    if(ok==true){try{farm!.water(crop,litres);await _save();_toast('Watering completed · ${litres.round()} L used');}catch(e){_toast(e.toString());}}
+    if(ok==true){try{farm!.water(crop,litres);if(mounted)setState(()=>wateringField=crop.field);await _save();_toast('Watering completed · ${litres.round()} L used');await Future.delayed(const Duration(seconds:3));if(mounted)setState(()=>wateringField=null);}catch(e){_toast(e.toString());}}
   }
   void _waterFirstCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
   Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
@@ -1376,7 +1378,7 @@ class _HomeFarmScenePainter extends CustomPainter {
   _HomeFarmScenePainter({required this.phase, required this.weatherCode, required this.isDay});
   final double phase;
   final int weatherCode;
-  final bool isDay;
+  final bool isDay, watering;
 
   bool get _snow => weatherCode >= 71 && weatherCode <= 86;
   bool get _rain => (weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || weatherCode >= 95;
@@ -1805,7 +1807,7 @@ class _FarmMapPainter extends CustomPainter {
 
 
 class _FarmZoneScenePainter extends CustomPainter {
-  _FarmZoneScenePainter({required this.zone, required this.phase, required this.cropName, required this.cropProgress, required this.animals, required this.weatherCode, required this.isDay});
+  _FarmZoneScenePainter({required this.zone, required this.phase, required this.cropName, required this.cropProgress, required this.animals, required this.weatherCode, required this.isDay, this.watering = false});
   final String zone, cropName;
   final double phase, cropProgress;
   final List<String> animals;
@@ -1923,6 +1925,20 @@ class _FarmZoneScenePainter extends CustomPainter {
     else if(zone=='Water Tank') waterStorage(canvas,storage:false);
     else if(zone=='Storage') waterStorage(canvas,storage:true);
     else cropRows(canvas);
+    if(watering) {
+      final pulse=(phase*math.pi*2);
+      for(var i=0;i<9;i++) {
+        final x=28+i*38.0;
+        final y=54+math.sin(pulse+i*.7)*5;
+        final drop=Path()..moveTo(x,y-8)..quadraticBezierTo(x-5,y-1,x,y+3)..quadraticBezierTo(x+5,y-1,x,y-8)..close();
+        canvas.drawPath(drop,Paint()..color=const Color(0xFF63C9E8).withValues(alpha:.85));
+        canvas.drawCircle(Offset(x,y+8),2.5+math.sin(pulse+i)*1.2,Paint()..color=const Color(0xFFB9EDF5).withValues(alpha:.8));
+      }
+      for(var row=0;row<4;row++) {
+        final y=76+row*25.0;
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(12,y,336,15),const Radius.circular(7)),Paint()..color=const Color(0xFF5AA9D0).withValues(alpha:.13+.08*math.sin(pulse+row)));
+      }
+    }
     if(!isDay) canvas.drawRect(const Rect.fromLTWH(0,0,360,188),Paint()..color=const Color(0xFF172A3A).withValues(alpha:.12));
     if(weatherCode>=51 || (weatherCode>=71 && weatherCode<=86)) {
       for(var i=0;i<24;i++) {
@@ -1935,5 +1951,5 @@ class _FarmZoneScenePainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant _FarmZoneScenePainter old) =>
-    old.zone!=zone || old.phase!=phase || old.cropName!=cropName || old.cropProgress!=cropProgress || old.animals!=animals || old.weatherCode!=weatherCode || old.isDay!=isDay;
+    old.zone!=zone || old.phase!=phase || old.cropName!=cropName || old.cropProgress!=cropProgress || old.animals!=animals || old.weatherCode!=weatherCode || old.isDay!=isDay || old.watering!=watering;
 }
