@@ -147,7 +147,8 @@ class FarmSimulation {
     log('Provided ${total.toStringAsFixed(1)} L of drinking water to ${herd.length} $type animals.');
   }
 
-  static const seedPrices = {'Lettuce': 20, 'Carrots': 24, 'Potatoes': 28, 'Tomatoes': 35, 'Corn': 30, 'Wheat': 22};
+  static const seedPrices = {'Lettuce': 20, 'Carrots': 24, 'Potatoes': 28, 'Tomatoes': 35, 'Corn': 30, 'Wheat': 22, 'Radishes': 18, 'Spinach': 22, 'Spring Onions': 20, 'Green Beans': 26, 'Cucumbers': 30, 'Peas': 25};
+  static const cropGrowDays = {'Lettuce': 8, 'Carrots': 12, 'Potatoes': 14, 'Tomatoes': 14, 'Corn': 16, 'Wheat': 20, 'Radishes': 5, 'Spinach': 6, 'Spring Onions': 7, 'Green Beans': 8, 'Cucumbers': 9, 'Peas': 9};
   static const animalPrices = {'Chicken': 45, 'Sheep': 120, 'Goat': 135, 'Cow': 180};
 
   void buySeedPack(String crop, {int packs = 1}) {
@@ -215,14 +216,15 @@ class FarmSimulation {
     seeds[name] = seeds[name]! - 1;
     const fields = ['West Field', 'South Field', 'Orchard'];
     final field = fields[crops.length % fields.length];
-    crops.add(FarmCrop(name: name, field: field, progress: 0, moisture: 65, daysToGrow: name == 'Lettuce' ? 8 : 14));
+    final days = cropGrowDays[name] ?? 14;
+    crops.add(FarmCrop(name: name, field: field, progress: 0, moisture: 65, daysToGrow: days));
     log('Planted $name in $field.');
   }
   FarmHarvestReward harvest(FarmCrop crop) {
     if (crop.progress < 100) throw Exception('This crop is not ready to harvest yet.');
     if (!crops.contains(crop)) throw Exception('This crop is no longer in your fields.');
     final name = crop.name.toLowerCase();
-    final baseYield = name.contains('tomato') ? 24.0 : name.contains('corn') || name.contains('maize') ? 32.0 : name.contains('wheat') ? 28.0 : name.contains('potato') ? 30.0 : name.contains('lettuce') ? 16.0 : 20.0;
+    final baseYield = name.contains('tomato') ? 24.0 : name.contains('corn') || name.contains('maize') ? 32.0 : name.contains('wheat') ? 28.0 : name.contains('potato') ? 30.0 : name.contains('lettuce') ? 16.0 : name.contains('radish') ? 18.0 : name.contains('spinach') ? 14.0 : name.contains('spring onion') ? 12.0 : name.contains('green bean') ? 20.0 : name.contains('cucumber') ? 26.0 : name.contains('pea') ? 18.0 : 20.0;
     final condition = (.75 + crop.moisture.clamp(0, 100) / 400).clamp(.75, 1.0);
     final quantity = (baseYield * condition * (crop.progress / 100)).toDouble();
     const rewardXp = 50;
@@ -237,7 +239,7 @@ class FarmSimulation {
     final available = inventory[crop] ?? 0;
     if (quantityKg <= 0 || quantityKg > available) throw Exception('Invalid quantity. Available: ${available.toStringAsFixed(1)} kg.');
     final name = crop.toLowerCase();
-    final unitPrice = name.contains('tomato') ? 8 : name.contains('corn') ? 5 : name.contains('wheat') ? 4 : name.contains('potato') ? 5 : 6;
+    final unitPrice = name.contains('tomato') ? 8 : name.contains('corn') ? 5 : name.contains('wheat') ? 4 : name.contains('potato') ? 5 : name.contains('radish') ? 7 : name.contains('spinach') ? 7 : name.contains('spring onion') ? 8 : name.contains('green bean') ? 7 : name.contains('cucumber') ? 6 : name.contains('pea') ? 7 : 6;
     final earned = (quantityKg * unitPrice).round();
     inventory[crop] = (available - quantityKg).clamp(0, double.infinity).toDouble();
     if (inventory[crop]! < .01) inventory.remove(crop);
