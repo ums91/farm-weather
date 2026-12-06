@@ -722,6 +722,98 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ]),
   );
 
+  Future<void> _interactWithZone() async {
+    if (selectedZone == 'Tomato Field' || selectedZone == 'Vegetable Field' || selectedZone == 'Corn Field') {
+      final crops = farm!.crops.where((c) =>
+        selectedZone == 'Tomato Field' ? c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato') :
+        selectedZone == 'Corn Field' ? c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn') :
+        !c.name.toLowerCase().contains('tomato') && !c.name.toLowerCase().contains('corn')).toList();
+      if (crops.isEmpty) {
+        final plant = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(selectedZone), content: const Text('These beds are ready for planting. Choose a crop to start a new growing cycle.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Later')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Plant crop'))],
+        ));
+        if (plant == true) await _addCrop();
+        return;
+      }
+      await showModalBottomSheet<void>(context: context, showDragHandle: true, backgroundColor: card, builder: (ctx) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(selectedZone, style: const TextStyle(color: forest, fontSize: 17, fontWeight: FontWeight.w900)),
+          const Text('Select a crop to inspect or manage its growing bed.', style: TextStyle(color: muted, fontSize: 11)),
+          const SizedBox(height: 10),
+          ...crops.map((crop) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: _cropArtwork(crop.name, size: 42),
+            title: Text(crop.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${crop.progress.round()}% grown · ${crop.moisture.round()}% soil moisture · ${crop.field}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(ctx);
+              showModalBottomSheet<void>(context: context, showDragHandle: true, backgroundColor: card, builder: (sheetCtx) => SafeArea(child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [_cropArtwork(crop.name, size: 46), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(crop.name, style: const TextStyle(color: forest, fontSize: 16, fontWeight: FontWeight.w900)), Text('${crop.field} · ${_cropStage(crop)}', style: const TextStyle(color: muted, fontSize: 10))]))]),
+                  const SizedBox(height: 12),
+                  Text('Growth ${crop.progress.round()}% · Soil moisture ${crop.moisture.round()}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton.icon(onPressed: () { Navigator.pop(sheetCtx); _waterCrop(crop); }, icon: const Icon(Icons.water_drop), label: const Text('Water'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: FilledButton.icon(onPressed: crop.progress >= 100 ? () { Navigator.pop(sheetCtx); setState(() { farm!.harvest(crop); }); _save(); _toast('Harvested ${crop.name}'); } : null, icon: const Icon(Icons.agriculture), label: const Text('Harvest'))),
+                  ]),
+                ]),
+              )));
+            },
+          )),
+          TextButton.icon(onPressed: () { Navigator.pop(ctx); _addCrop(); }, icon: const Icon(Icons.add), label: const Text('Plant another crop')),
+        ]),
+      )));
+      return;
+    }
+    if (selectedZone == 'Animal Area') {
+      final types = farm!.animals.map((a) => a.type).toSet().toList();
+      await showModalBottomSheet<void>(context: context, showDragHandle: true, backgroundColor: card, builder: (ctx) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Your livestock', style: TextStyle(color: forest, fontSize: 17, fontWeight: FontWeight.w900)),
+          const Text('Choose a species to inspect its herd and feed the animals.', style: TextStyle(color: muted, fontSize: 11)),
+          const SizedBox(height: 8),
+          ...types.map((type) {
+            final herd = farm!.animals.where((a) => a.type == type).toList();
+            final hunger = herd.isEmpty ? 0 : herd.map((a) => a.hunger).reduce((a,b) => a+b) / herd.length;
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(backgroundColor: const Color(0xFFEAF1E5), child: Icon(type == 'Chicken' ? Icons.egg_alt : Icons.pets, color: green)),
+              title: Text('${type} · ${herd.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('Average feeding level ${hunger.round()}% · ${herd.map((a) => a.name).join(', ')}'),
+              trailing: FilledButton.tonal(onPressed: () { Navigator.pop(ctx); _feedAnimals(type); }, child: const Text('Feed')),
+            );
+          }),
+          TextButton.icon(onPressed: () { Navigator.pop(ctx); _addAnimal(); }, icon: const Icon(Icons.add), label: const Text('Raise an animal')),
+        ]),
+      )));
+      return;
+    }
+    if (selectedZone == 'Water Tank') {
+      await showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: ListTile(
+        leading: const Icon(Icons.water_drop, color: green),
+        title: const Text('Water reserve'),
+        subtitle: Text('${farm!.waterLitres.round()} litres available'),
+        trailing: FilledButton(onPressed: () { Navigator.pop(ctx); _refillWater(); }, child: const Text('Refill +1,000 L')),
+      )));
+      return;
+    }
+    if (selectedZone == 'Storage') {
+      await showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: ListTile(
+        leading: const Icon(Icons.inventory_2, color: green),
+        title: const Text('Farm supplies'),
+        subtitle: Text('${farm!.feedKg.round()} kg feed available'),
+        trailing: FilledButton(onPressed: () { Navigator.pop(ctx); _restockFeed(); }, child: const Text('Restock +50 kg')),
+      )));
+    }
+  }
+
   Widget _zoneScene() {
     final zone = selectedZone;
     final matching = farm!.crops.where((c) =>
@@ -751,13 +843,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           if (zone != 'Overview') Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(20)), child: const Text('AREA VIEW', style: TextStyle(color: green, fontSize: 8, fontWeight: FontWeight.w900))),
         ]),
         const SizedBox(height: 10),
-        ClipRRect(borderRadius: BorderRadius.circular(15), child: AnimatedBuilder(
-          animation: ambient,
-          builder: (_, __) => SizedBox(
-            width: double.infinity,
-            height: 188,
-            child: CustomPaint(
-              painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+        ClipRRect(borderRadius: BorderRadius.circular(15), child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _interactWithZone,
+          child: AnimatedBuilder(
+            animation: ambient,
+            builder: (_, __) => SizedBox(
+              width: double.infinity,
+              height: 188,
+              child: CustomPaint(
+                painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+              ),
             ),
           ),
         )),
