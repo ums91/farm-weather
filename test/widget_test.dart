@@ -36,7 +36,6 @@ void main() {
     expect(restored.level, 2);
     expect(restored.inventory['Corn'], 12.5);
   });
-}
 
   test('market purchases deduct coins and add seed stock', () {
     final farm = FarmSimulation(crops: [], animals: [], coins: 100);
@@ -77,3 +76,4 @@ void main() {
     expect(() => farm.buySeedPack('Tomatoes'), throwsException);
     expect(farm.coins, 10);
   });
+}
