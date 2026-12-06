@@ -73,7 +73,7 @@ class FarmSimulation {
     final completedDays = (gameHours / 24).floor();
     for (var day = previousCompletedDays + 1; day <= completedDays; day++) {
       dailyStreak = day == lastRewardedFarmDay + 1 ? dailyStreak + 1 : 1;
-      final reward = 20 + (dailyStreak.clamp(1, 8) * 5);
+      final reward = 20 + (dailyStreak.clamp(1, 8) * 5).toInt();
       coins += reward;
       totalDailyBonusCoins += reward;
       dailyReward += reward;
