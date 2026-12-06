@@ -93,7 +93,8 @@ function normalizeAnimal(model,targetHeight){
 function loadAnimalAsset(type,asset){
  animalLoader.load(asset.url,gltf=>{
   const model=normalizeAnimal(gltf.scene,asset.height);
-  animalModels[type]=model;model.userData.animations=gltf.animations||[];
+  const assetRoot=new THREE.Group();assetRoot.add(model);
+  animalModels[type]=assetRoot;assetRoot.userData.animations=gltf.animations||[];
   if(latestFarmSnapshot)applyFarmState(latestFarmSnapshot);
  },undefined,error=>{console.error('Unable to load '+type+' 3D model',error)});
 }
