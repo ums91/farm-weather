@@ -186,6 +186,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   String? _cropPhotoUrl(String cropName) {
     const files = <String, String>{
+      'Lettuce': 'Fresh_lettuce.jpg', 'Carrots': 'Fresh_Carrots.jpg',
+      'Potatoes': 'Fresh_potatoes.jpg', 'Tomatoes': 'Fresh_tomatoes_fruit.jpg',
+      'Corn': 'Fresh_Corn.jpg', 'Wheat': 'Wheat_grain.jpg',
       'Radishes': 'Radish_bunches.jpg', 'Spinach': 'Fresh_Spinach_leaves.jpg',
       'Spring Onions': 'Bunches_of_spring_onions_1.jpg', 'Green Beans': 'Phaseolus_Vulgaris.jpg',
       'Cucumbers': 'Fresh_cucumber.jpg', 'Peas': 'Green_pea_pods.jpg',
@@ -1437,7 +1440,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
     _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
     const SizedBox(height: 10),
-    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation.',style: TextStyle(color: forest,fontSize: 10,fontWeight: FontWeight.w600))),
+    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation. Product photos are credited to their creators in the project README.',style: TextStyle(color: forest,fontSize: 10,fontWeight: FontWeight.w600))),
   ]));
 
   Widget _activityTile(String entry) {
