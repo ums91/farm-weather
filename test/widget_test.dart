@@ -37,3 +37,43 @@ void main() {
     expect(restored.inventory['Corn'], 12.5);
   });
 }
+
+  test('market purchases deduct coins and add seed stock', () {
+    final farm = FarmSimulation(crops: [], animals: [], coins: 100);
+    farm.buySeedPack('Tomatoes');
+    expect(farm.coins, 65);
+    expect(farm.seeds['Tomatoes'], 7);
+    farm.addCrop('Tomatoes');
+    expect(farm.seeds['Tomatoes'], 6);
+    expect(farm.crops.single.name, 'Tomatoes');
+  });
+
+  test('market animal and supply purchases update farm resources', () {
+    final farm = FarmSimulation(crops: [], animals: [], coins: 500);
+    farm.buyAnimal('Chicken');
+    farm.buyFeed();
+    farm.buyWater();
+    expect(farm.animals.length, 1);
+    expect(farm.feedKg, 370);
+    expect(farm.waterLitres, 9200);
+    expect(farm.coins, 355);
+  });
+
+  test('farm upgrades affect simulation and persist', () {
+    final farm = FarmSimulation(crops: [], animals: [], coins: 1000);
+    farm.buyUpgrade('Greenhouse');
+    farm.buyUpgrade('Irrigation');
+    farm.buyUpgrade('Barn');
+    final restored = FarmSimulation.fromJson(farm.toJson());
+    expect(restored.greenhouseLevel, 1);
+    expect(restored.irrigationLevel, 1);
+    expect(restored.barnLevel, 1);
+    expect(restored.coins, 250);
+  });
+
+  test('market rejects purchases the farm cannot afford', () {
+    final farm = FarmSimulation(crops: [], animals: [], coins: 10);
+    expect(() => farm.buyAnimal('Cow'), throwsException);
+    expect(() => farm.buySeedPack('Tomatoes'), throwsException);
+    expect(farm.coins, 10);
+  });
