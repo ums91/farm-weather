@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -1678,7 +1679,7 @@ class _FarmZoneScenePainter extends CustomPainter {
   void line(Canvas c, double x1,double y1,double x2,double y2,Color color,double width) =>
     c.drawLine(Offset(x1,y1),Offset(x2,y2),Paint()..color=color..strokeWidth=width..strokeCap=StrokeCap.round);
   void label(Canvas c,String text,double x,double y,{Color color=const Color(0xFF31553A),double size=9}) {
-    final tp=TextPainter(text:TextSpan(text:text,style:TextStyle(color:color,fontSize:size,fontWeight:FontWeight.w800)),textDirection:TextDirection.ltr)..layout(maxWidth:130);
+    final tp=TextPainter(text:TextSpan(text:text,style:TextStyle(color:color,fontSize:size,fontWeight:FontWeight.w800)),textDirection:ui.TextDirection.ltr)..layout(maxWidth:130);
     tp.paint(c,Offset(x,y));
   }
   void tree(Canvas c,double x,double y,double scale) {
