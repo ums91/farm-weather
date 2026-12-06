@@ -20,10 +20,12 @@
 <div id="loading">Growing your 3D farm…</div>
 <div id="hud"><div class="pill">GREEN VALLEY FARM · 12.5 ha</div>
 <div id="weather"><button class="active" data-weather="sun">☀</button><button data-weather="cloud">☁</button><button data-weather="rain">☂</button><button data-weather="snow">❄</button></div>
-<div id="hint">Drag to orbit · Scroll to zoom · Tap a zone</div><div id="status">Syncing farm simulation…</div><div id="zone">Farm overview</div></div>
+<div id="hint">Drag to orbit · Scroll to zoom · Tap a zone</div><div id="credits" style="position:absolute;left:12px;bottom:48px;font-size:8px;font-weight:700;color:#214532;background:#ffffffd9;padding:5px 8px;border-radius:10px">3D animals: vinish.dev (CC BY 4.0) · Mint (CC0)</div><div id="status">Syncing farm simulation…</div><div id="zone">Farm overview</div></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import {clone as cloneSkinnedModel} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9d8c0);scene.fog=new THREE.Fog(0xb9d8c0,24,48);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(13,15,18);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
@@ -67,24 +69,57 @@ for(let i=0;i<7;i++)sphere(trough,-.42+i*.14,.53,0,.09,.07,.08,mat(0xc5a64f),6);
 const feedGlow=new THREE.PointLight(0xf6d77a,0,3);feedGlow.position.set(1.8,.9,-1.25);scene.add(feedGlow);
 
 const fence=new THREE.Group();scene.add(fence);for(let i=0;i<7;i++){const x=-2.7+i*.9;box(fence,x,.55,-1.8,.1,1.1,.1,wood);box(fence,x,.85,-1.8,.92,.1,.1,wood);box(fence,x,.38,-1.8,.92,.1,.1,wood)}
-const cow=new THREE.Group();cow.position.set(-1.3,0,-2.6);scene.add(cow);const white=mat(0xf3eee0),black=mat(0x303a35),pink=mat(0xd58f88);
-sphere(cow,0,.95,0,.92,.57,.48,white,10);sphere(cow,.68,1.13,-.03,.38,.38,.35,white,8);sphere(cow,.94,.98,.01,.24,.16,.25,pink,8);sphere(cow,.69,1.5,-.03,.12,.22,.12,white);sphere(cow,.95,1.22,.22,.055,.06,.04,black);sphere(cow,.95,1.22,-.22,.055,.06,.04,black);sphere(cow,-.15,1.22,.43,.27,.3,.08,black);sphere(cow,.22,.82,-.4,.25,.2,.08,black);
-function addGaitLeg(parent,x,z,height,radius,material,index){const pivot=new THREE.Group();pivot.position.set(x,height,z);pivot.userData.gaitLeg=true;pivot.userData.gaitIndex=index;const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius*.82,radius,height,6),material);mesh.position.y=-height/2;mesh.castShadow=true;pivot.add(mesh);parent.add(pivot);return pivot}
-const legs=[];let gait=0;for(const x of [-.55,.5])for(const z of [-.28,.28])legs.push(addGaitLeg(cow,x,z,.78,.085,white,gait++));
-const tail=new THREE.Group();tail.position.set(-.85,1.15,0);cow.add(tail);const tailMesh=box(tail,-.23,-.15,0,.48,.07,.07,black);sphere(tail,-.48,-.2,0,.13,.13,.13,black);
-const pig=new THREE.Group();pig.position.set(2.2,0,-2.4);scene.add(pig);sphere(pig,0,.62,0,.62,.48,.42,mat(0xe6a39a),9);sphere(pig,.48,.7,0,.3,.27,.3,mat(0xe6a39a));sphere(pig,.72,.61,0,.18,.13,.2,pink);gait=0;for(const x of [-.35,.35])for(const z of [-.23,.23])addGaitLeg(pig,x,z,.43,.065,mat(0xd88c83),gait++);
-const hen=new THREE.Group();hen.position.set(3.4,0,-1.7);scene.add(hen);sphere(hen,0,.43,0,.35,.4,.29,mat(0xc98b43));sphere(hen,.22,.72,0,.2,.2,.18,mat(0xd6a052));sphere(hen,.4,.68,.01,.13,.08,.1,mat(0xd95b3c));gait=0;for(const x of [-.14,.14])addGaitLeg(hen,x,0,.25,.035,mat(0xb97835),gait++);
-const sheep=new THREE.Group();sheep.position.set(4.8,0,-1.8);scene.add(sheep);const wool=mat(0xf1eee0);sphere(sheep,0,.55,0,.48,.43,.4,wool,7);sphere(sheep,.36,.68,0,.22,.25,.22,mat(0x51483f));gait=0;for(const x of [-.22,.2])for(const z of [-.2,.2])addGaitLeg(sheep,x,z,.38,.05,mat(0x51483f),gait++);
-// Distinct low-poly goat: lean brown body, narrow muzzle, upright ears and paired horns.
-const goat=new THREE.Group();goat.position.set(6.1,0,-2.1);scene.add(goat);const goatBrown=mat(0x9a7952),goatDark=mat(0x51483f);sphere(goat,0,.62,0,.57,.36,.34,goatBrown,9);sphere(goat,.43,.82,0,.25,.3,.23,goatBrown,8);sphere(goat,.64,.7,0,.2,.12,.15,mat(0xc5a17b));for(const z of [-.15,.15]){const ear=sphere(goat,.42,1.04,z,.25,.07,.09,goatBrown,6);ear.rotation.y=z*2;const horn=new THREE.Mesh(new THREE.ConeGeometry(.07,.34,6),goatDark);horn.position.set(.35,1.18,z*.7);horn.rotation.z=-.25;goat.add(horn)}gait=0;for(const x of [-.32,.3])for(const z of [-.2,.2])addGaitLeg(goat,x,z,.43,.045,goatDark,gait++);
-const animalModels={Cow:cow,Pig:pig,Chicken:hen,Sheep:sheep,Goat:goat};
-const animalInstances={Cow:[cow],Pig:[pig],Chicken:[hen],Sheep:[sheep],Goat:[goat]};
+
+const animalModels={},animalInstances={Cow:[],Pig:[],Chicken:[],Sheep:[],Goat:[]};
+const animalMixers=new Set(),animalLoader=new GLTFLoader();
+const animalAssets={
+ Cow:{url:'https://vinish-models.pages.dev/farm-animals/dairy-cow.glb',height:1.12},
+ Goat:{url:'https://vinish-models.pages.dev/farm-animals/goat.glb',height:.88},
+ Sheep:{url:'https://vinish-models.pages.dev/farm-animals/sheep.glb',height:.76},
+ Pig:{url:'https://cdn.mint.gg/owned-artifacts/0151b3208e9413674e962a1360eca2446083e398bd8ceb4db22abc156a390d07',height:.78},
+ Chicken:{url:'https://cdn.mint.gg/owned-artifacts/4b70685d7395397a9a9a4c813f28b95c7a01769929e6bf21a43057bb02ed800',height:.43}
+};
+let latestFarmSnapshot=null;
+function normalizeAnimal(model,targetHeight){
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0)model.scale.setScalar(targetHeight/size.y);
+ model.updateMatrixWorld(true);
+ const scaled=new THREE.Box3().setFromObject(model),center=scaled.getCenter(new THREE.Vector3());
+ model.position.x-=center.x;model.position.z-=center.z;model.position.y-=scaled.min.y;
+ model.traverse(part=>{if(part.isMesh){part.castShadow=true;part.receiveShadow=true}});
+ return model;
+}
+function loadAnimalAsset(type,asset){
+ animalLoader.load(asset.url,gltf=>{
+  const model=normalizeAnimal(gltf.scene,asset.height);
+  animalModels[type]=model;model.userData.animations=gltf.animations||[];
+  if(latestFarmSnapshot)applyFarmState(latestFarmSnapshot);
+ },undefined,error=>{console.error('Unable to load '+type+' 3D model',error)});
+}
+Object.entries(animalAssets).forEach(([type,asset])=>loadAnimalAsset(type,asset));
+function makeAnimalInstance(type){
+ const template=animalModels[type],instance=cloneSkinnedModel(template);
+ instance.traverse(part=>{if(part.isMesh){part.castShadow=true;part.receiveShadow=true}});
+ scene.add(instance);
+ const clips=template.userData.animations||[],mixer=clips.length?new THREE.AnimationMixer(instance):null,actions={};
+ if(mixer){clips.forEach(clip=>{actions[clip.name.toLowerCase()]=mixer.clipAction(clip)});animalMixers.add(mixer)}
+ instance.userData.mixer=mixer;instance.userData.actions=actions;instance.userData.currentAction=null;
+ return instance;
+}
+function playAnimalAction(instance,name){
+ const actions=instance.userData.actions||{},match=Object.keys(actions).find(key=>key===name||key.includes(name));
+ if(!match||instance.userData.currentAction===match)return;
+ const next=actions[match],previous=instance.userData.currentAction?actions[instance.userData.currentAction]:null;
+ next.reset().fadeIn(.35).play();if(previous)previous.fadeOut(.35);
+ instance.userData.currentAction=match;
+}
 function average(list,key){return list.length?list.reduce((n,a)=>n+(Number(a[key])||0),0)/list.length:0}
 function tintHealth(group,health){group.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;if(!o.userData.baseColor)o.userData.baseColor=o.material.color.clone();o.material.color.copy(o.userData.baseColor).lerp(new THREE.Color(0x927c61),1-Math.max(0,Math.min(100,health))/100*.72)})}
 function makeAnimalInstance(type){const template=animalModels[type],instance=template.clone(true);instance.traverse(o=>{if(!o.isMesh||!o.material)return;o.material=o.material.clone();const base=o.userData.baseColor||o.material.color;o.material.color.copy(base);o.userData.baseColor=base.clone()});scene.add(instance);return instance}
-function applyFarmState(data){if(!data||!Array.isArray(data.crops)||!Array.isArray(data.animals))return;
+function applyFarmState(data){if(!data||!Array.isArray(data.crops)||!Array.isArray(data.animals))return;latestFarmSnapshot=data;
 const cropNames=data.crops.map(c=>c.name);const assigned={};for(const key of Object.keys(cropPlots))assigned[key]=[];data.crops.forEach(c=>{const fieldName=String(c.field||'').trim();const key=Object.prototype.hasOwnProperty.call(cropPlots,fieldName)?fieldName:'East Field';assigned[key].push(c)});for(const [fieldName,plot] of Object.entries(cropPlots)){const group=assigned[fieldName];plot.visible=group.length>0;if(!group.length)continue;const growth=average(group,'progress')/100,moisture=average(group,'moisture')/100;const previous=plot.userData.lastMoisture;if(previous!==undefined&&moisture-previous>.025){irrigationRings[fieldName].userData.pulseUntil=performance.now()+2600}plot.userData.lastMoisture=moisture;plot.userData.plants.forEach(p=>{p.visible=true;p.scale.y=.28+Math.max(0,Math.min(1,growth))*1.5;p.rotation.z=(1-Math.max(0,Math.min(1,moisture)))*.09});plot.userData.bed.material.color.copy(new THREE.Color(0x9a7652)).lerp(new THREE.Color(0x503d2b),Math.max(0,Math.min(1,moisture))*.72)}
-for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);model.userData.homeX=-1.35+column*1.05;model.userData.homeZ=-2.85-row*.82;model.userData.behaviourOffset=index*1.71;model.position.set(model.userData.homeX,0,model.userData.homeZ);const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+3200;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger})}
+for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);model.userData.homeX=-1.35+column*1.05;model.userData.homeZ=-2.85-row*.82;model.userData.behaviourOffset=index*1.71;model.position.set(model.userData.homeX,0,model.userData.homeZ);const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+3200;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger;playAnimalAction(model,nextHunger<35?'graze':'idle')})}
 const healthy=data.animals.length?average(data.animals,'health'):0;const hungry=data.animals.length?average(data.animals,'hunger'):0;
 document.querySelector('#status').innerHTML='🌱 '+cropNames.length+' crops · '+data.crops.filter(c=>Number(c.progress)>=100).length+' ready to harvest<br>💧 Soil moisture · '+(data.crops.length?Math.round(average(data.crops,'moisture')):0)+'% average<br>🐄 '+data.animals.length+' animals · '+Math.round(healthy)+'% health · '+Math.round(hungry)+'% fed';
 }
@@ -94,10 +129,10 @@ const snowGeo=new THREE.BufferGeometry(),snowPos=new Float32Array(rainCount*3);f
 let weather='sun';document.querySelectorAll('#weather button').forEach(b=>b.addEventListener('click',()=>{weather=b.dataset.weather;document.querySelectorAll('#weather button').forEach(x=>x.classList.toggle('active',x===b));rain.visible=weather==='rain';snow.visible=weather==='snow';scene.background=new THREE.Color(weather==='rain'?0x829ca5:weather==='snow'?0xc8d7dd:weather==='cloud'?0xa9c1c5:0xb9d8c0);scene.fog.color.copy(scene.background);sun.intensity=weather==='rain'?.8:weather==='cloud'?1.4:weather==='snow'?1.1:3.1}));
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
 renderer.domElement.addEventListener('pointerup',e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;let p=hits[0].point;let z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');});
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();controls.update();
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));
 const animalSpeed=weather==='rain'?.72:weather==='snow'?.55:1;
-for(const instances of Object.values(animalInstances)){instances.forEach((animal,i)=>{if(!animal.visible)return;const offset=animal.userData.behaviourOffset||i*1.7;const feeding=animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil;const grazing=!feeding&&Math.sin(t*.22+offset)>.72;const stride=animalSpeed*(feeding?1.8:grazing?.45:1);const gaitPhase=t*5.2*stride+offset;animal.position.x=(animal.userData.homeX??animal.position.x)+Math.sin(t*.32+offset)*.2;animal.position.z=(animal.userData.homeZ??animal.position.z)+Math.cos(t*.27+offset)*.12;animal.position.y=.025+Math.abs(Math.sin(gaitPhase*2))*.025+(feeding?Math.abs(Math.sin(t*10+offset))*.07:0);animal.rotation.y=Math.sin(t*.32+offset)*.13+(feeding?Math.sin(t*10+offset)*.07:0);animal.traverse(part=>{if(part.userData.gaitLeg)part.rotation.z=Math.sin(gaitPhase+(part.userData.gaitIndex%2)*Math.PI)*.28;if(part.userData.headPivot)part.rotation.z=grazing?-.35+Math.sin(t*2+offset)*.05:Math.sin(t*1.4+offset)*.06})})}
-tail.rotation.z=Math.sin(t*3.4)*.35;let feedActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil)feedActive=true;feedGlow.intensity=THREE.MathUtils.lerp(feedGlow.intensity,feedActive?1.8:0,.08);for(const [name,ring] of Object.entries(irrigationRings)){const active=ring.userData.pulseUntil&&performance.now()<ring.userData.pulseUntil;const remaining=active?(ring.userData.pulseUntil-performance.now())/2600:0;ring.material.opacity=active?Math.sin((1-remaining)*Math.PI)*.75:0;const size=active?.25+Math.sin((1-remaining)*Math.PI)*.9:.2;ring.scale.set(size,size,size)}const wind=weather==='rain'?1.35:weather==='snow'?1.1:weather==='cloud'?.8:.55;
+for(const instances of Object.values(animalInstances)){instances.forEach((animal,i)=>{if(!animal.visible)return;const offset=animal.userData.behaviourOffset||i*1.7;const feeding=animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil;const grazing=!feeding&&Math.sin(t*.22+offset)>.72;const stride=animalSpeed*(feeding?1.8:grazing?.45:1);const gaitPhase=t*5.2*stride+offset;animal.position.x=(animal.userData.homeX??animal.position.x)+Math.sin(t*.32+offset)*.2;animal.position.z=(animal.userData.homeZ??animal.position.z)+Math.cos(t*.27+offset)*.12;animal.position.y=.008+Math.abs(Math.sin(gaitPhase*2))*.012+(feeding?Math.abs(Math.sin(t*10+offset))*.025:0);animal.rotation.y=Math.sin(t*.32+offset)*.08+(feeding?Math.sin(t*10+offset)*.035:0);if(!animal.userData.mixer){animal.rotation.z=Math.sin(t*1.3+offset)*.018+(grazing?-.035:0)}})}
+let feedActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil)feedActive=true;feedGlow.intensity=THREE.MathUtils.lerp(feedGlow.intensity,feedActive?1.8:0,.08);for(const [name,ring] of Object.entries(irrigationRings)){const active=ring.userData.pulseUntil&&performance.now()<ring.userData.pulseUntil;const remaining=active?(ring.userData.pulseUntil-performance.now())/2600:0;ring.material.opacity=active?Math.sin((1-remaining)*Math.PI)*.75:0;const size=active?.25+Math.sin((1-remaining)*Math.PI)*.9:.2;ring.scale.set(size,size,size)}const wind=weather==='rain'?1.35:weather==='snow'?1.1:weather==='cloud'?.8:.55;
 trees.forEach((tr,i)=>tr.rotation.z=Math.sin(t*.72+i*.8)*.018*wind);
 for(const plot of Object.values(cropPlots)){plot.userData.plants.forEach((plant,i)=>{plant.rotation.z=Math.sin(t*1.45+i*.31)*.055*wind;plant.rotation.x=Math.cos(t*1.1+i*.27)*.025*wind})}for(const [pts,speed] of [[rain,.22],[snow,.055]]){const a=pts.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=speed;if(a.array[i*3+1]<0){a.array[i*3+1]=13;a.array[i*3]=(Math.random()-.5)*30}}a.needsUpdate=true}renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),450)},700);
