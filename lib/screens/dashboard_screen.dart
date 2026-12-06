@@ -472,7 +472,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   String _fieldRecommendation(FarmWeather w) {
-    if (w.precipitationProbability > 0) return 'Rain is currently being recorded (${w.precipitationProbability} mm). Check field drainage and avoid unnecessary irrigation until conditions are reassessed.';
+    if (w.rainfallMm >= 0.2) return 'Rain is currently being recorded (${w.rainfallMm.toStringAsFixed(1)} mm). Check field drainage and avoid unnecessary irrigation until conditions are reassessed.';
+    if (w.precipitationProbability >= 60) return 'There is a ${w.precipitationProbability}% chance of rain today. Check field drainage and adjust irrigation plans accordingly.';
     if (w.windSpeed >= 25) return 'Winds are elevated at ${w.windSpeed.round()} km/h. Consider postponing spraying and other wind-sensitive field work.';
     if (w.temperature >= 32) return 'High temperatures can increase crop water demand. Monitor soil moisture and plan field work during cooler hours.';
     if (w.temperature <= 2) return 'Near-freezing conditions are reported. Check frost-sensitive crops and exposed irrigation lines.';
