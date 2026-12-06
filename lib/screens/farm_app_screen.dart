@@ -319,7 +319,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       if (crop.progress >= 100) alerts.add('${crop.name} in ${crop.field} is ready to harvest.');
       else if (crop.moisture < 30) alerts.add('${crop.field} is dry (${crop.moisture.round()}% soil moisture). Water the ${crop.name.toLowerCase()} crop.');
     }
-    for (final animal in farm!.animals) { if (animal.hunger < 25) alerts.add('${animal.name} needs feeding. Hunger is ${animal.hunger.round()}%.'); if (animal.hydration < 25) alerts.add('${animal.name} needs drinking water. Hydration is ${animal.hydration.round()}%.'); if (animal.health < 55) alerts.add('${animal.name} health needs attention (${animal.health.round()}%).'); }
+    for (final animal in farm!.animals) { if (animal.hunger < 25) alerts.add('${animal.name} needs feeding. Hunger is ${animal.hunger.round()}%.'); if (animal.hydration < 25) alerts.add('${animal.name} needs drinking water. Hydration is ${animal.hydration.round()}%.'); if (animal.energy < 18) alerts.add('${animal.name} is exhausted and needs rest.'); if (animal.health < 55) alerts.add('${animal.name} health needs attention (${animal.health.round()}%).'); }
     if (farm!.waterLitres < 1000) alerts.add('Water reserve is low. Refill the tank soon.');
     if (farm!.feedKg < 25) alerts.add('Animal feed stock is running low.');
     if (weather != null && weather!.temperature > 34) alerts.add('Heat stress risk: check soil moisture and avoid midday watering.');
@@ -1159,7 +1159,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         _feedingStep('18:00', 'Evening feed', 18),
       ]),
       const SizedBox(height: 8),
-      const Text('Suggested routine · keep feed and fresh drinking water available throughout the day.', style: TextStyle(color: muted, fontSize: 9)),
+      Text('Farm day ${farm!.farmDay} · ${farm!.farmHour.toString().padLeft(2, '0')}:00 simulated time', style: const TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      const Text('Automatic feed and fresh-water rounds run at 06:00, 12:00 and 18:00 farm time.', style: TextStyle(color: muted, fontSize: 9)),
+      SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, dense: true, value: farm!.autoCareEnabled, activeColor: green, title: const Text('Automatic daily care', style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w800)), subtitle: const Text('Uses stored feed and water at scheduled rounds', style: TextStyle(color: muted, fontSize: 9)), onChanged: (value) { setState(() => farm!.autoCareEnabled = value); _save(); }),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
@@ -1218,7 +1221,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   ]));
 
   Widget _feedingStep(String time, String label, int hour) {
-    final now = _istNow().hour;
+    final now = farm!.farmHour;
     final passed = now >= hour;
     return Expanded(child: Column(children: [
       Icon(passed ? Icons.check_circle : Icons.radio_button_unchecked, color: passed ? green : const Color(0xFFC5C8BC), size: 19),
@@ -1277,7 +1280,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           Expanded(child: Text(animal.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12))),
           Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: animal.health < 55 ? const Color(0xFFF8E9E1) : const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(9)), child: Text('${animal.health.round()}% health', style: TextStyle(color: animal.health < 55 ? const Color(0xFFB45D45) : green, fontSize: 8, fontWeight: FontWeight.w900))),
         ]),
-        Text('${animal.breed} · ${animal.type}', style: const TextStyle(color: muted, fontSize: 9)),
+        Text('${animal.breed} · ${animal.type} · ${animal.routineState(farm!.farmHour)}', style: const TextStyle(color: muted, fontSize: 9)),
+        const SizedBox(height: 5),
+        Row(children: [const Icon(Icons.battery_charging_full, color: Color(0xFF8B9C79), size: 12), const SizedBox(width: 4), Text('Energy ${animal.energy.round()}%', style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)), const Spacer(), Text(animal.energy < 18 ? 'Needs rest' : farm!.farmHour >= 20 || farm!.farmHour < 6 ? 'Night rest' : animal.health >= 80 && animal.hunger >= 50 && animal.hydration >= 50 ? 'Doing well' : 'Needs care', style: TextStyle(color: animal.energy < 18 ? const Color(0xFFB45D45) : green, fontSize: 8, fontWeight: FontWeight.w800))]),
         const SizedBox(height: 7),
         Row(children: [
           const Text('Feed', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
