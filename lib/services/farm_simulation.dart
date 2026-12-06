@@ -151,7 +151,7 @@ class FarmSimulation {
   }
   void log(String entry) { activity.insert(0, '${DateTime.now().toUtc().toIso8601String()}|$entry'); if (activity.length > 80) activity.removeLast(); }
 
-  Map<String, dynamic> toJson() => {'farmName': farmName, 'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'autoCareEnabled': autoCareEnabled, 'lastTick': lastTick?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => e.toJson()).toList(), 'activity': activity};
+  Map<String, dynamic> toJson() => {'farmName': farmName, 'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'autoCareEnabled': autoCareEnabled, 'lastTick': lastTick?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => {...e.toJson(), 'routineState': e.routineState(farmHour)}).toList(), 'activity': activity};
   factory FarmSimulation.fromJson(Map<String, dynamic> j) => FarmSimulation(farmName: j['farmName'] as String?, gameHours: (j['gameHours'] as num?)?.toDouble() ?? 0, waterLitres: (j['waterLitres'] as num?)?.toDouble() ?? 8200, feedKg: (j['feedKg'] as num?)?.toDouble() ?? 320, autoCareEnabled: j['autoCareEnabled'] as bool? ?? true, lastTick: j['lastTick'] == null ? null : DateTime.parse(j['lastTick']), crops: (j['crops'] as List).map((e) => FarmCrop.fromJson(Map<String, dynamic>.from(e))).toList(), animals: (j['animals'] as List).map((e) => FarmAnimal.fromJson(Map<String, dynamic>.from(e))).toList(), activity: List<String>.from(j['activity'] ?? []));
 }
 
