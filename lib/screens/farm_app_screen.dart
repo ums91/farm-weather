@@ -1291,6 +1291,18 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(width: 6),
           Text('${animal.hunger.round()}%', style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w800)),
         ]),
+        const SizedBox(height: 5),
+        Row(children: [
+          const Text('Water', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 6),
+          Expanded(child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: (animal.hydration / 100).clamp(0.0, 1.0)),
+            duration: const Duration(milliseconds: 700), curve: Curves.easeOutCubic,
+            builder: (_, value, __) => ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: value, minHeight: 6, color: const Color(0xFF5A9AB2), backgroundColor: const Color(0xFFECEAE2))),
+          )),
+          const SizedBox(width: 6),
+          Text('${animal.hydration.round()}%', style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w800)),
+        ]),
       ])),
       const SizedBox(width: 5),
       IconButton(
