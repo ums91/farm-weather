@@ -6,12 +6,14 @@ class LocationResult {
   const LocationResult({
     required this.name,
     required this.country,
+    required this.admin1,
     required this.latitude,
     required this.longitude,
   });
 
   final String name;
   final String country;
+  final String admin1;
   final double latitude;
   final double longitude;
 }
@@ -26,7 +28,7 @@ class WeatherService {
       'language': 'en',
       'format': 'json',
     });
-    final response = await http.get(uri, headers: _headers);
+    final response = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw Exception('Location search failed (${response.statusCode}).');
     }
@@ -34,6 +36,7 @@ class WeatherService {
     return results.map((item) => LocationResult(
       name: item['name'] as String,
       country: (item['country'] as String?) ?? '',
+      admin1: (item['admin1'] as String?) ?? '',
       latitude: (item['latitude'] as num).toDouble(),
       longitude: (item['longitude'] as num).toDouble(),
     )).toList();
