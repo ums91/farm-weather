@@ -64,13 +64,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       final place = places.firstWhere((p) => p.name.toLowerCase() == selectedCity.toLowerCase(), orElse: () => places.first);
       final result = await weatherService.fetchWeather(place);
       if (!mounted) return;
-      setState(() { weather = result; selectedCity = place.name; selectedCountry = place.country; weatherLoading = false; weatherMessage = 'Live weather · ${place.name}, ${place.country}'; });
+      setState(() { weather = result; selectedCity = place.name; selectedCountry = place.country; weatherLoading = false; weatherMessage = 'Open-Meteo · updated ${DateFormat('h:mm a').format(result.observedAt)}'; });
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('farm_weather_city', place.name);
       await prefs.setString('farm_weather_country', place.country);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() { weatherLoading = false; weatherMessage = 'Live weather unavailable · simulation uses mild default conditions'; });
+      final detail = error.toString().replaceFirst('Exception: ', '');
+      setState(() { weatherLoading = false; weatherMessage = 'Weather refresh failed · ${detail.length > 48 ? '${detail.substring(0, 48)}…' : detail}'; });
     }
   }
 
@@ -119,7 +120,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final lowest = factors.reduce((a, b) => a < b ? a : b);
     if (lowest < .6) return 'Growth slowed by ${factors.indexOf(lowest) == 0 ? 'temperature' : factors.indexOf(lowest) == 1 ? 'humidity' : 'low soil moisture'}';
     if (lowest < .9) return 'Growth slightly reduced by current conditions';
-    if (weather!.precipitationProbability > 0) return 'Rain is replenishing soil moisture';
+    if (weather!.rainfallMm >= 0.2) return 'Rain is replenishing soil moisture';
     return 'Conditions are favourable for growth';
   }
 
@@ -127,7 +128,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final heat = _heatGrowthFactor(), humidity = _humidityGrowthFactor(), moisture = _moistureGrowthFactor(crop);
     final total = heat * humidity * moisture;
     Widget factor(String label, double value) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(color: muted, fontSize: 8)), const SizedBox(height: 3), Text('${(value * 100).round()}%', style: TextStyle(color: value < .6 ? const Color(0xFFB45D45) : value < .9 ? const Color(0xFFB17A36) : green, fontSize: 11, fontWeight: FontWeight.w900))]));
-    return Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFF0F4EA), borderRadius: BorderRadius.circular(13)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.insights, color: green, size: 15), const SizedBox(width: 6), const Expanded(child: Text('What is affecting growth now?', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))), Text('${(total * 100).round()}% rate', style: const TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))]), const SizedBox(height: 8), Row(children: [factor('Temperature', heat), factor('Humidity', humidity), factor('Soil moisture', moisture)]), const SizedBox(height: 6), Text(_growthStatus(crop), style: const TextStyle(color: ink, fontSize: 9, height: 1.35)), if (weather != null) Text('${weather!.temperature.toStringAsFixed(1)}°C · ${weather!.humidity}% humidity · ${weather!.precipitationProbability > 0 ? 'Rain currently recorded' : 'No current rainfall'}', style: const TextStyle(color: muted, fontSize: 8))]));
+    return Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFF0F4EA), borderRadius: BorderRadius.circular(13)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.insights, color: green, size: 15), const SizedBox(width: 6), const Expanded(child: Text('What is affecting growth now?', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))), Text('${(total * 100).round()}% rate', style: const TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w900))]), const SizedBox(height: 8), Row(children: [factor('Temperature', heat), factor('Humidity', humidity), factor('Soil moisture', moisture)]), const SizedBox(height: 6), Text(_growthStatus(crop), style: const TextStyle(color: ink, fontSize: 9, height: 1.35)), if (weather != null) Text('${weather!.temperature.toStringAsFixed(1)}°C · ${weather!.humidity}% humidity · ${weather!.rainfallMm >= 0.2 ? '${weather!.rainfallMm.toStringAsFixed(1)} mm rain recorded' : 'No measurable current rain'}', style: const TextStyle(color: muted, fontSize: 8))]));
   }
 
 
@@ -274,7 +275,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (weather!.humidity >= 80 || moisture >= 88) {
       advice.add({'icon': Icons.spa, 'title': moisture >= 95 ? 'Waterlogging watch' : 'Fungal disease watch', 'summary': 'High humidity / damp foliage can favour fungal problems.', 'detail': 'Humid air and persistently wet leaves can increase the risk of diseases such as mildew, blight or leaf spots in susceptible crops. This is a risk signal, not a diagnosis.', 'action': 'Inspect leaf undersides, improve airflow, avoid overhead watering and let saturated soil drain.', 'color': const Color(0xFFB17A36)});
     }
-    if (rain >= 60 || weather!.precipitationProbability > 0) {
+    if (rain >= 60 || weather!.rainfallMm >= 0.2) {
       advice.add({'icon': Icons.grain, 'title': 'Rain in the outlook', 'summary': '${rain}% peak rain chance over the next 3 days.', 'detail': 'Rain may replenish soil moisture, but repeated heavy rain can waterlog roots, wash nutrients away and make field access difficult.', 'action': 'Check drainage, postpone irrigation where soil is already moist and avoid working saturated beds.', 'color': const Color(0xFF4F8DA0)});
     }
     if (weather!.temperature >= 31) {
@@ -357,7 +358,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   void _advance() {
     if (farm == null || !mounted) return;
-    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.precipitationProbability ?? 0) > 0 || (weather?.daily.first.rainChance ?? 0) > 65);
+    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
     setState(() {});
     store.save(farm!);
   }
@@ -401,7 +402,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 15),
     _section("Today's conditions", trailing: TextButton(onPressed: _loadWeather, child: const Text('Refresh'))),
     GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 1.8, children: [
-      _metric('Temperature', weather == null ? '--' : '${weather!.temperature.round()}°C', Icons.thermostat, 'Live outside temperature'),
+      _metric('Temperature', weather == null ? '--' : '${weather!.temperature.round()}°C', Icons.thermostat, weather == null ? 'Waiting for live data' : 'Feels like ${weather!.feelsLike.round()}°C'),
       _metric('Humidity', weather == null ? '--' : '${weather!.humidity}%', Icons.water_drop_outlined, 'Relative humidity'),
       _metric('Soil moisture', '${_averageMoisture().round()}%', Icons.grass, 'Across active fields'),
       _metric('Water reserve', '${(farm!.waterLitres / 100).round() / 10}k L', Icons.water, 'Available in tank'),
@@ -572,6 +573,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
               const SizedBox(height: 4),
               Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13, shadows: [Shadow(color: Color(0x660D2A18), blurRadius: 6)])),
               Text(weatherMessage, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600, shadows: [Shadow(color: Color(0x660D2A18), blurRadius: 5)])),
+              if (weather != null) Text('Feels like ${weather!.feelsLike.round()}°C', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, shadows: [Shadow(color: Color(0x660D2A18), blurRadius: 5)])),
             ]),
           ),
         ]),
