@@ -1247,6 +1247,23 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const Text('Automatic feed and fresh-water rounds run at 06:00, 12:00 and 18:00 farm time.', style: TextStyle(color: muted, fontSize: 9)),
       SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, dense: true, value: farm!.autoCareEnabled, activeColor: green, title: const Text('Automatic daily care', style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w800)), subtitle: const Text('Uses stored feed and water at scheduled rounds', style: TextStyle(color: muted, fontSize: 9)), onChanged: (value) { setState(() => farm!.autoCareEnabled = value); _save(); }),
     ])),
+    const SizedBox(height: 14),
+    _section('Livestock products', trailing: const Text('AUTO-PRODUCED', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900))),
+    const SizedBox(height: 5),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Healthy, well-cared-for animals produce goods over farm time. Sell stored products for coins.', style: TextStyle(color: muted, fontSize: 9)),
+      const SizedBox(height: 8),
+      if (farm!.livestockInventory.isEmpty)
+        const Text('No products in storage yet. Keep your animals healthy and check back after some farm time.', style: TextStyle(color: muted, fontSize: 10))
+      else
+        ...farm!.livestockInventory.entries.map((entry) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(entry.key, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
+            Text('${entry.value.toStringAsFixed(2)} ${entry.key == 'Eggs' ? 'eggs' : entry.key == 'Wool' ? 'kg' : 'L'} ready · ${FarmSimulation.livestockProductPrices[entry.key]} coins per unit', style: const TextStyle(color: muted, fontSize: 9)),
+          ])),
+          FilledButton.tonal(onPressed: () => _sellLivestockProduct(entry.key, entry.value), child: const Text('Sell all')),
+        ]))),
+    ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
     const SizedBox(height: 8),
@@ -1494,6 +1511,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Future<void> _buySeed(String crop) async { try { farm!.buySeedPack(crop); await _save(); _toast('Bought 5 $crop seeds'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketAnimal(String type) async { try { farm!.buyAnimal(type); await _save(); _toast('$type purchased and added to livestock'); } catch(e) { _toast(e.toString()); } }
+  Future<void> _sellLivestockProduct(String product, double quantity) async { try { final earned = farm!.sellLivestockProduct(product, quantity); await _save(); if (mounted) setState(() {}); _toast('Sold ${quantity.toStringAsFixed(2)} $product · +$earned coins'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketFeed() async { try { farm!.buyFeed(); await _save(); _toast('Bought 50 kg of animal feed'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketWater() async { try { farm!.buyWater(); await _save(); _toast('Water reserve topped up'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyFarmUpgrade(String upgrade) async { try { farm!.buyUpgrade(upgrade); await _save(); _toast('$upgrade upgraded successfully'); } catch(e) { _toast(e.toString()); } }
