@@ -87,7 +87,8 @@ class FarmSimulation {
     if (!animals.contains(animal)) throw Exception('This animal is no longer on your farm.');
     if (litres > waterLitres) throw Exception('Not enough water in the tank.');
     waterLitres -= litres;
-    animal.hydration = (animal.hydration + litres * 22).clamp(0, 100).toDouble();
+    final gain = litres * (animal.type == 'Chicken' ? 400 : animal.type == 'Cow' ? 22 : 70);
+    animal.hydration = (animal.hydration + gain).clamp(0, 100).toDouble();
     log('Gave ${animal.name} ${litres.toStringAsFixed(1)} L of drinking water.');
   }
 
@@ -99,7 +100,8 @@ class FarmSimulation {
     if (total > waterLitres) throw Exception('Not enough water in the tank for this herd.');
     waterLitres -= total;
     for (final animal in herd) {
-      animal.hydration = (animal.hydration + litresPerAnimal * 22).clamp(0, 100).toDouble();
+      final gain = litresPerAnimal * (type == 'Chicken' ? 400 : type == 'Cow' ? 22 : 70);
+      animal.hydration = (animal.hydration + gain).clamp(0, 100).toDouble();
     }
     log('Provided ${total.toStringAsFixed(1)} L of drinking water to ${herd.length} $type animals.');
   }
