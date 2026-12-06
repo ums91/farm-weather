@@ -55,3 +55,11 @@ The crop and livestock card photographs are served from Wikimedia Commons. Each 
 - Goat — [Goat at the Farm](https://commons.wikimedia.org/wiki/File:Goat_at_the_Farm.jpg), Lozsie, CC BY-SA 4.0.
 
 For CC BY / CC BY-SA images, attribution is provided here and the source page links to the applicable licence. Any modifications are limited to display sizing and cropping in the app.
+
+### Farm supply and upgrade photographs
+
+- Animal feed — [Hay Bales](https://commons.wikimedia.org/wiki/File:Hay_Bales.jpg), Herbert Smith, public domain.
+- Water reserve — [Farm irrigation system](https://commons.wikimedia.org/wiki/File:Farm_irrigation_system.jpg), Nicholastapiwa, CC BY-SA 4.0.
+- Irrigation upgrade — [Irrigation Sprinkler](https://commons.wikimedia.org/wiki/File:Irrigation_Sprinkler.jpg), Wikideas1, CC0.
+- Greenhouse upgrade — [Greenhouse structure](https://commons.wikimedia.org/wiki/File:Greenhouse_structure.jpg), David Nii Quaye, CC BY-SA 4.0.
+- Barn upgrade — [Farm image](https://commons.wikimedia.org/wiki/File:Farm_image.jpg), Dhillon farmstead, CC BY-SA 4.0.
