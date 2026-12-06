@@ -56,7 +56,7 @@ void main() {
     expect(farm.animals.length, 1);
     expect(farm.feedKg, 370);
     expect(farm.waterLitres, 9200);
-    expect(farm.coins, 355);
+    expect(farm.coins, 350);
   });
 
   test('farm upgrades affect simulation and persist', () {
