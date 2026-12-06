@@ -76,4 +76,31 @@ void main() {
     expect(() => farm.buySeedPack('Tomatoes'), throwsException);
     expect(farm.coins, 10);
   });
+
+  test('quick crops use short crop-specific growing cycles', () {
+    final farm = FarmSimulation(crops: [], animals: [], seeds: {
+      'Radishes': 1, 'Spinach': 1, 'Spring Onions': 1,
+      'Green Beans': 1, 'Cucumbers': 1, 'Peas': 1,
+    });
+    for (final crop in ['Radishes', 'Spinach', 'Spring Onions', 'Green Beans', 'Cucumbers', 'Peas']) {
+      farm.addCrop(crop);
+    }
+    final cycles = {for (final crop in farm.crops) crop.name: crop.daysToGrow};
+    expect(cycles['Radishes'], 5);
+    expect(cycles['Spinach'], 6);
+    expect(cycles['Spring Onions'], 7);
+    expect(cycles['Green Beans'], 8);
+    expect(cycles['Cucumbers'], 9);
+    expect(cycles['Peas'], 9);
+    expect(cycles.values.every((days) => days <= 9), isTrue);
+  });
+
+  test('quick crops have crop-specific harvest yields and market prices', () {
+    final farm = FarmSimulation(crops: [], animals: [], coins: 0);
+    farm.inventory['Radishes'] = 10;
+    farm.inventory['Cucumbers'] = 10;
+    expect(farm.sellProduce('Radishes', 10), 70);
+    expect(farm.sellProduce('Cucumbers', 10), 60);
+    expect(farm.inventory, isEmpty);
+  });
 }
