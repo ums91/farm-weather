@@ -92,6 +92,8 @@ class _PixelFarmPainter extends CustomPainter {
     c.drawCircle(Offset(x, y), radius, Paint()..color = color);
   }
 
+  void _oval(Canvas c, Rect rect, Color color) { c.drawOval(rect, Paint()..color = color); }
+
   void _line(Canvas c, Offset a, Offset b, Color color, double width) {
     c.drawLine(a, b, Paint()..color = color..strokeWidth = width..strokeCap = StrokeCap.square);
   }
@@ -125,25 +127,26 @@ class _PixelFarmPainter extends CustomPainter {
   }
 
   void _plot(Canvas c, Rect r, {required Color leaf, required int rows, required int cols, required double growth, required bool selected}) {
-    _rect(c, r.left - 4, r.top - 4, r.width + 8, r.height + 8, const Color(0xFF6E4D36), r: 5);
-    _rect(c, r.left, r.top, r.width, r.height, _soil, r: 3);
-    final cellW = r.width / cols;
-    final cellH = r.height / rows;
+    c.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0, 3)).inflate(4), const Radius.circular(10)),
+      Paint()..color = const Color(0xFF486D42).withValues(alpha: .20)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    _rect(c, r.left - 4, r.top - 4, r.width + 8, r.height + 8, const Color(0xFF8A6845), r: 10);
+    _rect(c, r.left, r.top, r.width, r.height, const Color(0xFF986A49), r: 7);
+    final cellW = r.width / cols, cellH = r.height / rows;
     for (var row = 0; row < rows; row++) {
+      final rowY = r.top + cellH * row;
+      _line(c, Offset(r.left + 3, rowY + cellH * .92), Offset(r.right - 3, rowY + cellH * .92), const Color(0xFF704B36).withValues(alpha: .4), 1);
       for (var col = 0; col < cols; col++) {
-        final x = r.left + cellW * (col + .5);
-        final y = r.top + cellH * (row + .5);
-        final sway = math.sin(phase * math.pi * 2 + row * .8 + col * .6) * (growth > 0 ? 1.1 : .3);
-        final h = 2.5 + growth * 5.2;
-        _rect(c, x - 1.2, y - h + sway, 2.4, h, const Color(0xFF4F8B42), r: 1);
-        _circle(c, x - 2.1, y - h + sway, 2.3 + growth * 1.1, leaf);
-        _circle(c, x + 2.1, y - h + sway - 1, 2.2 + growth * 1.0, Color.lerp(leaf, const Color(0xFFD2E58A), .18)!);
-        if (growth > .78 && (row + col) % 4 == 0) _circle(c, x, y - h - 3, 1.8, const Color(0xFFE9C95F));
+        final x = r.left + cellW * (col + .5), y = rowY + cellH * .53;
+        final sway = math.sin(phase * math.pi * 2 + row * .8 + col * .6) * (growth > 0 ? 1.0 : .2);
+        final h = 2.5 + growth * 5.5;
+        _circle(c, x, y + 1, 3.4, const Color(0xFF533F2F).withValues(alpha: .18));
+        _line(c, Offset(x, y + 1), Offset(x, y - h + sway), const Color(0xFF477A3F), 1.5);
+        _oval(c, Rect.fromCenter(center: Offset(x - 2.2, y - h * .62 + sway), width: 5.5 + growth * 2, height: 3.6 + growth * 1.7), leaf);
+        _oval(c, Rect.fromCenter(center: Offset(x + 2.2, y - h * .78 + sway), width: 5.2 + growth * 2, height: 3.5 + growth * 1.7), Color.lerp(leaf, const Color(0xFFD8E99B), .24)!);
+        if (growth > .78 && (row + col) % 4 == 0) _circle(c, x + 1, y - h - 2, 1.8, const Color(0xFFE7C65C));
       }
     }
-    if (selected) {
-      c.drawRRect(RRect.fromRectAndRadius(r.inflate(5), const Radius.circular(7)), Paint()..color = const Color(0xFFECF7D5).withValues(alpha: .13)..style = PaintingStyle.stroke..strokeWidth = 3);
-    }
+    if (selected) c.drawRRect(RRect.fromRectAndRadius(r.inflate(6), const Radius.circular(10)), Paint()..color = const Color(0xFF245C3D)..style = PaintingStyle.stroke..strokeWidth = 2.4);
   }
 
   void _animal(Canvas c, double x, double y, double s, Color body, {required String type}) {
@@ -260,22 +263,20 @@ class _PixelFarmPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 360, size.height / 520);
 
-    _rect(canvas, 0, 0, 360, 520, const Color(0xFF557D50), r: 18);
-    _rect(canvas, 7, 7, 346, 506, _grass, r: 14);
-    // Patchy grass pixels make the land feel illustrated rather than flat.
-    for (var i = 0; i < 95; i++) {
+    _rect(canvas, 0, 0, 360, 520, const Color(0xFF6D965C), r: 20);
+    _rect(canvas, 6, 6, 348, 508, const Color(0xFFB4D58D), r: 16);
+    for (var i = 0; i < 70; i++) {
       final x = 13 + ((i * 47) % 330).toDouble();
       final y = 13 + ((i * 83) % 490).toDouble();
-      _rect(canvas, x, y, 2.5, 2.5, i.isEven ? _grassLight : const Color(0xFF8FBE6C), r: 1);
+      _oval(canvas, Rect.fromCenter(center: Offset(x, y), width: 5 + (i % 3), height: 2.4), i.isEven ? const Color(0xFF9CC77B).withValues(alpha: .6) : const Color(0xFFC5DFA0).withValues(alpha: .55));
     }
-
-    // Farm tracks and the central crossroad.
-    _rect(canvas, 157, 8, 46, 504, _path, r: 5);
-    _rect(canvas, 8, 164, 344, 39, _path, r: 5);
-    _rect(canvas, 8, 337, 344, 36, _path, r: 5);
-    for (var i = 0; i < 13; i++) {
-      _rect(canvas, 177 + (i.isEven ? 1 : -1), 20 + i * 38.0, 3, 13, const Color(0xFFC6B487), r: 1);
-    }
+    final paths = Path()
+      ..moveTo(176, 8)..cubicTo(164, 85, 194, 125, 179, 205)
+      ..cubicTo(163, 275, 194, 340, 180, 512)
+      ..moveTo(8, 176)..cubicTo(100, 164, 250, 192, 352, 176)
+      ..moveTo(8, 347)..cubicTo(100, 337, 260, 358, 352, 347);
+    canvas.drawPath(paths, Paint()..color = const Color(0xFFE7D9B8)..style = PaintingStyle.stroke..strokeWidth = 28..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(paths, Paint()..color = const Color(0xFFD4C29C)..style = PaintingStyle.stroke..strokeWidth = 1.2..strokeCap = StrokeCap.round);
 
     // Farmhouse and garden.
     _house(canvas, const Rect.fromLTWH(35, 40, 83, 76));
