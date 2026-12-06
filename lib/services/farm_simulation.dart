@@ -70,6 +70,16 @@ class FarmSimulation {
     for (final a in animals.where((a) => a.type == type)) { a.hunger = (a.hunger + kg * 2).clamp(0, 100).toDouble(); a.health = (a.health + .5).clamp(0, 100).toDouble(); }
     log('Fed ${type.toLowerCase()}s with ${kg.toStringAsFixed(1)} kg of feed.');
   }
+  void feedAnimal(FarmAnimal animal, double kg) {
+    if (kg <= 0) throw Exception('Feed amount must be greater than zero.');
+    if (kg > feedKg) throw Exception('Not enough feed in storage.');
+    if (!animals.contains(animal)) throw Exception('This animal is no longer on your farm.');
+    feedKg -= kg;
+    animal.hunger = (animal.hunger + kg * 2).clamp(0, 100).toDouble();
+    animal.health = (animal.health + 1.5).clamp(0, 100).toDouble();
+    log('Fed ${animal.name} with ${kg.toStringAsFixed(1)} kg of feed.');
+  }
+
   void addAnimal(String type) {
     final count = animals.where((a) => a.type == type).length + 1;
     animals.add(FarmAnimal(name: '${type} $count', type: type, breed: 'Farm-raised'));
