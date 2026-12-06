@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkinnedModel} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
+import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9d8c0);scene.fog=new THREE.Fog(0xb9d8c0,24,48);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(13,15,18);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
@@ -47,7 +48,7 @@ building(-5,-5,4.3,3.5,0xe6d6b5,0x9a5142);
 building(6,-5,4.5,3.4,0xd8bd91,0x69483b);
 const silo=new THREE.Group();silo.position.set(9,0,2);scene.add(silo);const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,2.2,12),mat(0xb9c6bd));cyl.position.y=1.1;cyl.castShadow=true;silo.add(cyl);const cap=new THREE.Mesh(new THREE.ConeGeometry(.88,.65,12),mat(0x71887a));cap.position.y=2.5;silo.add(cap);
 const tank=new THREE.Group();tank.position.set(-8,0,2);scene.add(tank);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.65,12),mat(0x7397a2));barrel.position.y=1.1;barrel.castShadow=true;tank.add(barrel);const lid=new THREE.Mesh(new THREE.CylinderGeometry(1.03,1.03,.12,12),mat(0x526f7c));lid.position.y=1.97;tank.add(lid);
-function field(x,z,rows,cols,cropMat){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const width=cols*.48+.4,depth=rows*.62+.4;const bed=box(g,0,.03,0,width,.08,depth,soil.clone());const plants=[];for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const xx=(c-(cols-1)/2)*.48,zz=(r-(rows-1)/2)*.62;box(g,xx,.12,zz,.12,.22,.12,wood);const plant=new THREE.Group();plant.position.set(xx,.23,zz);g.add(plant);plants.push(plant);if(cropMat===0x4b984e){for(let k=0;k<3;k++){const leaf=sphere(plant,(k-1)*.1,.15+Math.abs(k-1)*.02,0,.1,.22,.06,mat(cropMat),6);leaf.rotation.z=(k-1)*.5}}else{box(plant,0,.22,0,.07,.45,.07,mat(0x6b9e4b));sphere(plant,0,.48,0,.16,.16,.16,mat(cropMat),6)}}}g.userData.plants=plants;g.userData.bed=bed;return g}
+function field(x,z,rows,cols,cropMat){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const width=cols*.48+.4,depth=rows*.62+.4;const bed=box(g,0,.03,0,width,.08,depth,soil.clone());const plants=[];for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const xx=(c-(cols-1)/2)*.48,zz=(r-(rows-1)/2)*.62;const plant=new THREE.Group();plant.position.set(xx,.23,zz);g.add(plant);plants.push(plant);}}g.userData.plants=plants;g.userData.bed=bed;return g}
 function addRipeProduce(plant,cropName){
  const produce=new THREE.Group();const name=String(cropName||'').toLowerCase();
  if(name.includes('tomato')){
@@ -71,29 +72,68 @@ function addRipeProduce(plant,cropName){
  }
  produce.visible=false;plant.add(produce);plant.userData.ripeProduce=produce;return produce;
 }
-function ensureCropStageDetails(plant){
- if(plant.userData.stageDetails)return plant.userData.stageDetails;
- const details=new THREE.Group();details.name='crop-stage-details';plant.add(details);
- const foliage=new THREE.Group();foliage.name='mature-foliage';details.add(foliage);
- for(let i=0;i<5;i++){
-  const leaf=sphere(foliage,Math.sin(i*1.26)*.13,.22+Math.cos(i*1.8)*.035,Math.cos(i*1.26)*.1,.075,.18,.045,mat(i%2?0x4f9149:0x70aa52),7);
-  leaf.rotation.z=(i-2)*.2;
+const cropGeometryCache=new Map();
+const cropVertexMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0});
+const leafShape=new THREE.Shape();leafShape.moveTo(0,0);leafShape.quadraticCurveTo(-.22,.24,0,.92);leafShape.quadraticCurveTo(.22,.24,0,0);
+const leafGeometry=new THREE.ShapeGeometry(leafShape,7);
+function makeCropGeometry(cropName,stage){
+ const key=String(cropName||'').toLowerCase()+'|'+stage;
+ if(cropGeometryCache.has(key))return cropGeometryCache.get(key);
+ const group=new THREE.Group(),name=String(cropName||'').toLowerCase();
+ const add=(geometry,color,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{
+  const mesh=new THREE.Mesh(geometry,mat(color));mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);mesh.scale.set(sx,sy,sz);group.add(mesh);
+ };
+ const stem=(x,z,h,r=.025,lean=0,color=0x548344)=>add(new THREE.CylinderGeometry(r*.65,r,h,5),color,x,h/2,z,0,0,lean);
+ const leaf=(x,y,z,angle,length=.55,width=.28,color=0x55954a,tilt=.55)=>{
+  add(leafGeometry,color,x,y,z,-tilt,angle,0,width,length,1);
+ };
+ const flower=(x,y,z,color=0xfff0d1)=>{
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;add(new THREE.SphereGeometry(.045,6,5),color,x+Math.cos(a)*.045,y,z+Math.sin(a)*.045,0,0,0,1,.72,1)}
+  add(new THREE.SphereGeometry(.035,6,5),0xe5b83e,x,y+.008,z);
+ };
+ const mature=stage>=4,fruiting=stage>=3,flowering=stage===2;
+ if(name.includes('corn')){
+  stem(0,0,1.12,.045,.015,0x579047);
+  for(let i=0;i<6;i++){const a=i*2.4;leaf(Math.cos(a)*.05,.2+i*.125,Math.sin(a)*.05,a,.72,.23,i%2?0x4f8c3e:0x6ca34b,.92)}
+  if(fruiting||mature){for(let i=0;i<2;i++){const z=(i-.5)*.12;add(new THREE.CylinderGeometry(.065,.075,.34,8),mature?0xe6c34d:0x91a84c,.09,.68+i*.08,z,0,0,-.2);for(let j=0;j<3;j++)leaf(.1,.58+j*.08,z,(j-1)*.7,.28,.1,0x4b813d,.65)}}
+ }else if(name.includes('wheat')){
+  for(let i=0;i<4;i++){const x=(i-1.5)*.095,z=(i%2)*.09-.045,h=.94+(i%3)*.12;stem(x,z,h,.012,(i-1.5)*.035,0x8a9a48);if(stage>=1){for(let k=0;k<2;k++)leaf(x+(k?-.04:.04),.2+k*.2,z,k?1.9:-1.9,.42,.12,0x91a84e,.9)}
+   if(stage>=2){add(new THREE.CapsuleGeometry(.035,.2,3,5),mature?0xe3c36c:0xb8ad58,x+.015,h-.08,z,0,0,(i-1.5)*.08);if(mature)for(let k=0;k<5;k++){const yy=h-.18+k*.045;add(new THREE.ConeGeometry(.012,.12,4),0xd6b65e,x+.035,yy,z,(i-1.5)*.08,0,.35)}}
+  }
+ }else if(name.includes('tomato')){
+  for(let i=0;i<2;i++){const x=(i-.5)*.12;stem(x,0,1.02,.025,(i-.5)*.08);for(let k=0;k<4;k++){const y=.22+k*.17;leaf(x+(k%2?-.08:.08),y,0,(k%2?1:-1)*.75,.5,.25,k%2?0x4c8b43:0x639e4c,.68)}}
+  if(flowering)flower(0,.82,0,0xffd96b);
+  if(fruiting||mature)for(let i=0;i<3;i++)add(new THREE.SphereGeometry(.09,8,6),mature?0xd94d3f:0x86a94a,(i-1)*.13,.55+(i%2)*.09,.05,0,0,0,1,1,1);
+ }else if(name.includes('lettuce')||name.includes('spinach')){
+  const count=name.includes('lettuce')?9:7;
+  for(let i=0;i<count;i++){const a=i*Math.PI*2/count,r=.1+(i%2)*.045;leaf(Math.cos(a)*r,.08+(i%3)*.035,Math.sin(a)*r,a,name.includes('lettuce')?.58:.48,name.includes('lettuce')?.38:.23,name.includes('lettuce')?(i%2?0x79ad50:0x5d9a43):(i%2?0x347d3c:0x4c9146),.98)}
+  if(stage>=2)for(let i=0;i<3;i++)leaf(Math.cos(i*2.1)*.08,.22,Math.sin(i*2.1)*.08,i*2.1,.48,.2,0x6ba54c,.55);
+ }else if(name.includes('carrot')||name.includes('radish')||name.includes('potato')){
+  const isCarrot=name.includes('carrot'),isRadish=name.includes('radish');
+  if(stage>=2)add(new THREE.ConeGeometry(isCarrot?.095:.12,isCarrot?.42:.28,9),isCarrot?0xe58b32:isRadish?0xc84e62:0x98734c,0,.02,0,Math.PI,0,0);
+  const n=isCarrot||isRadish?7:6;
+  for(let i=0;i<n;i++){const a=i*Math.PI*2/n;leaf(Math.cos(a)*.08,.1+(i%3)*.035,Math.sin(a)*.08,a,isCarrot?.56:.48,.18,isCarrot?0x559448:0x4e9147,.9)}
+  if(name.includes('potato')&&stage>=3)for(let i=0;i<3;i++)add(new THREE.SphereGeometry(.09,7,5),0x9a754f,(i-1)*.12,.03,.1,0,0,0,1,.75,.8);
+ }else if(name.includes('cucumber')||name.includes('bean')||name.includes('pea')){
+  stem(0,0,.8,.018,.12,0x548e43);
+  for(let i=0;i<7;i++){const a=i*2.25;leaf(Math.cos(a)*.12,.12+i*.09,Math.sin(a)*.12,a,.42,.2,i%2?0x4f8c42:0x68a14b,.72)}
+  if(fruiting||mature){for(let i=0;i<3;i++){const x=(i-1)*.12;add(new THREE.CapsuleGeometry(name.includes('cucumber')?.045:.025,name.includes('cucumber')?.28:.16,4,6),mature?(name.includes('cucumber')?0x3f8545:0x5c9a4c):0x7d9f4d,x,.4+(i%2)*.12,.07,0,0,.25)}}
+  if(flowering)flower(.08,.72,0,0xffe6a8);
+ }else{
+  stem(0,0,.65,.025);
+  for(let i=0;i<6;i++){const a=i*Math.PI/3;leaf(Math.cos(a)*.08,.12+i%2*.08,Math.sin(a)*.08,a,.48,.22,0x639b4a,.8)}
+  if(flowering)flower(0,.62,0);
  }
- const flowers=new THREE.Group();flowers.name='flowering-stage';details.add(flowers);
- const petalMat=mat(0xfff1d5),centerMat=mat(0xe6b83f);
- for(let i=0;i<5;i++){
-  const angle=i*Math.PI*2/5;
-  const petal=sphere(flowers,Math.cos(angle)*.085,.48,Math.sin(angle)*.085,.055,.07,.045,petalMat,7);
-  petal.rotation.y=-angle;
- }
- sphere(flowers,0,.49,0,.055,.055,.055,centerMat,7);
- const buds=new THREE.Group();buds.name='developing-buds';details.add(buds);
- for(let i=0;i<3;i++){
-  const bud=sphere(buds,(i-1)*.12,.42,.035,.055,.075,.055,mat(0x6c9c45),7);
-  bud.rotation.z=(i-1)*.2;
- }
- plant.userData.stageDetails={foliage,flowers,buds};
- return plant.userData.stageDetails;
+ group.updateMatrixWorld(true);
+ const geometries=[];
+ group.traverse(obj=>{if(!obj.isMesh)return;const geo=obj.geometry.clone();geo.applyMatrix4(obj.matrixWorld);const color=obj.material.color;const colors=new Float32Array(geo.attributes.position.count*3);for(let i=0;i<geo.attributes.position.count;i++){colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b}geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geometries.push(geo)});
+ const merged=mergeGeometries(geometries,false)||new THREE.BufferGeometry();geometries.forEach(g=>g.dispose());group.clear();const finalGeometry=merged;finalGeometry.computeVertexNormals();cropGeometryCache.set(key,finalGeometry);return finalGeometry;
+}
+function setCropPlantStage(plant,cropName,growth){
+ const stage=growth<.2?0:growth<.45?1:growth<.7?2:growth<.85?3:4;
+ if(!plant.userData.cropMesh){const mesh=new THREE.Mesh(makeCropGeometry(cropName,stage),cropVertexMaterial);mesh.castShadow=true;mesh.receiveShadow=true;plant.add(mesh);plant.userData.cropMesh=mesh;plant.userData.cropStage=-1}
+ if(plant.userData.cropStage!==stage||plant.userData.cropName!==cropName){plant.userData.cropMesh.geometry=makeCropGeometry(cropName,stage);plant.userData.cropStage=stage;plant.userData.cropName=cropName}
+ plant.scale.set(.82+growth*.18,.24+growth*.76,.82+growth*.18);
 }
 const cropPlots={
   'Greenhouse':field(-5,5,6,6,0xd76e4f),
@@ -180,7 +220,7 @@ function playAnimalAction(instance,name){
 function average(list,key){return list.length?list.reduce((n,a)=>n+(Number(a[key])||0),0)/list.length:0}
 function tintHealth(group,health){group.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;if(!o.userData.baseColor)o.userData.baseColor=o.material.color.clone();o.material.color.copy(o.userData.baseColor).lerp(new THREE.Color(0x927c61),1-Math.max(0,Math.min(100,health))/100*.72)})}
 function applyFarmState(data){if(!data||!Array.isArray(data.crops)||!Array.isArray(data.animals))return;latestFarmSnapshot=data;
-const cropNames=data.crops.map(c=>c.name);const assigned={};for(const key of Object.keys(cropPlots))assigned[key]=[];const fieldAliases={'Tomato Field':'Greenhouse','Vegetable Field':'East Field','Corn Field':'North Field'};data.crops.forEach(c=>{const fieldName=String(c.field||'').trim();const canonical=fieldAliases[fieldName]||fieldName;const key=Object.prototype.hasOwnProperty.call(cropPlots,canonical)?canonical:'East Field';assigned[key].push(c)});for(const [fieldName,plot] of Object.entries(cropPlots)){const group=assigned[fieldName];plot.visible=true;if(!group.length){plot.userData.plants.forEach(p=>p.visible=false);plot.userData.bed.material.color.setHex(0x9a7652);continue}const growth=Math.max(0,Math.min(1,average(group,'progress')/100)),moisture=Math.max(0,Math.min(1,average(group,'moisture')/100));const stageName=growth<.2?'Seedlings':growth<.45?'Leaf growth':growth<.7?'Flowering':growth<.85?'Fruit development':'Harvest-ready';const previous=plot.userData.lastMoisture;if(previous!==undefined&&moisture-previous>.025){irrigationRings[fieldName].userData.pulseUntil=performance.now()+2600}plot.userData.lastMoisture=moisture;const cropName=String(group[0]?.name||'');plot.userData.plants.forEach(p=>{p.visible=true;const details=ensureCropStageDetails(p);const seedlingScale=.08+growth*1.5;p.scale.set(.32+growth*.72,seedlingScale,.32+growth*.72);p.rotation.z=(1-moisture)*.09;details.foliage.visible=growth>=.2&&growth<.85;details.flowers.visible=growth>=.45&&growth<.72;details.buds.visible=growth>=.7&&growth<.9;if(p.userData.ripeCropName!==cropName){if(p.userData.ripeProduce)p.remove(p.userData.ripeProduce);p.userData.ripeProduce=null;p.userData.ripeCropName=cropName}const ripe=p.userData.ripeProduce||addRipeProduce(p,cropName);ripe.visible=growth>=.85});plot.userData.bed.material.color.copy(new THREE.Color(0x9a7652)).lerp(new THREE.Color(0x503d2b),moisture*.72)}
+const cropNames=data.crops.map(c=>c.name);const assigned={};for(const key of Object.keys(cropPlots))assigned[key]=[];const fieldAliases={'Tomato Field':'Greenhouse','Vegetable Field':'East Field','Corn Field':'North Field'};data.crops.forEach(c=>{const fieldName=String(c.field||'').trim();const canonical=fieldAliases[fieldName]||fieldName;const key=Object.prototype.hasOwnProperty.call(cropPlots,canonical)?canonical:'East Field';assigned[key].push(c)});for(const [fieldName,plot] of Object.entries(cropPlots)){const group=assigned[fieldName];plot.visible=true;if(!group.length){plot.userData.plants.forEach(p=>p.visible=false);plot.userData.bed.material.color.setHex(0x9a7652);continue}const growth=Math.max(0,Math.min(1,average(group,'progress')/100)),moisture=Math.max(0,Math.min(1,average(group,'moisture')/100));const stageName=growth<.2?'Seedlings':growth<.45?'Leaf growth':growth<.7?'Flowering':growth<.85?'Fruit development':'Harvest-ready';const previous=plot.userData.lastMoisture;if(previous!==undefined&&moisture-previous>.025){irrigationRings[fieldName].userData.pulseUntil=performance.now()+2600}plot.userData.lastMoisture=moisture;const cropName=String(group[0]?.name||'');plot.userData.plants.forEach(p=>{p.visible=true;setCropPlantStage(p,cropName,growth);p.rotation.z=(1-moisture)*.035;if(p.userData.ripeProduce){p.remove(p.userData.ripeProduce);p.userData.ripeProduce=null}});plot.userData.bed.material.color.copy(new THREE.Color(0x9a7652)).lerp(new THREE.Color(0x503d2b),moisture*.72)}
 for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);model.userData.homeX=-1.35+column*1.05;model.userData.homeZ=-2.85-row*.82;model.userData.behaviourOffset=index*1.71;model.position.set(model.userData.homeX,0,model.userData.homeZ);const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);model.userData.baseScale=scale;model.userData.routineState=String(animal.routineState||'Active');model.userData.energy=Number(animal.energy??100);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+10500;const nextHydration=Number(animal.hydration??75);if(model.userData.hydration!==undefined&&nextHydration-model.userData.hydration>2)model.userData.waterUntil=performance.now()+9000;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger;model.userData.hydration=nextHydration;playAnimalAction(model,nextHunger<35?'graze':'idle')})}
 const healthy=data.animals.length?average(data.animals,'health'):0;const hungry=data.animals.length?average(data.animals,'hunger'):0;const hydrated=data.animals.length?average(data.animals,'hydration'):0;
 const farmGrowth=data.crops.length?average(data.crops,'progress'):0;const farmStage=farmGrowth<20?'Seedlings':farmGrowth<45?'Leaf growth':farmGrowth<70?'Flowering':farmGrowth<85?'Fruit development':'Harvest-ready';document.querySelector('#status').innerHTML='🌱 '+cropNames.length+' crops · '+data.crops.filter(c=>Number(c.progress)>=100).length+' ready to harvest<br>🌿 Growth stage · '+(data.crops.length?farmStage:'Empty plots')+'<br>💧 Soil moisture · '+(data.crops.length?Math.round(average(data.crops,'moisture')):0)+'% average<br>🐄 '+data.animals.length+' animals · '+Math.round(healthy)+'% health · '+Math.round(hungry)+'% fed · '+Math.round(hydrated)+'% hydrated';
