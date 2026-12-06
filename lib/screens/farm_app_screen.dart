@@ -196,7 +196,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     );
   }
 
-  String _animalEmoji(String animalName) {
+  String _animalThumbnailEmoji(String animalName) {
     switch (animalName.toLowerCase()) {
       case 'cow': return '🐄';
       case 'chicken': return '🐔';
@@ -214,7 +214,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       borderRadius: BorderRadius.circular(size * .25),
       border: Border.all(color: const Color(0xFFDCE8D5)),
     ),
-    child: Text(_animalEmoji(animalName), style: TextStyle(fontSize: size * .57)),
+    child: Text(_animalThumbnailEmoji(animalName), style: TextStyle(fontSize: size * .57)),
   );
 
   Widget _harvestForecastTile(FarmCrop crop) {
