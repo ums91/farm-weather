@@ -184,22 +184,38 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return '🌱';
   }
 
+  String? _cropPhotoUrl(String cropName) {
+    const files = <String, String>{
+      'Radishes': 'Radish_bunches.jpg', 'Spinach': 'Fresh_Spinach_leaves.jpg',
+      'Spring Onions': 'Bunches_of_spring_onions_1.jpg', 'Green Beans': 'Phaseolus_Vulgaris.jpg',
+      'Cucumbers': 'Fresh_cucumber.jpg', 'Peas': 'Green_pea_pods.jpg',
+    };
+    final file = files[cropName];
+    return file == null ? null : 'https://commons.wikimedia.org/wiki/Special:FilePath/$file?width=640';
+  }
+
+  String? _animalPhotoUrl(String animalName) {
+    const files = <String, String>{
+      'Cow': 'Cow_animal.jpg', 'Chicken': 'Chicken_in_a_farm.jpg',
+      'Sheep': 'Sheep_farm.jpg', 'Goat': 'Goat_at_the_Farm.jpg',
+    };
+    final file = files[animalName];
+    return file == null ? null : 'https://commons.wikimedia.org/wiki/Special:FilePath/$file?width=640';
+  }
+
   Widget _cropArtwork(String cropName, {double size = 38}) {
+    final photo = _cropPhotoUrl(cropName);
     return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
+      width: size, height: size, clipBehavior: Clip.antiAlias, alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF0F5E8), Color(0xFFE2EEDC)],
-        ),
-        borderRadius: BorderRadius.circular(size * .31),
-        border: Border.all(color: const Color(0xFFDCE8D5)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF0F5E8), Color(0xFFE2EEDC)]),
+        borderRadius: BorderRadius.circular(size * .31), border: Border.all(color: const Color(0xFFDCE8D5)),
         boxShadow: [BoxShadow(color: forest.withValues(alpha: .06), blurRadius: 7, offset: const Offset(0, 2))],
       ),
-      child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15)),
+      child: photo == null
+        ? Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15))
+        : Image.network(photo, width: size, height: size, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Center(child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57)))),
     );
   }
 
@@ -367,19 +383,20 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Widget _scroll(Widget child) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: child)));
-  Widget _heading(String title, String subtitle, {Widget? action}) => Row(children: [
+  Widget _heading(String title, String subtitle, {Widget? action, bool showNotifications = false}) => Row(children: [
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(color: ink, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -1.0, height: 1.05)),
       const SizedBox(height: 6), Text(subtitle, style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .1)),
     ])),
-    if (action == null) _notificationButton() else Row(mainAxisSize: MainAxisSize.min, children: [action, const SizedBox(width: 7), _notificationButton()]),
+    if (action != null) action,
+    if (showNotifications) ...[if (action != null) const SizedBox(width: 7), _notificationButton()],
   ]);
   Widget _notificationButton() => Stack(clipBehavior: Clip.none, children: [ _iconButton(Icons.notifications_none, _showNotifications), if (_farmAlerts().isNotEmpty) Positioned(right: 0, top: 0, child: Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFD65F45), shape: BoxShape.circle))) ]);
   Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, elevation: 1.5, shadowColor: forest.withValues(alpha: .10), shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 44, height: 44, child: Icon(icon, color: forest, size: 20))));
   Widget _section(String title, {Widget? trailing}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.35))), if (trailing != null) trailing]);
 
   Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _heading(_greeting(), '${_istDate()} · ${farm!.farmName}', action: _notificationButton()),
+    _heading(_greeting(), '${_istDate()} · ${farm!.farmName}', showNotifications: true),
     const SizedBox(height: 10),
     _weatherHero(),
     const SizedBox(height: 15),
@@ -594,7 +611,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','Animal Area','Water Tank','Storage'];
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _heading('My Farm', '${farm!.farmName} · 12.5 ha', action: _notificationButton()),
+    _heading('My Farm', '${farm!.farmName} · 12.5 ha'),
     const SizedBox(height: 14),
     SizedBox(height: 38, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _zones.length, separatorBuilder: (_,__)=>const SizedBox(width:7), itemBuilder:(context,i){
       final name=_zones[i]; final active=selectedZone==name;
@@ -1111,8 +1128,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            _cropArtwork(crop.name, size: 46),
-            const SizedBox(width: 10),
+            _cropArtwork(crop.name, size: 64),
+            const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(crop.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
               Text('${crop.field} · ${crop.daysToGrow} day growing cycle', style: const TextStyle(color: muted, fontSize: 9)),
@@ -1369,12 +1386,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _buyMarketWater() async { try { farm!.buyWater(); await _save(); _toast('Water reserve topped up'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyFarmUpgrade(String upgrade) async { try { farm!.buyUpgrade(upgrade); await _save(); _toast('$upgrade upgraded successfully'); } catch(e) { _toast(e.toString()); } }
 
-  Widget _marketItem({required IconData icon, required String title, required String subtitle, required String price, required VoidCallback onBuy, bool enabled = true}) => Container(
+  Widget _marketItem({required IconData icon, required String title, required String subtitle, required String price, required VoidCallback onBuy, String? imageUrl, bool enabled = true}) => Container(
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7E9DF))),
     child: Row(children: [
-      Container(width: 42,height: 42,decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(12)),child: Icon(icon,color: green)),
+      ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 54, height: 54, child: imageUrl == null
+        ? Container(color: const Color(0xFFEAF1E7), child: Icon(icon,color: green,size:25))
+        : Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEAF1E7), child: Icon(icon,color: green,size:25))))),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
         Text(title,style: const TextStyle(color: ink,fontWeight: FontWeight.w900,fontSize: 12)),
@@ -1401,11 +1420,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 16),
     _section('Seeds & crops'),
     const SizedBox(height: 7),
-    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),enabled: farm!.coins >= entry.value)),
+    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),imageUrl: _cropPhotoUrl(entry.key),enabled: farm!.coins >= entry.value)),
     const SizedBox(height: 10),
     _section('Livestock'),
     const SizedBox(height: 7),
-    ...FarmSimulation.animalPrices.entries.map((entry) => _marketItem(icon: Icons.pets,title: entry.key,subtitle: 'Add one animal to your herd',price: '${entry.value} coins',onBuy: () => _buyMarketAnimal(entry.key),enabled: farm!.coins >= entry.value)),
+    ...FarmSimulation.animalPrices.entries.map((entry) => _marketItem(icon: Icons.pets,title: entry.key,subtitle: 'Add one animal to your herd',price: '${entry.value} coins',onBuy: () => _buyMarketAnimal(entry.key),imageUrl: _animalPhotoUrl(entry.key),enabled: farm!.coins >= entry.value)),
     const SizedBox(height: 10),
     _section('Farm supplies'),
     const SizedBox(height: 7),
@@ -1428,7 +1447,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Widget _profilePage() => _scroll(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    _heading('Farm Manager','${farm!.farmName} · $selectedCity, $selectedCountry', action: _notificationButton()),
+    _heading('Farm Manager','${farm!.farmName} · $selectedCity, $selectedCountry'),
     const SizedBox(height:15),
     _cardBox(child:Column(children:[const CircleAvatar(radius:31,backgroundColor:Color(0xFFE3EDDF),child:Icon(Icons.agriculture,color:forest,size:31)),const SizedBox(height:8),Text(farm!.farmName,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:16)),Text('Simulation mode · IST (UTC+05:30)',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:8),OutlinedButton.icon(onPressed:_renameFarm,icon:const Icon(Icons.edit_outlined),label:const Text('Rename farm'))])),
 
