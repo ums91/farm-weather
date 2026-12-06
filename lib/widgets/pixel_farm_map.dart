@@ -34,7 +34,7 @@ class PixelFarmMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: 360 / 520,
+    aspectRatio: 360 / 300,
     child: LayoutBuilder(builder: (context, constraints) {
       final size = Size(constraints.maxWidth, constraints.maxHeight);
       return GestureDetector(
@@ -261,88 +261,105 @@ class _PixelFarmPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / 360, size.height / 520);
+    canvas.scale(size.width / 360, size.height / 300);
 
-    _rect(canvas, 0, 0, 360, 520, const Color(0xFF6D965C), r: 20);
-    _rect(canvas, 6, 6, 348, 508, const Color(0xFFB4D58D), r: 16);
-    for (var i = 0; i < 70; i++) {
-      final x = 13 + ((i * 47) % 330).toDouble();
-      final y = 13 + ((i * 83) % 490).toDouble();
-      _oval(canvas, Rect.fromCenter(center: Offset(x, y), width: 5 + (i % 3), height: 2.4), i.isEven ? const Color(0xFF9CC77B).withValues(alpha: .6) : const Color(0xFFC5DFA0).withValues(alpha: .55));
+    // A compact landscape farm plan matching the reference's six-zone layout.
+    _rect(canvas, 0, 0, 360, 300, const Color(0xFF6F965B), r: 18);
+    _rect(canvas, 6, 6, 348, 288, const Color(0xFFB4D58D), r: 14);
+    for (var i = 0; i < 75; i++) {
+      final x = 12 + ((i * 47) % 335).toDouble();
+      final y = 12 + ((i * 29) % 275).toDouble();
+      _oval(canvas, Rect.fromCenter(center: Offset(x, y), width: 5 + i % 3, height: 2.4),
+        i.isEven ? const Color(0xFF9CC77B).withValues(alpha: .55) : const Color(0xFFC5DFA0).withValues(alpha: .5));
     }
-    final paths = Path()
-      ..moveTo(176, 8)..cubicTo(164, 85, 194, 125, 179, 205)
-      ..cubicTo(163, 275, 194, 340, 180, 512)
-      ..moveTo(8, 176)..cubicTo(100, 164, 250, 192, 352, 176)
-      ..moveTo(8, 347)..cubicTo(100, 337, 260, 358, 352, 347);
-    canvas.drawPath(paths, Paint()..color = const Color(0xFFE7D9B8)..style = PaintingStyle.stroke..strokeWidth = 28..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
-    canvas.drawPath(paths, Paint()..color = const Color(0xFFD4C29C)..style = PaintingStyle.stroke..strokeWidth = 1.2..strokeCap = StrokeCap.round);
 
-    // Farmhouse and garden.
-    _house(canvas, const Rect.fromLTWH(35, 40, 83, 76));
-    _rect(canvas, 27, 122, 112, 29, const Color(0xFF7D9C56), r: 4);
-    for (var i = 0; i < 7; i++) {
-      _circle(canvas, 37 + i * 15.0, 136 + math.sin(phase * 6 + i) * 1.2, 4, const Color(0xFFE5C46A));
+    // Main gravel lanes with rounded intersections.
+    _rect(canvas, 165, 7, 30, 286, const Color(0xFFE7D9B8), r: 13);
+    _rect(canvas, 7, 91, 346, 24, const Color(0xFFE7D9B8), r: 12);
+    _rect(canvas, 7, 190, 346, 24, const Color(0xFFE7D9B8), r: 12);
+    _line(canvas, const Offset(180, 8), const Offset(180, 292), const Color(0xFFD2C19A), 1);
+    _line(canvas, const Offset(8, 103), const Offset(352, 103), const Color(0xFFD2C19A), 1);
+
+    // Top-left: farmhouse and garden.
+    _rect(canvas, 17, 14, 135, 70, const Color(0xFF83AA68), r: 9);
+    _tree(canvas, 28, 30, .75);
+    _tree(canvas, 139, 27, .72);
+    _house(canvas, const Rect.fromLTWH(52, 30, 67, 48));
+    _rect(canvas, 42, 65, 10, 13, const Color(0xFFB5D58A), r: 3);
+    for (var i = 0; i < 5; i++) {
+      _circle(canvas, 45 + i * 8.0, 72 + math.sin(phase * 5 + i) * 1.2, 2.2, const Color(0xFFE9C76B));
     }
-    _tree(canvas, 25, 54, 1.15); _tree(canvas, 132, 61, 1.0); _tree(canvas, 129, 139, .75);
 
+    // Top-right: tomato field.
     final tomato = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato')));
-    final veg = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('lettuce') || c.name.toLowerCase().contains('carrot') || c.field.toLowerCase().contains('vegetable')));
-    final corn = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('corn') || c.name.toLowerCase().contains('wheat') || c.field.toLowerCase().contains('corn')));
-    _plot(canvas, const Rect.fromLTWH(218, 36, 115, 111), leaf: const Color(0xFF69B84C), rows: 7, cols: 8, growth: (tomato?.progress ?? 55) / 100, selected: selectedZone == 'Tomato Field');
-    _plot(canvas, const Rect.fromLTWH(25, 219, 113, 102), leaf: const Color(0xFF9CCB50), rows: 5, cols: 6, growth: (veg?.progress ?? 55) / 100, selected: selectedZone == 'Vegetable Field');
-    _plot(canvas, const Rect.fromLTWH(219, 219, 114, 102), leaf: const Color(0xFFB1B84A), rows: 5, cols: 7, growth: (corn?.progress ?? 55) / 100, selected: selectedZone == 'Corn Field');
+    _plot(canvas, const Rect.fromLTWH(207, 17, 135, 67), leaf: const Color(0xFF69B84C), rows: 4, cols: 8, growth: (tomato?.progress ?? 55) / 100, selected: selectedZone == 'Tomato Field');
+    for (var i = 0; i < 3; i++) _tree(canvas, 213 + i * 58.0, 14, .42);
 
-    // Small tractor and fence details.
-    _rect(canvas, 169, 177, 22, 11, const Color(0xFFB94D37), r: 3);
-    _circle(canvas, 174, 189, 4, const Color(0xFF39443A)); _circle(canvas, 188, 189, 4, const Color(0xFF39443A));
-    for (var i = 0; i < 7; i++) {
-      _rect(canvas, 18 + i * 19.5, 390, 2, 7, const Color(0xFF8D704C), r: 1);
-      _rect(canvas, 18 + i * 19.5, 480, 2, 7, const Color(0xFF8D704C), r: 1);
+    // Middle-left: vegetable beds.
+    final veg = _pickFirst(crops.where((c) => ['lettuce','carrot','potato','spinach','vegetable'].any((n) => c.name.toLowerCase().contains(n)) || c.field.toLowerCase().contains('vegetable')));
+    _plot(canvas, const Rect.fromLTWH(17, 122, 135, 61), leaf: const Color(0xFF9CCB50), rows: 3, cols: 8, growth: (veg?.progress ?? 55) / 100, selected: selectedZone == 'Vegetable Field');
+
+    // Middle-right: corn rows with taller, narrow leaves.
+    final corn = _pickFirst(crops.where((c) => c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn')));
+    _plot(canvas, const Rect.fromLTWH(207, 122, 135, 61), leaf: const Color(0xFFB1B84A), rows: 3, cols: 7, growth: (corn?.progress ?? 55) / 100, selected: selectedZone == 'Corn Field');
+
+    // Bottom-left: fenced animal paddock with individual animated livestock.
+    _rect(canvas, 17, 221, 135, 63, const Color(0xFF9CCB78), r: 9);
+    _rect(canvas, 23, 227, 123, 51, const Color(0xFFB7D98C), r: 7);
+    for (var i = 0; i < 8; i++) {
+      final x = 22 + i * 17.0;
+      _rect(canvas, x, 219, 2, 8, const Color(0xFF8B704E), r: 1);
+      _rect(canvas, x, 276, 2, 8, const Color(0xFF8B704E), r: 1);
     }
-    _rect(canvas, 18, 390, 126, 91, const Color(0xFFB9D98C), r: 8);
-    _rect(canvas, 25, 397, 112, 77, const Color(0xFFA8D17C), r: 6);
-    _rect(canvas, 28, 401, 37, 27, const Color(0xFFB94E3D), r: 3);
-    _rect(canvas, 31, 404, 31, 20, const Color(0xFFD96A4F), r: 2);
-    _rect(canvas, 74, 438, 34, 24, const Color(0xFFD6BD8A), r: 3);
-    _rect(canvas, 78, 442, 26, 16, const Color(0xFF8E6443), r: 2);
-    _circle(canvas, 88, 435, 8, const Color(0xFFE9B64F));
+    _line(canvas, const Offset(22, 221), const Offset(146, 221), const Color(0xFFE5D4AF), 2);
+    _line(canvas, const Offset(22, 282), const Offset(146, 282), const Color(0xFFE5D4AF), 2);
+    _rect(canvas, 27, 232, 24, 15, const Color(0xFFB94E3D), r: 3);
+    _rect(canvas, 30, 235, 18, 9, const Color(0xFFD96A4F), r: 2);
     final animalCount = animals.length.clamp(0, 8);
     for (var i = 0; i < animalCount; i++) {
-      final x = 45 + (i % 3) * 36.0 + math.sin(phase * math.pi * 2 + i) * 2.0;
-      final y = 449 + (i ~/ 3) * 22.0 + math.cos(phase * math.pi * 2 + i) * 1.4;
+      final x = 65 + (i % 3) * 34.0 + math.sin(phase * math.pi * 2 + i) * 1.8;
+      final y = 245 + (i ~/ 3) * 18.0 + math.cos(phase * math.pi * 2 + i) * 1.2;
       final animal = animals[i];
       final color = animal.type == 'Chicken' ? const Color(0xFFC87943) : animal.type == 'Sheep' ? const Color(0xFFF2EDE0) : animal.type == 'Goat' ? const Color(0xFFB78A5B) : const Color(0xFFF4F0E6);
-      _animal(canvas, x, y, .95, color, type: animal.type);
+      _animal(canvas, x, y, .9, color, type: animal.type);
     }
 
-    // Water tank, pond and storage building.
-    _rect(canvas, 219, 390, 114, 91, const Color(0xFFB9D98C), r: 8);
-    _circle(canvas, 253, 432, 27, const Color(0xFF4F9FC0));
-    _circle(canvas, 253, 432, 22, const Color(0xFF70C0D5));
-    _circle(canvas, 253 + math.sin(phase * math.pi * 2) * 4, 428, 5, const Color(0xFFB8E7E7));
-    _circle(canvas, 309, 432, 18, const Color(0xFF4A9DBD));
-    _circle(canvas, 309, 432, 14, const Color(0xFF6DC0D4));
-    _rect(canvas, 281, 461, 47, 17, const Color(0xFF667A73), r: 3);
-    _rect(canvas, 287, 464, 8, 8, const Color(0xFFB5D3C7), r: 1);
-    _rect(canvas, 301, 464, 8, 8, const Color(0xFFB5D3C7), r: 1);
-    _tree(canvas, 337, 405, .65); _tree(canvas, 210, 470, .55);
+    // Bottom-right: water tank, pond and feed/storage shed.
+    _rect(canvas, 207, 221, 135, 63, const Color(0xFF9CCB78), r: 9);
+    _circle(canvas, 247, 251, 23, const Color(0xFF527D69));
+    _circle(canvas, 247, 249, 20, const Color(0xFF4F9FC0));
+    _circle(canvas, 247, 249, 15, const Color(0xFF70C0D5));
+    _circle(canvas, 247 + math.sin(phase * math.pi * 2) * 3, 247, 4, const Color(0xFFB8E7E7));
+    _circle(canvas, 294, 246, 15, const Color(0xFF4A9DBD));
+    _circle(canvas, 294, 246, 11, const Color(0xFF6DC0D4));
+    _rect(canvas, 315, 240, 20, 34, const Color(0xFF667A73), r: 4);
+    _rect(canvas, 319, 245, 12, 7, const Color(0xFFB5D3C7), r: 2);
+    _tree(canvas, 216, 275, .48);
 
-    // Selection halos and zone tags.
-    _zoneLabel(canvas, 'Farmhouse', const Rect.fromLTWH(28, 27, 120, 30), selectedZone == 'Farmhouse');
-    _zoneLabel(canvas, 'Tomato Field', const Rect.fromLTWH(211, 25, 130, 30), selectedZone == 'Tomato Field');
-    _zoneLabel(canvas, 'Vegetable Field', const Rect.fromLTWH(18, 208, 135, 30), selectedZone == 'Vegetable Field');
-    _zoneLabel(canvas, 'Corn Field', const Rect.fromLTWH(211, 208, 130, 30), selectedZone == 'Corn Field');
-    _zoneLabel(canvas, 'Animal Area', const Rect.fromLTWH(18, 380, 130, 30), selectedZone == 'Animal Area');
-    _zoneLabel(canvas, 'Water Tank', const Rect.fromLTWH(211, 380, 130, 30), selectedZone == 'Water Tank');
+    // Zone labels are always visible; selection gets a dark green pill and outline.
+    _zoneLabel(canvas, 'Farmhouse', const Rect.fromLTWH(14, 9, 105, 26), selectedZone == 'Farmhouse');
+    _zoneLabel(canvas, 'Tomato Field', const Rect.fromLTWH(204, 9, 130, 26), selectedZone == 'Tomato Field');
+    _zoneLabel(canvas, 'Vegetables', const Rect.fromLTWH(14, 117, 110, 26), selectedZone == 'Vegetable Field');
+    _zoneLabel(canvas, 'Corn Field', const Rect.fromLTWH(204, 117, 110, 26), selectedZone == 'Corn Field');
+    _zoneLabel(canvas, 'Animal Area', const Rect.fromLTWH(14, 216, 110, 26), selectedZone == 'Animal Area');
+    _zoneLabel(canvas, 'Water Tank', const Rect.fromLTWH(204, 216, 110, 26), selectedZone == 'Water Tank');
 
-    // Weather-specific sky, particles and night lighting.
-    _weatherScene(canvas);
-
-    // Animated little breeze marks.
-    for (var i = 0; i < 3; i++) {
-      final x = 270 + i * 15.0 + math.sin(phase * math.pi * 2 + i) * 2;
-      _line(canvas, Offset(x, 164), Offset(x + 5, 160), const Color(0xFFEAF5D7).withValues(alpha: .75), 1.2);
+    // Weather particles and a subtle night tint stay behind the zone labels.
+    if (_isRain || _isSnow) {
+      for (var i = 0; i < 26; i++) {
+        final x = (i * 53.0 + phase * 280) % 360;
+        final y = (i * 31.0 + phase * 210) % 300;
+        if (_isSnow) {
+          _circle(canvas, x, y, 1.1 + (i % 3) * .35, const Color(0xFFF8FFFF).withValues(alpha: .8));
+        } else {
+          _line(canvas, Offset(x, y), Offset(x - 2, y + 6), const Color(0xFFB8E1ED).withValues(alpha: .7), 1);
+        }
+      }
+    }
+    if (!isDay) {
+      canvas.drawRect(const Rect.fromLTWH(7, 7, 346, 286), Paint()..color = const Color(0xFF172A3A).withValues(alpha: .12));
+      _rect(canvas, 76, 46, 8, 8, const Color(0xFFFFD98A), r: 1);
+      _rect(canvas, 100, 46, 8, 8, const Color(0xFFFFD98A), r: 1);
     }
     canvas.restore();
   }
