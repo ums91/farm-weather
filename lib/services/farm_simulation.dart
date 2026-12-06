@@ -11,11 +11,11 @@ class FarmCrop {
 }
 
 class FarmAnimal {
-  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75});
+  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75, this.hydration = 75});
   String name, type, breed;
-  double health, hunger;
-  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger};
-  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble());
+  double health, hunger, hydration;
+  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger, 'hydration': hydration};
+  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble(), hydration: (j['hydration'] as num?)?.toDouble() ?? 75);
 }
 
 String _randomFarmName() {
@@ -52,8 +52,10 @@ class FarmSimulation {
       crop.progress = (crop.progress + (hours / (crop.daysToGrow * 24)) * 100 * heatFactor * humidityFactor * waterFactor).clamp(0, 100).toDouble();
     }
     for (final animal in animals) {
+      final heatStress = temperature >= 30 ? 1.35 : temperature >= 25 ? 1.12 : 1.0;
       animal.hunger = (animal.hunger - hours * .7).clamp(0, 100).toDouble();
-      if (animal.hunger < 20) animal.health = (animal.health - hours * .08).clamp(0, 100).toDouble();
+      animal.hydration = (animal.hydration - hours * .55 * heatStress).clamp(0, 100).toDouble();
+      if (animal.hunger < 20 || animal.hydration < 18) animal.health = (animal.health - hours * (animal.hydration < 18 ? .12 : .08)).clamp(0, 100).toDouble();
     }
     lastTick = now;
   }
@@ -78,6 +80,28 @@ class FarmSimulation {
     animal.hunger = (animal.hunger + kg * 2).clamp(0, 100).toDouble();
     animal.health = (animal.health + 1.5).clamp(0, 100).toDouble();
     log('Fed ${animal.name} with ${kg.toStringAsFixed(1)} kg of feed.');
+  }
+
+  void waterAnimal(FarmAnimal animal, double litres) {
+    if (litres <= 0) throw Exception('Water amount must be greater than zero.');
+    if (!animals.contains(animal)) throw Exception('This animal is no longer on your farm.');
+    if (litres > waterLitres) throw Exception('Not enough water in the tank.');
+    waterLitres -= litres;
+    animal.hydration = (animal.hydration + litres * 22).clamp(0, 100).toDouble();
+    log('Gave ${animal.name} ${litres.toStringAsFixed(1)} L of drinking water.');
+  }
+
+  void waterHerd(String type, double litresPerAnimal) {
+    if (litresPerAnimal <= 0) throw Exception('Water amount must be greater than zero.');
+    final herd = animals.where((animal) => animal.type == type).toList();
+    if (herd.isEmpty) throw Exception('No $type animals are on your farm.');
+    final total = litresPerAnimal * herd.length;
+    if (total > waterLitres) throw Exception('Not enough water in the tank for this herd.');
+    waterLitres -= total;
+    for (final animal in herd) {
+      animal.hydration = (animal.hydration + litresPerAnimal * 22).clamp(0, 100).toDouble();
+    }
+    log('Provided ${total.toStringAsFixed(1)} L of drinking water to ${herd.length} $type animals.');
   }
 
   void addAnimal(String type) {
