@@ -48,6 +48,19 @@ building(6,-5,4.5,3.4,0xd8bd91,0x69483b);
 const silo=new THREE.Group();silo.position.set(9,0,2);scene.add(silo);const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,2.2,12),mat(0xb9c6bd));cyl.position.y=1.1;cyl.castShadow=true;silo.add(cyl);const cap=new THREE.Mesh(new THREE.ConeGeometry(.88,.65,12),mat(0x71887a));cap.position.y=2.5;silo.add(cap);
 const tank=new THREE.Group();tank.position.set(-8,0,2);scene.add(tank);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.65,12),mat(0x7397a2));barrel.position.y=1.1;barrel.castShadow=true;tank.add(barrel);const lid=new THREE.Mesh(new THREE.CylinderGeometry(1.03,1.03,.12,12),mat(0x526f7c));lid.position.y=1.97;tank.add(lid);
 function field(x,z,rows,cols,cropMat){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const width=cols*.48+.4,depth=rows*.62+.4;const bed=box(g,0,.03,0,width,.08,depth,soil.clone());const plants=[];for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const xx=(c-(cols-1)/2)*.48,zz=(r-(rows-1)/2)*.62;box(g,xx,.12,zz,.12,.22,.12,wood);const plant=new THREE.Group();plant.position.set(xx,.23,zz);g.add(plant);plants.push(plant);if(cropMat===0x4b984e){for(let k=0;k<3;k++){const leaf=sphere(plant,(k-1)*.1,.15+Math.abs(k-1)*.02,0,.1,.22,.06,mat(cropMat),6);leaf.rotation.z=(k-1)*.5}}else{box(plant,0,.22,0,.07,.45,.07,mat(0x6b9e4b));sphere(plant,0,.48,0,.16,.16,.16,mat(cropMat),6)}}}g.userData.plants=plants;g.userData.bed=bed;return g}
+function addRipeProduce(plant,cropName){
+ const produce=new THREE.Group();const name=String(cropName||'').toLowerCase();
+ if(name.includes('tomato')){
+  for(let i=0;i<3;i++){const fruit=sphere(produce,(i-1)*.13,.23+(i%2)*.08,.06,.105,.105,.105,mat(0xd94e3f),8);fruit.rotation.z=(i-1)*.18}
+ }else if(name.includes('corn')){
+  for(let i=0;i<2;i++){const cob=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.32,8),mat(0xe7c44f));cob.position.set((i-.5)*.17,.25,0);cob.rotation.z=-.22;cob.castShadow=true;produce.add(cob);const tip=sphere(produce,(i-.5)*.17,.43,0,.055,.06,.055,mat(0xd9aa3c),7)}
+ }else if(name.includes('wheat')){
+  for(let i=0;i<3;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.024,.34,5),mat(0xc8a64b));stem.position.set((i-1)*.07,.27,0);stem.rotation.z=(i-1)*.12;produce.add(stem);sphere(produce,(i-1)*.07,.47,0,.065,.12,.065,mat(0xe6c66b),6)}
+ }else{
+  for(let i=0;i<3;i++)sphere(produce,(i-1)*.12,.24,.03,.09,.1,.09,mat(0x82b65a),7)
+ }
+ produce.visible=false;plant.add(produce);plant.userData.ripeProduce=produce;return produce;
+}
 const cropPlots={
   'Greenhouse':field(-5,5,6,6,0xd76e4f),
   'East Field':field(5,5,6,6,0x75a94d),
@@ -133,8 +146,8 @@ function playAnimalAction(instance,name){
 function average(list,key){return list.length?list.reduce((n,a)=>n+(Number(a[key])||0),0)/list.length:0}
 function tintHealth(group,health){group.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;if(!o.userData.baseColor)o.userData.baseColor=o.material.color.clone();o.material.color.copy(o.userData.baseColor).lerp(new THREE.Color(0x927c61),1-Math.max(0,Math.min(100,health))/100*.72)})}
 function applyFarmState(data){if(!data||!Array.isArray(data.crops)||!Array.isArray(data.animals))return;latestFarmSnapshot=data;
-const cropNames=data.crops.map(c=>c.name);const assigned={};for(const key of Object.keys(cropPlots))assigned[key]=[];data.crops.forEach(c=>{const fieldName=String(c.field||'').trim();const key=Object.prototype.hasOwnProperty.call(cropPlots,fieldName)?fieldName:'East Field';assigned[key].push(c)});for(const [fieldName,plot] of Object.entries(cropPlots)){const group=assigned[fieldName];plot.visible=group.length>0;if(!group.length)continue;const growth=average(group,'progress')/100,moisture=average(group,'moisture')/100;const previous=plot.userData.lastMoisture;if(previous!==undefined&&moisture-previous>.025){irrigationRings[fieldName].userData.pulseUntil=performance.now()+2600}plot.userData.lastMoisture=moisture;plot.userData.plants.forEach(p=>{p.visible=true;p.scale.y=.28+Math.max(0,Math.min(1,growth))*1.5;p.rotation.z=(1-Math.max(0,Math.min(1,moisture)))*.09});plot.userData.bed.material.color.copy(new THREE.Color(0x9a7652)).lerp(new THREE.Color(0x503d2b),Math.max(0,Math.min(1,moisture))*.72)}
-for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);model.userData.homeX=-1.35+column*1.05;model.userData.homeZ=-2.85-row*.82;model.userData.behaviourOffset=index*1.71;model.position.set(model.userData.homeX,0,model.userData.homeZ);const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+10500;const nextHydration=Number(animal.hydration??75);if(model.userData.hydration!==undefined&&nextHydration-model.userData.hydration>2)model.userData.waterUntil=performance.now()+9000;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger;model.userData.hydration=nextHydration;playAnimalAction(model,nextHunger<35?'graze':'idle')})}
+const cropNames=data.crops.map(c=>c.name);const assigned={};for(const key of Object.keys(cropPlots))assigned[key]=[];data.crops.forEach(c=>{const fieldName=String(c.field||'').trim();const key=Object.prototype.hasOwnProperty.call(cropPlots,fieldName)?fieldName:'East Field';assigned[key].push(c)});for(const [fieldName,plot] of Object.entries(cropPlots)){const group=assigned[fieldName];plot.visible=group.length>0;if(!group.length)continue;const growth=average(group,'progress')/100,moisture=average(group,'moisture')/100;const previous=plot.userData.lastMoisture;if(previous!==undefined&&moisture-previous>.025){irrigationRings[fieldName].userData.pulseUntil=performance.now()+2600}plot.userData.lastMoisture=moisture;plot.userData.plants.forEach(p=>{p.visible=true;p.scale.y=.28+Math.max(0,Math.min(1,growth))*1.5;p.rotation.z=(1-Math.max(0,Math.min(1,moisture)))*.09;const ripe=p.userData.ripeProduce||addRipeProduce(p,group[0]?.name);ripe.visible=growth>=.85});plot.userData.bed.material.color.copy(new THREE.Color(0x9a7652)).lerp(new THREE.Color(0x503d2b),Math.max(0,Math.min(1,moisture))*.72)}
+for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);model.userData.homeX=-1.35+column*1.05;model.userData.homeZ=-2.85-row*.82;model.userData.behaviourOffset=index*1.71;model.position.set(model.userData.homeX,0,model.userData.homeZ);const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);model.userData.baseScale=scale;model.userData.routineState=String(animal.routineState||'Active');model.userData.energy=Number(animal.energy??100);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+10500;const nextHydration=Number(animal.hydration??75);if(model.userData.hydration!==undefined&&nextHydration-model.userData.hydration>2)model.userData.waterUntil=performance.now()+9000;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger;model.userData.hydration=nextHydration;playAnimalAction(model,nextHunger<35?'graze':'idle')})}
 const healthy=data.animals.length?average(data.animals,'health'):0;const hungry=data.animals.length?average(data.animals,'hunger'):0;const hydrated=data.animals.length?average(data.animals,'hydration'):0;
 document.querySelector('#status').innerHTML='🌱 '+cropNames.length+' crops · '+data.crops.filter(c=>Number(c.progress)>=100).length+' ready to harvest<br>💧 Soil moisture · '+(data.crops.length?Math.round(average(data.crops,'moisture')):0)+'% average<br>🐄 '+data.animals.length+' animals · '+Math.round(healthy)+'% health · '+Math.round(hungry)+'% fed · '+Math.round(hydrated)+'% hydrated';
 }
@@ -177,7 +190,9 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
  const isWalking=currentState==='walking_to_trough'||currentState==='walking_to_water'||currentState==='returning';
  const isEating=currentState==='eating'&&feedRequested;
  const isDrinking=currentState==='drinking'&&waterRequested;
- const isGrazing=!isWalking&&!isEating&&!isDrinking&&animal.userData.hunger<35&&Math.sin(t*.22+offset)>.15;
+ const isSleeping=animal.userData.routineState==='Sleeping';
+ const isResting=animal.userData.routineState==='Resting';
+ const isGrazing=!isWalking&&!isEating&&!isDrinking&&!isSleeping&&!isResting&&animal.userData.hunger<35&&Math.sin(t*.22+offset)>.15;
  const gaitPhase=t*6.2*animalSpeed+offset;
  if(isWalking&&distance>.02){
   const step=Math.min(distance,delta*(currentState==='walking_to_trough'||currentState==='walking_to_water'?1.05:.78));
@@ -189,13 +204,14 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
   animal.position.z=THREE.MathUtils.lerp(animal.position.z,homeZ+Math.cos(t*.27+offset)*.08,.035);
   animal.rotation.y=THREE.MathUtils.lerp(animal.rotation.y,Math.sin(t*.32+offset)*.08,.035);
  }
- animal.position.y=.008+(isWalking?Math.abs(Math.sin(gaitPhase*2))*.045:isEating?Math.abs(Math.sin(t*8+offset))*.012:Math.abs(Math.sin(t*1.7+offset))*.008);
- const action=isWalking?'walk':isEating?'eat':isDrinking?'drink':isGrazing?'graze':'idle';
+ animal.position.y=isSleeping?.002:.008+(isWalking?Math.abs(Math.sin(gaitPhase*2))*.045:isEating?Math.abs(Math.sin(t*8+offset))*.012:Math.abs(Math.sin(t*1.7+offset))*.008);
+ animal.scale.y=(animal.userData.baseScale||1)*(isSleeping?.86:isResting?.94:1);
+ const action=isWalking?'walk':isEating?'eat':isDrinking?'drink':isSleeping?'sleep':isResting?'rest':isGrazing?'graze':'idle';
  playAnimalAction(animal,action);
  const rig=animal.userData.rig;
  if(rig){
   const peck=animal.userData.type==='Chicken';
-  rig.head.forEach((joint,j)=>{joint.rotation.x=joint.userData.baseRotationX+Math.sin(t*(isEating||isDrinking?5:1.8)+offset+j)*(peck?.13:.055);joint.rotation.z=joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing?-.16:0)});
+  rig.head.forEach((joint,j)=>{joint.rotation.x=joint.userData.baseRotationX+Math.sin(t*(isEating||isDrinking?5:isSleeping?0.35:1.8)+offset+j)*(peck?.13:.055);joint.rotation.z=joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing||isSleeping?-.16:0)});
   rig.neck.forEach((joint,j)=>{joint.rotation.x=joint.userData.baseRotationX+Math.sin(t*1.25+offset+j)*.035; joint.rotation.z=joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing?-.1:0)});
   rig.tail.forEach((joint,j)=>{joint.rotation.x=joint.userData.baseRotationX+Math.sin(t*3+offset+j)*.18});
   rig.legs.forEach((joint,j)=>{joint.rotation.x=joint.userData.baseRotationX+(isWalking?Math.sin(gaitPhase+(j%2)*Math.PI)*.38:Math.sin(gaitPhase+(j%2)*Math.PI)*.025)});
