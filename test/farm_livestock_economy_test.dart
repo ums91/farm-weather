@@ -5,10 +5,10 @@ void main() {
   group('livestock economy', () {
     test('healthy animals generate their species products over farm time', () {
       final farm = FarmSimulation(autoCareEnabled: false, animals: [
-        FarmAnimal(name: 'Clucky', type: 'Chicken', breed: 'Rhode Island Red'),
-        FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian'),
-        FarmAnimal(name: 'Nanny', type: 'Goat', breed: 'Farm-raised'),
-        FarmAnimal(name: 'Cotton', type: 'Sheep', breed: 'Merino'),
+        FarmAnimal(name: 'Clucky', type: 'Chicken', breed: 'Rhode Island Red', hunger: 100, hydration: 100),
+        FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian', hunger: 100, hydration: 100),
+        FarmAnimal(name: 'Nanny', type: 'Goat', breed: 'Farm-raised', hunger: 100, hydration: 100),
+        FarmAnimal(name: 'Cotton', type: 'Sheep', breed: 'Merino', hunger: 100, hydration: 100),
       ]);
       farm.lastTick = DateTime.now().toUtc().subtract(const Duration(minutes: 60));
       farm.advance(temperature: 18, humidity: 55, raining: false);
@@ -20,7 +20,7 @@ void main() {
 
     test('poor feeding reduces livestock output', () {
       final farm = FarmSimulation(autoCareEnabled: false, animals: [
-        FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey', hunger: 55),
+        FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey', hunger: 55, hydration: 100),
       ]);
       farm.lastTick = DateTime.now().toUtc().subtract(const Duration(minutes: 60));
       farm.advance(temperature: 18, humidity: 55, raining: false);
