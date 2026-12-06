@@ -8,6 +8,9 @@ class FarmWeather {
     required this.windSpeed,
     required this.windDirection,
     required this.precipitationProbability,
+    required this.rainfallMm,
+    required this.observedAt,
+    required this.timezone,
     required this.weatherCode,
     required this.isDay,
     required this.daily,
@@ -21,6 +24,9 @@ class FarmWeather {
   final double windSpeed;
   final int windDirection;
   final int precipitationProbability;
+  final double rainfallMm;
+  final DateTime observedAt;
+  final String timezone;
   final int weatherCode;
   final bool isDay;
   final List<DailyForecast> daily;
@@ -48,8 +54,10 @@ class FarmWeather {
       humidity: (current['relative_humidity_2m'] as num).round(),
       windSpeed: (current['wind_speed_10m'] as num).toDouble(),
       windDirection: (current['wind_direction_10m'] as num).round(),
-      precipitationProbability:
-          ((current['precipitation'] as num?) ?? 0).round(),
+      precipitationProbability: rain.isEmpty ? 0 : rain.first.toInt(),
+      rainfallMm: ((current['precipitation'] as num?) ?? 0).toDouble(),
+      observedAt: DateTime.parse(current['time'] as String),
+      timezone: (json['timezone'] as String?) ?? 'Local time',
       weatherCode: (current['weather_code'] as num).toInt(),
       isDay: (current['is_day'] as num).toInt() == 1,
       daily: List.generate(times.length, (i) => DailyForecast(
