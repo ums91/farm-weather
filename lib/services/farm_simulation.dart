@@ -14,7 +14,7 @@ class FarmAnimal {
   FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75, this.hydration = 75, this.energy = 100});
   String name, type, breed;
   double health, hunger, hydration, energy;
-  String routineState(double farmHour) => energy < 18 ? 'Resting' : (farmHour >= 20 || farmHour < 6 ? 'Sleeping' : 'Active');
+  String routineState(double farmHour) => farmHour >= 20 || farmHour < 6 ? 'Sleeping' : energy < 18 ? 'Resting' : 'Active';
   Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger, 'hydration': hydration, 'energy': energy};
   factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble(), hydration: (j['hydration'] as num?)?.toDouble() ?? 75, energy: (j['energy'] as num?)?.toDouble() ?? 100);
 }
@@ -77,9 +77,9 @@ class FarmSimulation {
     var watered = 0;
     for (final animal in animals) {
       final feedAmount = animal.type == 'Cow' ? 1.1 : animal.type == 'Chicken' ? .07 : .28;
-      if (feedKg >= feedAmount) { feedKg -= feedAmount; animal.hunger = (animal.hunger + feedAmount * 2.4).clamp(0, 100).toDouble(); fed++; }
+      if (animal.hunger < 90 && feedKg >= feedAmount) { feedKg -= feedAmount; animal.hunger = (animal.hunger + feedAmount * 2.4).clamp(0, 100).toDouble(); fed++; }
       final waterAmount = animal.type == 'Cow' ? 1.4 : animal.type == 'Chicken' ? .08 : .3;
-      if (waterLitres >= waterAmount) { waterLitres -= waterAmount; final gain = waterAmount * (animal.type == 'Chicken' ? 400 : animal.type == 'Cow' ? 22 : 70); animal.hydration = (animal.hydration + gain).clamp(0, 100).toDouble(); watered++; }
+      if (animal.hydration < 90 && waterLitres >= waterAmount) { waterLitres -= waterAmount; final gain = waterAmount * (animal.type == 'Chicken' ? 400 : animal.type == 'Cow' ? 22 : 70); animal.hydration = (animal.hydration + gain).clamp(0, 100).toDouble(); watered++; }
     }
     log('Scheduled ${hour.toString().padLeft(2, '0')}:00 care: $fed animals fed and $watered given fresh water.');
   }
