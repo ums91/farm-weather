@@ -1280,7 +1280,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           Expanded(child: Text(animal.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12))),
           Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: animal.health < 55 ? const Color(0xFFF8E9E1) : const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(9)), child: Text('${animal.health.round()}% health', style: TextStyle(color: animal.health < 55 ? const Color(0xFFB45D45) : green, fontSize: 8, fontWeight: FontWeight.w900))),
         ]),
-        Text('${animal.breed} · ${animal.type} · ${animal.routineState(farm!.farmHour)}', style: const TextStyle(color: muted, fontSize: 9)),
+        Text('${animal.breed} · ${animal.type} · ${animal.routineState(farm!.farmHour.toDouble())}', style: const TextStyle(color: muted, fontSize: 9)),
         const SizedBox(height: 5),
         Row(children: [const Icon(Icons.battery_charging_full, color: Color(0xFF8B9C79), size: 12), const SizedBox(width: 4), Text('Energy ${animal.energy.round()}%', style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)), const Spacer(), Text(animal.energy < 18 ? 'Needs rest' : farm!.farmHour >= 20 || farm!.farmHour < 6 ? 'Night rest' : animal.health >= 80 && animal.hunger >= 50 && animal.hydration >= 50 ? 'Doing well' : 'Needs care', style: TextStyle(color: animal.energy < 18 ? const Color(0xFFB45D45) : green, fontSize: 8, fontWeight: FontWeight.w800))]),
         const SizedBox(height: 7),
