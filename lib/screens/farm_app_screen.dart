@@ -393,7 +393,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ticker?.cancel();
-    weatherRefreshTimer?.cancel();
     ambient.dispose();
     super.dispose();
   }
