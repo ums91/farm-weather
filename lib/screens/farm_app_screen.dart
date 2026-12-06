@@ -32,7 +32,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   FarmWeather? weather;
   bool loading = true, weatherLoading = true;
   Timer? ticker;
-  Timer? weatherRefreshTimer;
   bool _weatherRequestInFlight = false;
   late final AnimationController ambient;
   String weatherMessage = 'Fetching live farm weather…';
@@ -49,7 +48,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _initialize();
     _restoreWeatherCity();
     ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
-    weatherRefreshTimer = Timer.periodic(const Duration(minutes: 15), (_) => _loadWeather());
   }
 
   Future<void> _initialize() async {
@@ -73,13 +71,24 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       final places = await weatherService.searchLocations(selectedCity);
       if (places.isEmpty) throw Exception('No matching city was found.');
       final cityMatches = places.where((p) => p.name.toLowerCase() == selectedCity.toLowerCase()).toList();
-      final place = cityMatches.firstWhere(
-        (p) => p.country.toLowerCase() == selectedCountry.toLowerCase(),
-        orElse: () => cityMatches.isNotEmpty ? cityMatches.first : places.first,
-      );
+      if (cityMatches.isEmpty) throw Exception('No exact match for $selectedCity was found.');
+      final countryMatches = cityMatches.where((p) => p.country.toLowerCase() == selectedCountry.toLowerCase()).toList();
+      LocationResult place;
+      if (selectedCity.toLowerCase() == 'srinagar') {
+        final srinagarMatches = countryMatches.where((p) =>
+          p.admin1.toLowerCase().contains('jammu') &&
+          p.admin1.toLowerCase().contains('kashmir')).toList();
+        if (srinagarMatches.isEmpty) {
+          throw Exception('Could not verify Srinagar, Jammu and Kashmir, India.');
+        }
+        place = srinagarMatches.first;
+      } else {
+        if (countryMatches.isEmpty) throw Exception('Could not verify $selectedCity in $selectedCountry.');
+        place = countryMatches.first;
+      }
       final result = await weatherService.fetchWeather(place);
       if (!mounted) return;
-      setState(() { weather = result; selectedCity = place.name; selectedCountry = place.country; weatherLoading = false; weatherMessage = 'Open-Meteo · updated ${DateFormat('h:mm a').format(result.observedAt)}'; });
+      setState(() { weather = result; selectedCity = place.name; selectedCountry = place.country; weatherLoading = false; weatherMessage = 'Open-Meteo · ${place.name}, ${place.admin1}, ${place.country} · updated ${DateFormat('h:mm a').format(result.observedAt)}'; });
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('farm_weather_city', place.name);
       await prefs.setString('farm_weather_country', place.country);
