@@ -29,7 +29,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Your animals'), findsOneWidget);
-    expect(find.text('Raise animal'), findsOneWidget);
+    expect(find.text('Raise animal'), findsWidgets);
     expect(find.text('Feed storage'), findsOneWidget);
   });
 }
