@@ -209,7 +209,7 @@ class _PixelFarmPainter extends CustomPainter {
       _circle(c, 314, 44, 9, const Color(0xFF9BCB75));
       for (var i = 0; i < 5; i++) {
         final x = 285 + (i * 17.0);
-        final y = 25 + ((i * 13) % 25);
+        final y = 25.0 + ((i * 13) % 25);
         _circle(c, x, y, 1.1, const Color(0xFFF7F0D1));
       }
     }
