@@ -349,7 +349,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     if (loading || farm == null) return const Scaffold(backgroundColor: paper, body: Center(child: CircularProgressIndicator(color: forest)));
-    final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _profilePage()];
+    final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _marketPage(), _profilePage()];
     return Scaffold(backgroundColor: paper, body: SafeArea(child: Column(children: [
       Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic, transitionBuilder: (child, animation) => FadeTransition(
           opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
@@ -1355,6 +1355,64 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height:8),...farm!.activity.take(15).map(_activityTile),
   ]));
 
+  Future<void> _buySeed(String crop) async { try { farm!.buySeedPack(crop); await _save(); _toast('Bought 5 $crop seeds'); } catch(e) { _toast(e.toString()); } }
+  Future<void> _buyMarketAnimal(String type) async { try { farm!.buyAnimal(type); await _save(); _toast('$type purchased and added to livestock'); } catch(e) { _toast(e.toString()); } }
+  Future<void> _buyMarketFeed() async { try { farm!.buyFeed(); await _save(); _toast('Bought 50 kg of animal feed'); } catch(e) { _toast(e.toString()); } }
+  Future<void> _buyMarketWater() async { try { farm!.buyWater(); await _save(); _toast('Water reserve topped up'); } catch(e) { _toast(e.toString()); } }
+  Future<void> _buyFarmUpgrade(String upgrade) async { try { farm!.buyUpgrade(upgrade); await _save(); _toast('$upgrade upgraded successfully'); } catch(e) { _toast(e.toString()); } }
+
+  Widget _marketItem({required IconData icon, required String title, required String subtitle, required String price, required VoidCallback onBuy, bool enabled = true}) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7E9DF))),
+    child: Row(children: [
+      Container(width: 42,height: 42,decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(12)),child: Icon(icon,color: green)),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+        Text(title,style: const TextStyle(color: ink,fontWeight: FontWeight.w900,fontSize: 12)),
+        const SizedBox(height: 3),
+        Text(subtitle,style: const TextStyle(color: muted,fontSize: 9)),
+      ])),
+      const SizedBox(width: 6),
+      FilledButton.tonal(onPressed: enabled ? onBuy : null, child: Text(price,style: const TextStyle(fontSize: 10,fontWeight: FontWeight.w800))),
+    ]),
+  );
+
+  Widget _marketPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _heading('Farm Market', 'Spend your harvest earnings to grow the farm', action: _iconButton(Icons.storefront, () => setState(() => tab = 4))),
+    const SizedBox(height: 12),
+    Container(padding: const EdgeInsets.all(15),decoration: BoxDecoration(gradient: const LinearGradient(colors: [forest, green]),borderRadius: BorderRadius.circular(18)),child: Row(children: [
+      const Icon(Icons.account_balance_wallet_outlined,color: Colors.white,size: 28),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+        const Text('Available balance',style: TextStyle(color: Colors.white70,fontSize: 10)),
+        Text('${farm!.coins} coins',style: const TextStyle(color: Colors.white,fontSize: 23,fontWeight: FontWeight.w900)),
+      ])),
+      Text('LEVEL ${farm!.level}',style: const TextStyle(color: Colors.white,fontWeight: FontWeight.w900,fontSize: 11)),
+    ])),
+    const SizedBox(height: 16),
+    _section('Seeds & crops'),
+    const SizedBox(height: 7),
+    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),enabled: farm!.coins >= entry.value)),
+    const SizedBox(height: 10),
+    _section('Livestock'),
+    const SizedBox(height: 7),
+    ...FarmSimulation.animalPrices.entries.map((entry) => _marketItem(icon: Icons.pets,title: entry.key,subtitle: 'Add one animal to your herd',price: '${entry.value} coins',onBuy: () => _buyMarketAnimal(entry.key),enabled: farm!.coins >= entry.value)),
+    const SizedBox(height: 10),
+    _section('Farm supplies'),
+    const SizedBox(height: 7),
+    _marketItem(icon: Icons.restaurant,title: 'Animal feed · 50 kg',subtitle: 'Restock feed for scheduled and manual feeding',price: '70 coins',onBuy: _buyMarketFeed,enabled: farm!.coins >= 70),
+    _marketItem(icon: Icons.water_drop,title: 'Water · 1,000 L',subtitle: 'Refill your water reserve (10,000 L tank limit)',price: '35 coins',onBuy: _buyMarketWater,enabled: farm!.coins >= 35 && farm!.waterLitres < 10000),
+    const SizedBox(height: 10),
+    _section('Farm upgrades', trailing: const Text('Max level 3',style: TextStyle(color: muted,fontSize: 9))),
+    const SizedBox(height: 7),
+    _marketItem(icon: Icons.water,title: 'Irrigation system · Lv ${farm!.irrigationLevel}/3',subtitle: 'Each level makes watering more effective',price: farm!.irrigationLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Irrigation')} coins',onBuy: () => _buyFarmUpgrade('Irrigation'),enabled: farm!.irrigationLevel < 3 && farm!.coins >= farm!.upgradeCost('Irrigation')),
+    _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
+    _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
+    const SizedBox(height: 10),
+    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation.',style: TextStyle(color: forest,fontSize: 10,fontWeight: FontWeight.w600))),
+  ]));
+
   Widget _activityTile(String entry) {
     final parts=entry.split('|'); final msg=parts.length>1?parts.sublist(1).join('|'):entry;
     String time='Just now'; if(parts.length>1){try{time=DateFormat('d MMM · h:mm a').format(DateTime.parse(parts[0]).toUtc().add(const Duration(hours:5,minutes:30)));}catch(_){}}
@@ -1374,7 +1432,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   ]));
 
   Widget _navigation() {
-    const items=[(Icons.home_rounded,'Home'),(Icons.grid_view_rounded,'Farm'),(Icons.pets_rounded,'Livestock'),(Icons.agriculture_rounded,'Crops'),(Icons.person_outline_rounded,'Profile')];
+    const items=[(Icons.home_rounded,'Home'),(Icons.grid_view_rounded,'Farm'),(Icons.pets_rounded,'Animals'),(Icons.agriculture_rounded,'Crops'),(Icons.storefront_rounded,'Market'),(Icons.person_outline_rounded,'Profile')];
     return Container(decoration: BoxDecoration(color: card, border: const Border(top: BorderSide(color: Color(0xFFE9EDE4))), boxShadow: [BoxShadow(color: forest.withValues(alpha: .045), blurRadius: 16, offset: const Offset(0, -5))]), padding: const EdgeInsets.fromLTRB(9, 9, 9, 7), child: Row(children: List.generate(items.length, (i) {
       final it = items[i]; final active = tab == i;
       return Expanded(child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => setState(() => tab = i), child: AnimatedContainer(duration: const Duration(milliseconds: 220), curve: Curves.easeOut, margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 7), decoration: BoxDecoration(color: active ? const Color(0xFFEAF1E7) : Colors.transparent, borderRadius: BorderRadius.circular(15)), child: Column(mainAxisSize: MainAxisSize.min, children: [AnimatedScale(scale: active ? 1.12 : 1, duration: const Duration(milliseconds: 260), curve: Curves.elasticOut, child: Icon(it.$1, color: active ? forest : muted, size: 20)), const SizedBox(height: 4), AnimatedDefaultTextStyle(duration: const Duration(milliseconds: 220), curve: Curves.easeOut, style: TextStyle(color: active ? forest : muted, fontSize: 9, letterSpacing: .1, fontWeight: active ? FontWeight.w900 : FontWeight.w600), child: Text(it.$2))]))));
@@ -1425,13 +1483,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _addAnimal() async {
     String type='Cow';
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Raise an animal'),content:DropdownButtonFormField<String>(value:type,items:['Cow','Chicken','Sheep','Goat'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>type=v??'Cow')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Add to farm'))])));
-    if(ok==true){setState(()=>farm!.addAnimal(type));await _save();_toast('New $type added to your farm');}
+    if(ok==true){try{farm!.buyAnimal(type);await _save();_toast('New $type purchased for your farm');}catch(e){_toast(e.toString());}}
   }
 
   Future<void> _addCrop() async {
     String name='Lettuce';
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Plant a crop'),content:DropdownButtonFormField<String>(value:name,items:['Lettuce','Carrots','Potatoes','Tomatoes','Corn','Wheat'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>name=v??'Lettuce')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Plant crop'))])));
-    if(ok==true){setState(()=>farm!.addCrop(name));await _save();_toast('$name planted. Growth has started.');}
+    if(ok==true){try{farm!.addCrop(name);await _save();_toast('$name planted. Growth has started.');}catch(e){_toast(e.toString());}}
   }
 
   Future<void> _harvest(FarmCrop crop) async {
