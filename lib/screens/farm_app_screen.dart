@@ -940,11 +940,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Widget _zoneDetail(){
     final fieldCrops = selectedZone=='Tomato Field'
-        ? farm!.crops.where((c)=>c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato'))
+        ? farm!.crops.where((c)=>c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato') || c.field == 'Tomato Field')
         : selectedZone=='Vegetable Field'
-            ? farm!.crops.where((c)=>['lettuce','carrot','potato','vegetable'].any((n)=>c.name.toLowerCase().contains(n)) || c.field.toLowerCase().contains('vegetable'))
+            ? farm!.crops.where((c)=>['lettuce','carrot','potato','vegetable'].any((n)=>c.name.toLowerCase().contains(n)) || c.field.toLowerCase().contains('vegetable') || c.field == 'Vegetable Field')
             : selectedZone=='Corn Field'
-                ? farm!.crops.where((c)=>c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn'))
+                ? farm!.crops.where((c)=>c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn') || c.field == 'Corn Field')
                 : const <FarmCrop>[];
     final crop = fieldCrops.firstOrNull;
     String title=selectedZone,subtitle='Farm zone';
