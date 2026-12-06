@@ -25,6 +25,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   int tab = 0;
   String selectedZone = 'Overview';
   String livestockFilter = 'All';
+  String cropFilter = 'All';
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
   FarmSimulation? farm;
@@ -1368,6 +1369,15 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ]),
   );
 
+  Widget _cropSummaryValue(String label, String value, IconData icon) => Expanded(child: Row(children: [
+    Icon(icon, color: green, size: 17),
+    const SizedBox(width: 6),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(value, style: const TextStyle(color: forest, fontSize: 15, fontWeight: FontWeight.w900)),
+      Text(label, style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
+    ])),
+  ]));
+
   Widget _cropsPage() => _scroll(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     _heading('Crops & Harvest','Growth is simulated from live weather and soil moisture',action:_iconButton(Icons.add,_addCrop)),
     const SizedBox(height:14),
@@ -1395,11 +1405,56 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         ])),
         FilledButton.tonal(onPressed: () => _sellProduce(entry.key, entry.value), child: const Text('Sell all')),
       ]))),
+    const SizedBox(height:14),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Field overview', style: TextStyle(color: forest, fontSize: 12, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 10),
+      Row(children: [
+        _cropSummaryValue('Total plots', '${farm!.crops.length}', Icons.grass),
+        _cropSummaryValue('Growing', '${farm!.crops.where((c) => c.progress < 100).length}', Icons.trending_up),
+        _cropSummaryValue('Ready', '${farm!.crops.where((c) => c.progress >= 100).length}', Icons.agriculture),
+      ]),
+      const SizedBox(height: 10),
+      _cropProgressBar(
+        farm!.crops.isEmpty
+          ? FarmCrop(name: 'Empty', field: 'Empty', progress: 0, moisture: 0, daysToGrow: 1)
+          : FarmCrop(
+              name: 'Overall',
+              field: 'All fields',
+              progress: farm!.crops.map((c) => c.progress).reduce((a, b) => a + b) / farm!.crops.length,
+              moisture: 0,
+              daysToGrow: 1,
+            ),
+        height: 7,
+      ),
+      const SizedBox(height: 4),
+      Text(
+        farm!.crops.isEmpty
+          ? 'Plant your first crop to start the growing season.'
+          : '${(farm!.crops.map((c) => c.progress).reduce((a, b) => a + b) / farm!.crops.length).round()}% average crop growth',
+        style: const TextStyle(color: muted, fontSize: 9),
+      ),
+    ])),
     const SizedBox(height:14),_section('Weather-adjusted harvest forecast'),
     const SizedBox(height:8),
     if (farm!.crops.isEmpty) _cardBox(child: const Text('Plant a crop to see its harvest forecast.', style: TextStyle(color: muted, fontSize: 11))) else ...farm!.crops.map(_harvestForecastTile),
-    const SizedBox(height:8),_section('Active fields'),
-    const SizedBox(height:8),...farm!.crops.map((c)=>_cropTile(c)),
+    const SizedBox(height:8),_section('Your fields'),
+    const SizedBox(height:8),
+    Wrap(spacing: 7, runSpacing: 6, children: ['All', 'Growing', 'Ready'].map((filter) => ChoiceChip(
+      label: Text(filter),
+      selected: cropFilter == filter,
+      onSelected: (_) => setState(() => cropFilter = filter),
+      selectedColor: const Color(0xFFDCEBD5),
+      backgroundColor: card,
+      labelStyle: TextStyle(color: cropFilter == filter ? forest : muted, fontSize: 10, fontWeight: FontWeight.w800),
+      side: BorderSide(color: cropFilter == filter ? const Color(0xFF9EBB91) : const Color(0xFFE3E7DD)),
+      visualDensity: VisualDensity.compact,
+    )).toList()),
+    const SizedBox(height:8),
+    if (farm!.crops.where((c) => cropFilter == 'All' || (cropFilter == 'Ready' ? c.progress >= 100 : c.progress < 100)).isEmpty)
+      _cardBox(child: Text(cropFilter == 'Ready' ? 'No crops are ready to harvest yet.' : cropFilter == 'Growing' ? 'No crops are currently growing.' : 'No crops planted yet. Add a crop to get started.', style: const TextStyle(color: muted, fontSize: 10)))
+    else
+      ...farm!.crops.where((c) => cropFilter == 'All' || (cropFilter == 'Ready' ? c.progress >= 100 : c.progress < 100)).map(_cropTile),
     const SizedBox(height:12),_section('Activity log'),
     const SizedBox(height:8),...farm!.activity.take(15).map(_activityTile),
   ]));
