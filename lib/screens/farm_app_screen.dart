@@ -1477,8 +1477,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type s fed successfully');}catch(e){_toast(e.toString());}}
   }
 
-  Future<void> _refillWater() async { setState(()=>farm!.waterLitres=(farm!.waterLitres+1000).clamp(0,10000).toDouble()); farm!.log('Refilled the water tank with 1,000 L.'); await _save(); _toast('Water tank refilled'); }
-  Future<void> _restockFeed() async { setState(()=>farm!.feedKg+=50); farm!.log('Restocked 50 kg of animal feed.'); await _save(); _toast('50 kg feed added to storage'); }
+  Future<void> _refillWater() async { setState(() => tab = 4); _toast('Buy water from the Farm Market using your coins.'); }
+  Future<void> _restockFeed() async { setState(() => tab = 4); _toast('Buy animal feed from the Farm Market using your coins.'); }
 
   Future<void> _addAnimal() async {
     String type='Cow';
