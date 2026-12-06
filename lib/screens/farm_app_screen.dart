@@ -705,6 +705,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           selectedZone: selectedZone,
           crops: farm!.crops,
           animals: farm!.animals,
+          weatherCode: weather?.weatherCode ?? 0,
+          isDay: weather?.isDay ?? true,
           onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
         ),
       ),
