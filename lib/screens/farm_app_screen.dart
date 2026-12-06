@@ -384,9 +384,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   void _advance() {
     if (farm == null || !mounted) return;
-    farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
+    final dailyBonus = farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
+    final achievements = farm!.collectAchievementRewards();
     setState(() {});
     store.save(farm!);
+    if (dailyBonus > 0) _toast('Farm day ${farm!.farmDay - 1} completed · +$dailyBonus daily bonus coins!');
+    if (achievements.isNotEmpty) _toast('Achievement unlocked: ${achievements.map((a) => a.title).join(', ')} · +${achievements.fold<int>(0, (sum, a) => sum + a.coins)} coins');
   }
 
   @override
@@ -440,6 +443,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ]),
     const SizedBox(height: 17),
     _section('Your farm at a glance'),
+    const SizedBox(height: 9),
+    _cardBox(child: Row(children: [
+      Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFFFF1D7), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFB47A24), size: 23)),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Farm Day ${farm!.farmDay} · ${farm!.dailyStreak}-day reward streak', style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        Text('Next daily bonus: ${20 + ((farm!.dailyStreak + 1).clamp(1, 8) * 5)} coins when this farm day is complete', style: const TextStyle(color: muted, fontSize: 9)),
+      ])),
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [const Text('EARNED', style: TextStyle(color: muted, fontSize: 7, fontWeight: FontWeight.w900)), Text('${farm!.totalDailyBonusCoins}', style: const TextStyle(color: forest, fontSize: 15, fontWeight: FontWeight.w900)), const Text('bonus coins', style: TextStyle(color: muted, fontSize: 7))]),
+    ])),
     const SizedBox(height: 9),
     Row(children: [
       Expanded(child: _stat('${farm!.crops.length}', 'Growing crops', Icons.eco)),
@@ -1583,6 +1597,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize:10)),trailing:const Icon(Icons.check_circle,color:green)),
     ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
     ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize:10)),onTap:_resetFarm),
+    const SizedBox(height:15),_section('Achievements & bonus coins'),
+    const SizedBox(height:8),
+    _cardBox(child: Column(children: FarmSimulation.achievementCatalog.map((achievement) {
+      final claimed = farm!.isAchievementUnlocked(achievement.id);
+      return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+        Container(width: 34, height: 34, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(11)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 18)),
+        const SizedBox(width:9),
+        Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(achievement.title,style:const TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w900)),Text(achievement.description,style:const TextStyle(color:muted,fontSize:8))])),
+        Text(claimed ? 'CLAIMED' : '+${achievement.coins}',style:TextStyle(color:claimed?green:const Color(0xFFB47A24),fontSize:9,fontWeight:FontWeight.w900)),
+      ]));
+    }).toList())),
     const SizedBox(height:10),const Text('Your progress is saved automatically on this device. The farm continues to advance while the app is open.',style:TextStyle(color:muted,fontSize:10,height:1.5)),
   ]));
 
@@ -1713,7 +1738,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     } catch (e) { _toast(e.toString()); }
   }
   Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState(()=>farm=fresh);await store.save(fresh);setState(()=>tab=0);}}
-  Future<void> _save() async {setState((){});await store.save(farm!);}
+  Future<void> _save() async {final rewards=farm!.collectAchievementRewards();setState((){});await store.save(farm!);if(rewards.isNotEmpty)_toast('Achievement unlocked: ${rewards.map((a)=>a.title).join(', ')} · +${rewards.fold<int>(0,(sum,a)=>sum+a.coins)} coins');}
   void _toast(String text){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:forest,behavior:SnackBarBehavior.floating));}
 }
 
