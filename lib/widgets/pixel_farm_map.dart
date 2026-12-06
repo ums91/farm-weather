@@ -11,6 +11,8 @@ class PixelFarmMap extends StatelessWidget {
     required this.selectedZone,
     required this.crops,
     required this.animals,
+    required this.weatherCode,
+    required this.isDay,
     required this.onZoneSelected,
   });
 
@@ -18,6 +20,8 @@ class PixelFarmMap extends StatelessWidget {
   final String selectedZone;
   final List<FarmCrop> crops;
   final List<FarmAnimal> animals;
+  final int weatherCode;
+  final bool isDay;
   final ValueChanged<String> onZoneSelected;
 
   String _zoneAt(Offset p, Size size) {
@@ -43,6 +47,8 @@ class PixelFarmMap extends StatelessWidget {
             selectedZone: selectedZone,
             crops: crops,
             animals: animals,
+            weatherCode: weatherCode,
+            isDay: isDay,
           ),
         ),
       );
@@ -56,12 +62,20 @@ class _PixelFarmPainter extends CustomPainter {
     required this.selectedZone,
     required this.crops,
     required this.animals,
+    required this.weatherCode,
+    required this.isDay,
   });
 
   final double phase;
   final String selectedZone;
   final List<FarmCrop> crops;
   final List<FarmAnimal> animals;
+  final int weatherCode;
+  final bool isDay;
+
+  bool get _isSnow => weatherCode >= 71 && weatherCode <= 86;
+  bool get _isRain => (weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || weatherCode >= 95;
+  bool get _isCloudy => weatherCode != 0 && weatherCode != 1;
 
   static const _outline = Color(0xFF47744B);
   static const _grass = Color(0xFF9BCB75);
@@ -151,6 +165,69 @@ class _PixelFarmPainter extends CustomPainter {
 
   FarmCrop? _pickFirst(Iterable<FarmCrop> items) => items.isEmpty ? null : items.first;
 
+  void _weatherScene(Canvas c) {
+    if (isDay && !_isCloudy) {
+      final pulse = .92 + .08 * math.sin(phase * math.pi * 2);
+      final center = const Offset(309, 48);
+      for (var i = 0; i < 8; i++) {
+        final a = i * math.pi / 4 + phase * .12;
+        _line(c, center + Offset(math.cos(a) * 13, math.sin(a) * 13),
+          center + Offset(math.cos(a) * 17, math.sin(a) * 17),
+          const Color(0xFFFFE5A0), 2);
+      }
+      _circle(c, center.dx, center.dy, 10 * pulse, const Color(0xFFFFD66E));
+      _circle(c, center.dx - 3, center.dy - 3, 3, const Color(0xFFFFEAA9));
+    } else if (!isDay) {
+      _circle(c, 309, 48, 10, const Color(0xFFF2E9B9));
+      _circle(c, 314, 44, 9, const Color(0xFF9BCB75));
+      for (var i = 0; i < 5; i++) {
+        final x = 285 + (i * 17.0);
+        final y = 25 + ((i * 13) % 25);
+        _circle(c, x, y, 1.1, const Color(0xFFF7F0D1));
+      }
+    }
+
+    if (_isCloudy) {
+      for (var i = 0; i < 3; i++) {
+        final x = 225 + i * 39.0 + math.sin(phase * math.pi * 2 + i) * 5;
+        final y = 77 + (i % 2) * 12.0;
+        final cloud = _isRain ? const Color(0xFF718B91) : const Color(0xFFE9F0E7);
+        _circle(c, x, y, 8, cloud);
+        _circle(c, x + 8, y - 4, 10, cloud);
+        _circle(c, x + 17, y, 7, cloud);
+        _rect(c, x - 1, y, 19, 7, cloud, r: 4);
+      }
+    }
+
+    if (_isRain || _isSnow) {
+      for (var i = 0; i < 34; i++) {
+        final x = (i * 53.0 + phase * 360 * (1 + (i % 3) * .12)) % 360;
+        final y = (i * 79.0 + phase * 520 * (1 + (i % 4) * .08)) % 520;
+        if (_isSnow) {
+          _circle(c, x, y, 1.1 + (i % 3) * .45, const Color(0xFFF8FFFF).withValues(alpha: .86));
+        } else {
+          _line(c, Offset(x, y), Offset(x - 3, y + 8), const Color(0xFFB8E1ED).withValues(alpha: .72), 1.15);
+        }
+      }
+      if (_isSnow) {
+        _rect(c, 8, 8, 344, 3, const Color(0xFFEAF4F2).withValues(alpha: .7), r: 2);
+      }
+    }
+
+    if (!isDay) {
+      c.drawRect(const Rect.fromLTWH(7, 7, 346, 506),
+        Paint()..color = const Color(0xFF172A3A).withValues(alpha: .16));
+      _rect(c, 42, 67, 10, 10, const Color(0xFFFFD98A), r: 1);
+      _rect(c, 101, 67, 10, 10, const Color(0xFFFFD98A), r: 1);
+    }
+
+    if (weatherCode >= 95 && phase > .45 && phase < .53) {
+      _line(c, const Offset(260, 88), const Offset(250, 105), const Color(0xFFFFF4B8), 2.5);
+      _line(c, const Offset(250, 105), const Offset(257, 105), const Color(0xFFFFF4B8), 2.5);
+      _line(c, const Offset(257, 105), const Offset(246, 124), const Color(0xFFFFF4B8), 2.5);
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
@@ -231,6 +308,9 @@ class _PixelFarmPainter extends CustomPainter {
     _zoneLabel(canvas, 'Animal Area', const Rect.fromLTWH(18, 380, 130, 30), selectedZone == 'Animal Area');
     _zoneLabel(canvas, 'Water Tank', const Rect.fromLTWH(211, 380, 130, 30), selectedZone == 'Water Tank');
 
+    // Weather-specific sky, particles and night lighting.
+    _weatherScene(canvas);
+
     // Animated little breeze marks.
     for (var i = 0; i < 3; i++) {
       final x = 270 + i * 15.0 + math.sin(phase * math.pi * 2 + i) * 2;
@@ -244,5 +324,7 @@ class _PixelFarmPainter extends CustomPainter {
       oldDelegate.phase != phase ||
       oldDelegate.selectedZone != selectedZone ||
       oldDelegate.crops != crops ||
-      oldDelegate.animals != animals;
+      oldDelegate.animals != animals ||
+      oldDelegate.weatherCode != weatherCode ||
+      oldDelegate.isDay != isDay;
 }
