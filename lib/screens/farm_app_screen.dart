@@ -319,7 +319,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       if (crop.progress >= 100) alerts.add('${crop.name} in ${crop.field} is ready to harvest.');
       else if (crop.moisture < 30) alerts.add('${crop.field} is dry (${crop.moisture.round()}% soil moisture). Water the ${crop.name.toLowerCase()} crop.');
     }
-    for (final animal in farm!.animals) { if (animal.hunger < 25) alerts.add('${animal.name} needs feeding. Hunger is ${animal.hunger.round()}%.'); if (animal.health < 55) alerts.add('${animal.name} health needs attention (${animal.health.round()}%).'); }
+    for (final animal in farm!.animals) { if (animal.hunger < 25) alerts.add('${animal.name} needs feeding. Hunger is ${animal.hunger.round()}%.'); if (animal.hydration < 25) alerts.add('${animal.name} needs drinking water. Hydration is ${animal.hydration.round()}%.'); if (animal.health < 55) alerts.add('${animal.name} health needs attention (${animal.health.round()}%).'); }
     if (farm!.waterLitres < 1000) alerts.add('Water reserve is low. Refill the tank soon.');
     if (farm!.feedKg < 25) alerts.add('Animal feed stock is running low.');
     if (weather != null && weather!.temperature > 34) alerts.add('Heat stress risk: check soil moisture and avoid midday watering.');
@@ -1147,7 +1147,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const SizedBox(width: 8),
       Expanded(child: _livestockGauge('Fed', farm!.animals.isEmpty ? 0 : farm!.animals.map((a) => a.hunger).reduce((a,b) => a+b) / farm!.animals.length, const Color(0xFFD59A45), 'Hunger reserve')),
       const SizedBox(width: 8),
-      Expanded(child: _livestockGauge('Feed stock', (farm!.feedKg / 400 * 100).clamp(0, 100).toDouble(), const Color(0xFF5A9AB2), '${farm!.feedKg.round()} kg left')),
+      Expanded(child: _livestockGauge('Hydration', farm!.animals.isEmpty ? 0 : farm!.animals.map((a) => a.hydration).reduce((a,b) => a+b) / farm!.animals.length, const Color(0xFF5A9AB2), 'Drinking water level')),
     ]),
     const SizedBox(height: 14),
     _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1159,7 +1159,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         _feedingStep('18:00', 'Evening feed', 18),
       ]),
       const SizedBox(height: 8),
-      const Text('Suggested routine · tap a category below to feed those animals now.', style: TextStyle(color: muted, fontSize: 9)),
+      const Text('Suggested routine · keep feed and fresh drinking water available throughout the day.', style: TextStyle(color: muted, fontSize: 9)),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
@@ -1196,6 +1196,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       Text('${farm!.feedKg.toStringAsFixed(1)} kg available for ${farm!.animals.length} animals', style: const TextStyle(color: muted, fontSize: 10)),
       const SizedBox(height: 10),
       Wrap(spacing: 7, runSpacing: 7, children: ['Cow','Chicken','Sheep','Goat'].map((type) => FilledButton.tonal(onPressed: () => _feedAnimals(type), child: Text('Feed ${type}s'))).toList()),
+      const SizedBox(height: 8),
+      const Row(children: [Icon(Icons.water_drop_outlined, color: Color(0xFF4F8DA0), size: 17), SizedBox(width: 6), Text('Drinking water', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12))]),
+      const SizedBox(height: 5),
+      Text('${farm!.waterLitres.round()} L in the shared water reserve', style: const TextStyle(color: muted, fontSize: 10)),
+      Wrap(spacing: 7, runSpacing: 7, children: ['Cow','Chicken','Sheep','Goat'].map((type) => OutlinedButton.icon(onPressed: () => _waterAnimals(type), icon: const Icon(Icons.water_drop, size: 14), label: Text('Water ${type}s'))).toList()),
       const SizedBox(height: 6),
       Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _restockFeed, icon: const Icon(Icons.add, size: 15), label: const Text('Restock +50 kg'))),
     ])),
@@ -1343,6 +1348,28 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
   void _waterFirstCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
   Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
+
+  Future<void> _waterSingleAnimal(FarmAnimal animal) async {
+    double litres = animal.type == 'Cow' ? 3 : animal.type == 'Chicken' ? .25 : 1;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: Text('Give water to ${animal.name}'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Hydration ${animal.hydration.round()}%'), const SizedBox(height: 10),
+        Text('${litres.toStringAsFixed(2)} L drinking water'),
+        Slider(value: litres, min: .1, max: 5, divisions: 49, onChanged: (v) => refresh(() => litres = v)),
+        Text('Farm water reserve: ${farm!.waterLitres.round()} L', style: const TextStyle(color: muted, fontSize: 10)),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Give water'))],
+    )));
+    if (ok == true) { try { farm!.waterAnimal(animal, litres); await _save(); _toast('${animal.name} has fresh drinking water'); } catch (e) { _toast(e.toString()); } }
+  }
+
+  Future<void> _waterAnimals(String type) async {
+    final count = farm!.animals.where((a) => a.type == type).length;
+    if (count == 0) { _toast('No $type animals on your farm yet.'); return; }
+    final litres = type == 'Cow' ? 3.0 : type == 'Chicken' ? .25 : 1.0;
+    try { farm!.waterHerd(type, litres); await _save(); _toast('Fresh water provided to $count $type animals'); } catch (e) { _toast(e.toString()); }
+  }
 
   Future<void> _feedAnimals(String type) async {
     final count=farm!.animals.where((a)=>a.type==type).length;
