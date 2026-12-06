@@ -75,7 +75,7 @@ class _PixelFarmPainter extends CustomPainter {
 
   bool get _isSnow => weatherCode >= 71 && weatherCode <= 86;
   bool get _isRain => (weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || weatherCode >= 95;
-  bool get _isCloudy => weatherCode != 0 && weatherCode != 1;
+  bool get _isCloudy => weatherCode >= 2;
 
   static const _outline = Color(0xFF47744B);
   static const _grass = Color(0xFF9BCB75);
@@ -146,13 +146,40 @@ class _PixelFarmPainter extends CustomPainter {
     }
   }
 
-  void _animal(Canvas c, double x, double y, double s, Color body, {bool spots = false}) {
-    _circle(c, x, y, 5.2*s, body);
-    _circle(c, x + 4.5*s, y - 2*s, 2.7*s, body);
-    _circle(c, x + 6*s, y - 3*s, .8*s, const Color(0xFF29382D));
-    _rect(c, x - 3*s, y + 3*s, 1.5*s, 4*s, const Color(0xFF5B4637), r: .5);
-    _rect(c, x + 1*s, y + 3*s, 1.5*s, 4*s, const Color(0xFF5B4637), r: .5);
-    if (spots) _circle(c, x - 2*s, y - 1*s, 2*s, const Color(0xFF3B3C35));
+  void _animal(Canvas c, double x, double y, double s, Color body, {required String type}) {
+    if (type == 'Chicken') {
+      _circle(c, x, y, 4.2*s, const Color(0xFFC87943));
+      _circle(c, x + 3*s, y - 3*s, 3.1*s, const Color(0xFFE0A65B));
+      _circle(c, x + 2*s, y - 6*s, 1.7*s, const Color(0xFFB94D3B));
+      _line(c, Offset(x + 5*s, y - 3*s), Offset(x + 8*s, y - 2*s), const Color(0xFFE8A33D), 1.5*s);
+      _line(c, Offset(x - 1*s, y + 3*s), Offset(x - 1*s, y + 6*s), const Color(0xFF9B6839), 1*s);
+      _line(c, Offset(x + 2*s, y + 3*s), Offset(x + 2*s, y + 6*s), const Color(0xFF9B6839), 1*s);
+      _circle(c, x + 4*s, y - 4*s, .65*s, const Color(0xFF28372D));
+      return;
+    }
+    if (type == 'Sheep') {
+      for (var i = 0; i < 6; i++) {
+        final a = i * math.pi / 3;
+        _circle(c, x + math.cos(a) * 3.3*s, y + math.sin(a) * 3*s, 3.1*s, body);
+      }
+      _circle(c, x + 5*s, y - 2*s, 2.6*s, const Color(0xFF8A6B52));
+      _circle(c, x + 6*s, y - 2.5*s, .65*s, const Color(0xFF26382E));
+    } else {
+      _circle(c, x, y, 5.2*s, body);
+      _circle(c, x + 4.5*s, y - 2*s, 2.7*s, body);
+      _circle(c, x + 6*s, y - 3*s, .8*s, const Color(0xFF29382D));
+      if (type == 'Cow') {
+        _circle(c, x - 2*s, y - 1*s, 2*s, const Color(0xFF3B3C35));
+        _circle(c, x + 3*s, y + 1*s, 1.5*s, const Color(0xFF3B3C35));
+        _line(c, Offset(x + 3*s, y - 5*s), Offset(x + 5*s, y - 7*s), const Color(0xFFEDE5D4), 1.1*s);
+      } else if (type == 'Goat') {
+        _line(c, Offset(x + 2*s, y - 4*s), Offset(x + 1*s, y - 8*s), const Color(0xFFE5D4B5), 1.2*s);
+        _line(c, Offset(x + 5*s, y - 4*s), Offset(x + 7*s, y - 8*s), const Color(0xFFE5D4B5), 1.2*s);
+        _line(c, Offset(x + 7*s, y), Offset(x + 8*s, y + 3*s), const Color(0xFF8A6344), 1*s);
+      }
+      _rect(c, x - 3*s, y + 3*s, 1.5*s, 4*s, const Color(0xFF5B4637), r: .5);
+      _rect(c, x + 1*s, y + 3*s, 1.5*s, 4*s, const Color(0xFF5B4637), r: .5);
+    }
   }
 
   void _zoneLabel(Canvas c, String label, Rect r, bool active) {
@@ -285,7 +312,7 @@ class _PixelFarmPainter extends CustomPainter {
       final y = 449 + (i ~/ 3) * 22.0 + math.cos(phase * math.pi * 2 + i) * 1.4;
       final animal = animals[i];
       final color = animal.type == 'Chicken' ? const Color(0xFFC87943) : animal.type == 'Sheep' ? const Color(0xFFF2EDE0) : animal.type == 'Goat' ? const Color(0xFFB78A5B) : const Color(0xFFF4F0E6);
-      _animal(canvas, x, y, .95, color, spots: animal.type == 'Cow');
+      _animal(canvas, x, y, .95, color, type: animal.type);
     }
 
     // Water tank, pond and storage building.
