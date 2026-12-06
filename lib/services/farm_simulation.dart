@@ -215,7 +215,7 @@ class FarmSimulation {
     if ((seeds[name] ?? 0) <= 0) throw Exception('No $name seeds available. Buy a seed pack at the market.');
     const fields = ['West Field', 'South Field', 'Orchard'];
     final targetField = field ?? fields[crops.length % fields.length];
-    if (crops.any((crop) => crop.field == targetField)) {
+    if (field != null && crops.any((crop) => crop.field == targetField)) {
       throw Exception('$targetField already has a growing crop. Harvest it before replanting.');
     }
     seeds[name] = seeds[name]! - 1;
