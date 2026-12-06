@@ -206,6 +206,15 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return file == null ? null : 'https://commons.wikimedia.org/wiki/Special:FilePath/$file?width=640';
   }
 
+  String? _marketUtilityPhotoUrl(String title) {
+    if (title.startsWith('Animal feed')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Hay_Bales.jpg?width=640';
+    if (title.startsWith('Water')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Farm_irrigation_system.jpg?width=640';
+    if (title.startsWith('Irrigation')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Irrigation_Sprinkler.jpg?width=640';
+    if (title.startsWith('Greenhouse')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Greenhouse_structure.jpg?width=640';
+    if (title.startsWith('Barn')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Farm_image.jpg?width=640';
+    return null;
+  }
+
   Widget _cropArtwork(String cropName, {double size = 38}) {
     final photo = _cropPhotoUrl(cropName);
     return Container(
@@ -1431,14 +1440,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 10),
     _section('Farm supplies'),
     const SizedBox(height: 7),
-    _marketItem(icon: Icons.restaurant,title: 'Animal feed · 50 kg',subtitle: 'Restock feed for scheduled and manual feeding',price: '70 coins',onBuy: _buyMarketFeed,enabled: farm!.coins >= 70),
-    _marketItem(icon: Icons.water_drop,title: 'Water · 1,000 L',subtitle: 'Refill your water reserve (10,000 L tank limit)',price: '35 coins',onBuy: _buyMarketWater,enabled: farm!.coins >= 35 && farm!.waterLitres < 10000),
+    _marketItem(icon: Icons.restaurant,title: 'Animal feed · 50 kg',subtitle: 'Restock feed for scheduled and manual feeding',price: '70 coins',onBuy: _buyMarketFeed,imageUrl: _marketUtilityPhotoUrl('Animal feed'),enabled: farm!.coins >= 70),
+    _marketItem(icon: Icons.water_drop,title: 'Water · 1,000 L',subtitle: 'Refill your water reserve (10,000 L tank limit)',price: '35 coins',onBuy: _buyMarketWater,imageUrl: _marketUtilityPhotoUrl('Water'),enabled: farm!.coins >= 35 && farm!.waterLitres < 10000),
     const SizedBox(height: 10),
     _section('Farm upgrades', trailing: const Text('Max level 3',style: TextStyle(color: muted,fontSize: 9))),
     const SizedBox(height: 7),
-    _marketItem(icon: Icons.water,title: 'Irrigation system · Lv ${farm!.irrigationLevel}/3',subtitle: 'Each level makes watering more effective',price: farm!.irrigationLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Irrigation')} coins',onBuy: () => _buyFarmUpgrade('Irrigation'),enabled: farm!.irrigationLevel < 3 && farm!.coins >= farm!.upgradeCost('Irrigation')),
-    _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
-    _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
+    _marketItem(icon: Icons.water,title: 'Irrigation system · Lv ${farm!.irrigationLevel}/3',subtitle: 'Each level makes watering more effective',price: farm!.irrigationLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Irrigation')} coins',onBuy: () => _buyFarmUpgrade('Irrigation'),imageUrl: _marketUtilityPhotoUrl('Irrigation'),enabled: farm!.irrigationLevel < 3 && farm!.coins >= farm!.upgradeCost('Irrigation')),
+    _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),imageUrl: _marketUtilityPhotoUrl('Greenhouse'),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
+    _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),imageUrl: _marketUtilityPhotoUrl('Barn'),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
     const SizedBox(height: 10),
     Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation. Product photos are credited to their creators in the project README.',style: TextStyle(color: forest,fontSize: 10,fontWeight: FontWeight.w600))),
   ]));
