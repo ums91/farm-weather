@@ -184,52 +184,38 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return '🌱';
   }
 
-  String? _cropPhotoUrl(String cropName) {
-    const files = <String, String>{
-      'Lettuce': 'Fresh_lettuce.jpg', 'Carrots': 'Fresh_Carrots.jpg',
-      'Potatoes': 'Fresh_potatoes.jpg', 'Tomatoes': 'Fresh_tomatoes_fruit.jpg',
-      'Corn': 'Fresh_Corn.jpg', 'Wheat': 'Wheat_grain.jpg',
-      'Radishes': 'Radish_bunches.jpg', 'Spinach': 'Fresh_Spinach_leaves.jpg',
-      'Spring Onions': 'Bunches_of_spring_onions_1.jpg', 'Green Beans': 'Phaseolus_Vulgaris.jpg',
-      'Cucumbers': 'Fresh_cucumber.jpg', 'Peas': 'Green_pea_pods.jpg',
-    };
-    final file = files[cropName];
-    return file == null ? null : 'https://commons.wikimedia.org/wiki/Special:FilePath/$file?width=640';
-  }
-
-  String? _animalPhotoUrl(String animalName) {
-    const files = <String, String>{
-      'Cow': 'Cow_animal.jpg', 'Chicken': 'Chicken_in_a_farm.jpg',
-      'Sheep': 'Sheep_farm.jpg', 'Goat': 'Goat_at_the_Farm.jpg',
-    };
-    final file = files[animalName];
-    return file == null ? null : 'https://commons.wikimedia.org/wiki/Special:FilePath/$file?width=640';
-  }
-
-  String? _marketUtilityPhotoUrl(String title) {
-    if (title.startsWith('Animal feed')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Hay_Bales.jpg?width=640';
-    if (title.startsWith('Water')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Farm_irrigation_system.jpg?width=640';
-    if (title.startsWith('Irrigation')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Irrigation_Sprinkler.jpg?width=640';
-    if (title.startsWith('Greenhouse')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Greenhouse_structure.jpg?width=640';
-    if (title.startsWith('Barn')) return 'https://commons.wikimedia.org/wiki/Special:FilePath/Farm_image.jpg?width=640';
-    return null;
-  }
-
   Widget _cropArtwork(String cropName, {double size = 38}) {
-    final photo = _cropPhotoUrl(cropName);
     return Container(
-      width: size, height: size, clipBehavior: Clip.antiAlias, alignment: Alignment.center,
+      width: size, height: size, alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF0F5E8), Color(0xFFE2EEDC)]),
         borderRadius: BorderRadius.circular(size * .31), border: Border.all(color: const Color(0xFFDCE8D5)),
         boxShadow: [BoxShadow(color: forest.withValues(alpha: .06), blurRadius: 7, offset: const Offset(0, 2))],
       ),
-      child: photo == null
-        ? Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15))
-        : Image.network(photo, width: size, height: size, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Center(child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57)))),
+      child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15)),
     );
   }
+
+  String _animalEmoji(String animalName) {
+    switch (animalName.toLowerCase()) {
+      case 'cow': return '🐄';
+      case 'chicken': return '🐔';
+      case 'sheep': return '🐑';
+      case 'goat': return '🐐';
+      case 'pig': return '🐖';
+      default: return '🐾';
+    }
+  }
+
+  Widget _animalArtwork(String animalName, {double size = 54}) => Container(
+    width: size, height: size, alignment: Alignment.center,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF0F5E8), Color(0xFFE2EEDC)]),
+      borderRadius: BorderRadius.circular(size * .25),
+      border: Border.all(color: const Color(0xFFDCE8D5)),
+    ),
+    child: Text(_animalEmoji(animalName), style: TextStyle(fontSize: size * .57)),
+  );
 
   Widget _harvestForecastTile(FarmCrop crop) {
     final estimate = _harvestEstimate(crop);
@@ -1398,14 +1384,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _buyMarketWater() async { try { farm!.buyWater(); await _save(); _toast('Water reserve topped up'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyFarmUpgrade(String upgrade) async { try { farm!.buyUpgrade(upgrade); await _save(); _toast('$upgrade upgraded successfully'); } catch(e) { _toast(e.toString()); } }
 
-  Widget _marketItem({required IconData icon, required String title, required String subtitle, required String price, required VoidCallback onBuy, String? imageUrl, bool enabled = true}) => Container(
+  Widget _marketItem({required IconData icon, required String title, required String subtitle, required String price, required VoidCallback onBuy, Widget? thumbnail, bool enabled = true}) => Container(
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7E9DF))),
     child: Row(children: [
-      ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 54, height: 54, child: imageUrl == null
-        ? Container(color: const Color(0xFFEAF1E7), child: Icon(icon,color: green,size:25))
-        : Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEAF1E7), child: Icon(icon,color: green,size:25))))),
+      ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 54, height: 54, child: thumbnail ?? Container(color: const Color(0xFFEAF1E7), child: Icon(icon,color: green,size:25)))),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
         Text(title,style: const TextStyle(color: ink,fontWeight: FontWeight.w900,fontSize: 12)),
@@ -1432,24 +1416,24 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 16),
     _section('Seeds & crops'),
     const SizedBox(height: 7),
-    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),imageUrl: _cropPhotoUrl(entry.key),enabled: farm!.coins >= entry.value)),
+    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: farm!.coins >= entry.value)),
     const SizedBox(height: 10),
     _section('Livestock'),
     const SizedBox(height: 7),
-    ...FarmSimulation.animalPrices.entries.map((entry) => _marketItem(icon: Icons.pets,title: entry.key,subtitle: 'Add one animal to your herd',price: '${entry.value} coins',onBuy: () => _buyMarketAnimal(entry.key),imageUrl: _animalPhotoUrl(entry.key),enabled: farm!.coins >= entry.value)),
+    ...FarmSimulation.animalPrices.entries.map((entry) => _marketItem(icon: Icons.pets,title: entry.key,subtitle: 'Add one animal to your herd',price: '${entry.value} coins',onBuy: () => _buyMarketAnimal(entry.key),thumbnail: _animalArtwork(entry.key),enabled: farm!.coins >= entry.value)),
     const SizedBox(height: 10),
     _section('Farm supplies'),
     const SizedBox(height: 7),
-    _marketItem(icon: Icons.restaurant,title: 'Animal feed · 50 kg',subtitle: 'Restock feed for scheduled and manual feeding',price: '70 coins',onBuy: _buyMarketFeed,imageUrl: _marketUtilityPhotoUrl('Animal feed'),enabled: farm!.coins >= 70),
-    _marketItem(icon: Icons.water_drop,title: 'Water · 1,000 L',subtitle: 'Refill your water reserve (10,000 L tank limit)',price: '35 coins',onBuy: _buyMarketWater,imageUrl: _marketUtilityPhotoUrl('Water'),enabled: farm!.coins >= 35 && farm!.waterLitres < 10000),
+    _marketItem(icon: Icons.restaurant,title: 'Animal feed · 50 kg',subtitle: 'Restock feed for scheduled and manual feeding',price: '70 coins',onBuy: _buyMarketFeed,thumbnail: const Center(child: Text('🌾', style: TextStyle(fontSize: 29))),enabled: farm!.coins >= 70),
+    _marketItem(icon: Icons.water_drop,title: 'Water · 1,000 L',subtitle: 'Refill your water reserve (10,000 L tank limit)',price: '35 coins',onBuy: _buyMarketWater,thumbnail: const Center(child: Icon(Icons.water_drop, color: Color(0xFF398FC5), size: 29)),enabled: farm!.coins >= 35 && farm!.waterLitres < 10000),
     const SizedBox(height: 10),
     _section('Farm upgrades', trailing: const Text('Max level 3',style: TextStyle(color: muted,fontSize: 9))),
     const SizedBox(height: 7),
-    _marketItem(icon: Icons.water,title: 'Irrigation system · Lv ${farm!.irrigationLevel}/3',subtitle: 'Each level makes watering more effective',price: farm!.irrigationLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Irrigation')} coins',onBuy: () => _buyFarmUpgrade('Irrigation'),imageUrl: _marketUtilityPhotoUrl('Irrigation'),enabled: farm!.irrigationLevel < 3 && farm!.coins >= farm!.upgradeCost('Irrigation')),
-    _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),imageUrl: _marketUtilityPhotoUrl('Greenhouse'),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
-    _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),imageUrl: _marketUtilityPhotoUrl('Barn'),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
+    _marketItem(icon: Icons.water,title: 'Irrigation system · Lv ${farm!.irrigationLevel}/3',subtitle: 'Each level makes watering more effective',price: farm!.irrigationLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Irrigation')} coins',onBuy: () => _buyFarmUpgrade('Irrigation'),thumbnail: const Center(child: Icon(Icons.water, color: Color(0xFF398FC5), size: 29)),enabled: farm!.irrigationLevel < 3 && farm!.coins >= farm!.upgradeCost('Irrigation')),
+    _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),thumbnail: const Center(child: Icon(Icons.warehouse_outlined, color: green, size: 29)),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
+    _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),thumbnail: const Center(child: Icon(Icons.home_work_outlined, color: green, size: 29)),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
     const SizedBox(height: 10),
-    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation. Product photos are credited to their creators in the project README.',style: TextStyle(color: forest,fontSize: 10,fontWeight: FontWeight.w600))),
+    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation. Crop, livestock and equipment use the same illustrated thumbnail style throughout the app.',style: TextStyle(color: forest,fontSize: 10,fontWeight: FontWeight.w600))),
   ]));
 
   Widget _activityTile(String entry) {
