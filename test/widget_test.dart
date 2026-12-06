@@ -47,6 +47,33 @@ void main() {
     expect(farm.crops.single.name, 'Tomatoes');
   });
 
+  test('harvested plot can be replanted in the same field with a fresh growth cycle', () {
+    final farm = FarmSimulation(
+      crops: [FarmCrop(name: 'Tomatoes', field: 'Tomato Field', progress: 100, moisture: 80, daysToGrow: 12)],
+      animals: [],
+      seeds: {'Radishes': 2},
+    );
+    farm.harvest(farm.crops.single);
+    farm.addCrop('Radishes', field: 'Tomato Field');
+
+    expect(farm.crops.single.field, 'Tomato Field');
+    expect(farm.crops.single.name, 'Radishes');
+    expect(farm.crops.single.progress, 0);
+    expect(farm.crops.single.moisture, 65);
+    expect(farm.seeds['Radishes'], 1);
+  });
+
+  test('cannot plant a second crop into an occupied field', () {
+    final farm = FarmSimulation(
+      crops: [FarmCrop(name: 'Tomatoes', field: 'Tomato Field', progress: 20, moisture: 65, daysToGrow: 12)],
+      animals: [],
+      seeds: {'Radishes': 2},
+    );
+    expect(() => farm.addCrop('Radishes', field: 'Tomato Field'), throwsException);
+    expect(farm.seeds['Radishes'], 2);
+    expect(farm.crops.length, 1);
+  });
+
   test('market animal and supply purchases update farm resources', () {
     final farm = FarmSimulation(crops: [], animals: [], coins: 500);
     farm.buyAnimal('Chicken');
