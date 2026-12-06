@@ -56,6 +56,16 @@ function addRipeProduce(plant,cropName){
   for(let i=0;i<2;i++){const cob=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.32,8),mat(0xe7c44f));cob.position.set((i-.5)*.17,.25,0);cob.rotation.z=-.22;cob.castShadow=true;produce.add(cob);const tip=sphere(produce,(i-.5)*.17,.43,0,.055,.06,.055,mat(0xd9aa3c),7)}
  }else if(name.includes('wheat')){
   for(let i=0;i<3;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.024,.34,5),mat(0xc8a64b));stem.position.set((i-1)*.07,.27,0);stem.rotation.z=(i-1)*.12;produce.add(stem);sphere(produce,(i-1)*.07,.47,0,.065,.12,.065,mat(0xe6c66b),6)}
+ }else if(name.includes('radish')){
+  for(let i=0;i<2;i++){sphere(produce,(i-.5)*.18,.16,.02,.105,.13,.105,mat(0xd94f63),8);const leaf=sphere(produce,(i-.5)*.2,.34,0,.07,.17,.045,mat(0x5b9e4d),7);leaf.rotation.z=-.25+i*.5}
+ }else if(name.includes('spinach')||name.includes('lettuce')){
+  for(let i=0;i<5;i++){const leaf=sphere(produce,Math.sin(i*1.25)*.13,.22+Math.cos(i*1.7)*.035,Math.cos(i*1.25)*.09,.09,.19,.045,mat(name.includes('spinach')?0x347b3f:0x72a94e),7);leaf.rotation.z=(i-2)*.22}
+ }else if(name.includes('spring onion')){
+  for(let i=0;i<3;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.045,.34,7),mat(0xe9e2c8));stem.position.set((i-1)*.1,.22,0);stem.rotation.z=(i-1)*.12;produce.add(stem);const leaf=sphere(produce,(i-1)*.12,.48,0,.035,.19,.035,mat(0x4d9849),6);leaf.rotation.z=-.12}
+ }else if(name.includes('cucumber')){
+  for(let i=0;i<2;i++){const fruit=sphere(produce,(i-.5)*.16,.23,0,.075,.22,.075,mat(0x397d43),8);fruit.rotation.z=.28;for(let k=0;k<3;k++)sphere(produce,(i-.5)*.16-.025+k*.025,.25,.065,.012,.012,.012,mat(0x9ab85d),5)}
+ }else if(name.includes('bean')||name.includes('pea')){
+  for(let i=0;i<3;i++){const pod=sphere(produce,(i-1)*.13,.22,.02,.045,.18,.045,mat(0x559b4e),7);pod.rotation.z=.32; if(name.includes('pea'))for(let k=0;k<3;k++)sphere(produce,(i-1)*.13,.22,.065,.023,.023,.023,mat(0xa5c86a),6)}
  }else{
   for(let i=0;i<3;i++)sphere(produce,(i-1)*.12,.24,.03,.09,.1,.09,mat(0x82b65a),7)
  }
