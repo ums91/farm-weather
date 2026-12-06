@@ -33,6 +33,9 @@ class FarmHarvestReward {\n  const FarmHarvestReward({required this.crop, requir
   String farmName;
   double gameHours, waterLitres, feedKg;
   bool autoCareEnabled;
+  int coins, experience;
+  Map<String, double> inventory;
+  int get level => experience ~/ 250 + 1;
   DateTime? lastTick;
   List<FarmCrop> crops;
   List<FarmAnimal> animals;
