@@ -21,7 +21,7 @@ class FarmAppScreen extends StatefulWidget {
   State<FarmAppScreen> createState() => _FarmAppScreenState();
 }
 
-class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProviderStateMixin {
+class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int tab = 0;
   String selectedZone = 'Overview';
   String livestockFilter = 'All';
@@ -32,6 +32,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   FarmWeather? weather;
   bool loading = true, weatherLoading = true;
   Timer? ticker;
+  Timer? weatherRefreshTimer;
+  bool _weatherRequestInFlight = false;
   late final AnimationController ambient;
   String weatherMessage = 'Fetching live farm weather…';
   String selectedCity = 'Srinagar';
@@ -42,10 +44,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ambient = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
     _initialize();
     _restoreWeatherCity();
     ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
+    weatherRefreshTimer = Timer.periodic(const Duration(minutes: 15), (_) => _loadWeather());
   }
 
   Future<void> _initialize() async {
@@ -56,12 +60,23 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     await store.save(saved);
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_weatherRequestInFlight) _loadWeather();
+  }
+
   Future<void> _loadWeather() async {
+    if (_weatherRequestInFlight) return;
+    _weatherRequestInFlight = true;
     if (mounted) setState(() => weatherLoading = true);
     try {
       final places = await weatherService.searchLocations(selectedCity);
       if (places.isEmpty) throw Exception('No matching city was found.');
-      final place = places.firstWhere((p) => p.name.toLowerCase() == selectedCity.toLowerCase(), orElse: () => places.first);
+      final cityMatches = places.where((p) => p.name.toLowerCase() == selectedCity.toLowerCase()).toList();
+      final place = cityMatches.firstWhere(
+        (p) => p.country.toLowerCase() == selectedCountry.toLowerCase(),
+        orElse: () => cityMatches.isNotEmpty ? cityMatches.first : places.first,
+      );
       final result = await weatherService.fetchWeather(place);
       if (!mounted) return;
       setState(() { weather = result; selectedCity = place.name; selectedCountry = place.country; weatherLoading = false; weatherMessage = 'Open-Meteo · updated ${DateFormat('h:mm a').format(result.observedAt)}'; });
@@ -72,6 +87,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       if (!mounted) return;
       final detail = error.toString().replaceFirst('Exception: ', '');
       setState(() { weatherLoading = false; weatherMessage = 'Weather refresh failed · ${detail.length > 48 ? '${detail.substring(0, 48)}…' : detail}'; });
+    } finally {
+      _weatherRequestInFlight = false;
     }
   }
 
@@ -364,7 +381,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   @override
-  void dispose() { ticker?.cancel(); ambient.dispose(); super.dispose(); }
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ticker?.cancel();
+    weatherRefreshTimer?.cancel();
+    ambient.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
