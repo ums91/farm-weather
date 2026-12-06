@@ -22,7 +22,7 @@ class FarmAppScreen extends StatefulWidget {
 
 class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProviderStateMixin {
   int tab = 0;
-  String selectedZone = 'Tomato Field';
+  String selectedZone = 'Overview';
   String livestockFilter = 'All';
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
@@ -589,16 +589,18 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading('My Farm', '${farm!.farmName} · 12.5 ha', action: _notificationButton()),
     const SizedBox(height: 14),
-    _farmOverviewStrip(),
-    const SizedBox(height: 14),
     SizedBox(height: 38, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _zones.length, separatorBuilder: (_,__)=>const SizedBox(width:7), itemBuilder:(context,i){
       final name=_zones[i]; final active=selectedZone==name;
       return ChoiceChip(label:Text(name,style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,color:active?Colors.white:forest)),selected:active,onSelected:(_)=>setState(()=>selectedZone=name),selectedColor:forest,backgroundColor:card,side:BorderSide(color:active?forest:const Color(0xFFE4E6DC)),showCheckmark:false,padding:const EdgeInsets.symmetric(horizontal:5));
     })),
     const SizedBox(height: 10),
     _farmMap(),
+    const SizedBox(height: 9),
+    Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), decoration: BoxDecoration(color: const Color(0xFFEAF1E5), borderRadius: BorderRadius.circular(13)), child: Row(children: [const Icon(Icons.touch_app_rounded, color: green, size: 18), const SizedBox(width: 8), Expanded(child: Text('Tap any area to explore · 6 farm zones · ${farm!.crops.length} active crops · ${farm!.animals.length} animals', style: const TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w800)))])),
     const SizedBox(height: 12),
     _zoneDetail(),
+    const SizedBox(height: 12),
+    _farmOverviewStrip(),
     const SizedBox(height: 15),
     _section('Explore your farm', trailing: TextButton(onPressed:()=>setState(()=>tab=3),child:const Text('All crops'))),
     const SizedBox(height: 8),
