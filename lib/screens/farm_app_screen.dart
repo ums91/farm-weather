@@ -1378,7 +1378,7 @@ class _HomeFarmScenePainter extends CustomPainter {
   _HomeFarmScenePainter({required this.phase, required this.weatherCode, required this.isDay});
   final double phase;
   final int weatherCode;
-  final bool isDay, watering;
+  final bool isDay;
 
   bool get _snow => weatherCode >= 71 && weatherCode <= 86;
   bool get _rain => (weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || weatherCode >= 95;
@@ -1812,7 +1812,7 @@ class _FarmZoneScenePainter extends CustomPainter {
   final double phase, cropProgress;
   final List<String> animals;
   final int weatherCode;
-  final bool isDay;
+  final bool isDay, watering;
 
   void rect(Canvas c, double x, double y, double w, double h, Color color, {double r = 8}) =>
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x,y,w,h), Radius.circular(r)), Paint()..color=color);
