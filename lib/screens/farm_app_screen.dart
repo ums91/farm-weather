@@ -595,6 +595,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     })),
     const SizedBox(height: 10),
     _farmMap(),
+    if (selectedZone != 'Overview') _zoneScene(),
     const SizedBox(height: 9),
     Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), decoration: BoxDecoration(color: const Color(0xFFEAF1E5), borderRadius: BorderRadius.circular(13)), child: Row(children: [const Icon(Icons.touch_app_rounded, color: green, size: 18), const SizedBox(width: 8), Expanded(child: Text('Tap any area to explore · 6 farm zones · ${farm!.crops.length} active crops · ${farm!.animals.length} animals', style: const TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w800)))])),
     const SizedBox(height: 12),
@@ -719,6 +720,57 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       )),
     ]),
   );
+
+  Widget _zoneScene() {
+    final zone = selectedZone;
+    final matching = farm!.crops.where((c) =>
+      zone == 'Tomato Field' ? (c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato')) :
+      zone == 'Corn Field' ? (c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn')) :
+      zone == 'Vegetable Field' ? !c.name.toLowerCase().contains('corn') && !c.name.toLowerCase().contains('tomato') :
+      false).toList();
+    final crop = matching.isEmpty ? null : matching.first;
+    final description = zone == 'Farmhouse' ? 'Home, garden and farm entrance'
+      : zone == 'Animal Area' ? 'Pasture, shelter and feeding area'
+      : zone == 'Water Tank' ? 'Water reserve and irrigation supply'
+      : zone == 'Storage' ? 'Feed, tools and harvested supplies'
+      : (zone == 'Tomato Field' || zone == 'Vegetable Field' || zone == 'Corn Field')
+        ? (crop == null ? 'Prepared soil · ready for planting' : crop.name + ' · ' + crop.progress.round().toString() + '% grown · ' + crop.moisture.round().toString() + '% soil moisture')
+        : 'Explore the working areas of your farm';
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E9DE))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(zone == 'Overview' ? 'Farm grounds' : zone, style: const TextStyle(color: forest, fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            Text(description, style: const TextStyle(color: muted, fontSize: 9)),
+          ])),
+          if (zone != 'Overview') Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(20)), child: const Text('AREA VIEW', style: TextStyle(color: green, fontSize: 8, fontWeight: FontWeight.w900))),
+        ]),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(15), child: AnimatedBuilder(
+          animation: ambient,
+          builder: (_, __) => CustomPaint(
+            size: const Size(double.infinity, 188),
+            painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+          ),
+        )),
+        if (zone == 'Tomato Field' || zone == 'Vegetable Field' || zone == 'Corn Field') ...[
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(child: Text(crop == null ? 'Empty beds · plant a crop to begin' : crop.name + ' · ' + _cropStage(crop), style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800))),
+            if (crop != null) Text(crop.progress.round().toString() + '%', style: const TextStyle(color: forest, fontSize: 11, fontWeight: FontWeight.w900)),
+          ]),
+          if (crop != null) ...[
+            const SizedBox(height: 6),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (crop.progress / 100).clamp(0, 1), minHeight: 6, color: green, backgroundColor: const Color(0xFFE8EDE3))),
+          ],
+        ],
+      ]),
+    );
+  }
 
   Widget _zoneDetail(){
     final fieldCrops = selectedZone=='Tomato Field'
@@ -1605,4 +1657,139 @@ class _FarmMapPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant _FarmMapPainter old)=>old.selected!=selected||old.phase!=phase;
+}
+
+
+class _FarmZoneScenePainter extends CustomPainter {
+  _FarmZoneScenePainter({required this.zone, required this.phase, required this.cropName, required this.cropProgress, required this.animals, required this.weatherCode, required this.isDay});
+  final String zone, cropName;
+  final double phase, cropProgress;
+  final List<String> animals;
+  final int weatherCode;
+  final bool isDay;
+
+  void rect(Canvas c, double x, double y, double w, double h, Color color, {double r = 8}) =>
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x,y,w,h), Radius.circular(r)), Paint()..color=color);
+  void oval(Canvas c, double x, double y, double w, double h, Color color) =>
+    c.drawOval(Rect.fromCenter(center: Offset(x,y),width:w,height:h), Paint()..color=color);
+  void line(Canvas c, double x1,double y1,double x2,double y2,Color color,double width) =>
+    c.drawLine(Offset(x1,y1),Offset(x2,y2),Paint()..color=color..strokeWidth=width..strokeCap=StrokeCap.round);
+  void label(Canvas c,String text,double x,double y,{Color color=const Color(0xFF31553A),double size=9}) {
+    final tp=TextPainter(text:TextSpan(text:text,style:TextStyle(color:color,fontSize:size,fontWeight:FontWeight.w800)),textDirection:TextDirection.ltr)..layout(maxWidth:130);
+    tp.paint(c,Offset(x,y));
+  }
+  void tree(Canvas c,double x,double y,double scale) {
+    rect(c,x-2*scale,y,4*scale,13*scale,const Color(0xFF79583B),r:2);
+    oval(c,x,y-5*scale,24*scale,22*scale,const Color(0xFF43814C));
+    oval(c,x-5*scale,y-8*scale,13*scale,13*scale,const Color(0xFF5B9A58));
+    oval(c,x+6*scale,y-7*scale,13*scale,14*scale,const Color(0xFF76AA5E));
+  }
+  void cropRows(Canvas c) {
+    rect(c,0,0,360,188,const Color(0xFFB8D88F),r:0);
+    for(var i=0;i<8;i++) tree(c,12+i*49.0,35+(i%2)*5,.7);
+    rect(c,0,53,360,135,const Color(0xFF9D744E),r:0);
+    for(var row=0;row<5;row++) {
+      final y=67+row*25.0;
+      rect(c,12,y,336,16,const Color(0xFF805B40),r:7);
+      line(c,18,y+13,342,y+13,const Color(0xFFB98B61),1.5);
+      for(var col=0;col<15;col++) {
+        final x=24+col*22.0;
+        final sway=math.sin(phase*math.pi*2+row*.7+col*.5)*2;
+        final height=5+cropProgress/100*12;
+        line(c,x,y+10,x+sway,y+10-height,const Color(0xFF477A3F),2);
+        oval(c,x-3+sway,y+3-height*.6,9,5,const Color(0xFF5DAD4B));
+        oval(c,x+3+sway,y-height*.7,9,5,const Color(0xFF82C45A));
+        if(cropName.toLowerCase().contains('tomato') && cropProgress>45 && col%3==0) oval(c,x+1,y-height-2,5,5,const Color(0xFFD95A45));
+        if(cropName.toLowerCase().contains('corn') && cropProgress>35) line(c,x+1,y+3,x+2,y-height-4,const Color(0xFFB8A64A),1.5);
+      }
+    }
+  }
+  void farmhouse(Canvas c) {
+    rect(c,0,0,360,188,const Color(0xFFB7D994),r:0);
+    rect(c,15,24,330,150,const Color(0xFF8FB86D),r:12);
+    for(var i=0;i<7;i++) tree(c,25+i*51.0,45+(i%2)*90,.8);
+    final p=Path()..moveTo(180,188)..cubicTo(160,145,210,130,180,100);
+    c.drawPath(p,Paint()..color=const Color(0xFFE6D8B8)..style=PaintingStyle.stroke..strokeWidth=25..strokeCap=StrokeCap.round);
+    rect(c,105,61,150,88,const Color(0xFFEEE1C8),r:7);
+    final roof=Path()..moveTo(91,68)..lineTo(180,15)..lineTo(270,68)..close();
+    c.drawPath(roof,Paint()..color=const Color(0xFF9B5140));
+    rect(c,164,100,32,49,const Color(0xFF79543B),r:4);
+    rect(c,120,85,25,23,const Color(0xFF8BC5D3),r:3);
+    rect(c,216,85,25,23,const Color(0xFF8BC5D3),r:3);
+    rect(c,170,27,20,26,const Color(0xFF8B5140),r:3);
+    label(c,'HOME & GARDEN',132,158,color:const Color(0xFFFFFFFF),size:10);
+  }
+  void livestock(Canvas c) {
+    rect(c,0,0,360,188,const Color(0xFFB6D58D),r:0);
+    rect(c,12,14,336,160,const Color(0xFF9DC77A),r:12);
+    for(var i=0;i<9;i++) { final x=18+i*40.0; rect(c,x,12,3,164,const Color(0xFF8A704E),r:1); }
+    line(c,15,27,345,27,const Color(0xFFE9D9B7),3);
+    line(c,15,165,345,165,const Color(0xFFE9D9B7),3);
+    rect(c,25,42,72,48,const Color(0xFFB65B45),r:6);
+    rect(c,32,50,58,34,const Color(0xFFD47B5B),r:4);
+    rect(c,255,122,73,18,const Color(0xFF936A43),r:5);
+    for(var i=0;i<5;i++) line(c,263+i*12.0,126,266+i*12.0,118,const Color(0xFFE2C47A),2);
+    for(var i=0;i<animals.length && i<8;i++) {
+      final x=120+(i%4)*52.0+math.sin(phase*math.pi*2+i)*2;
+      final y=76+(i~/4)*59.0+math.cos(phase*math.pi*2+i)*1.5;
+      final type=animals[i];
+      if(type=='Chicken') {
+        oval(c,x,y,17,13,const Color(0xFFD89A4B)); oval(c,x+7,y-7,10,10,const Color(0xFFE6B85E)); oval(c,x+7,y-13,5,5,const Color(0xFFB94D3B));
+      } else if(type=='Sheep') {
+        for(var n=0;n<5;n++) oval(c,x-5+(n%3)*6,y-3+(n~/3)*6,12,12,const Color(0xFFF2EEE3));
+        oval(c,x+8,y-4,11,11,const Color(0xFF8C6B53));
+      } else {
+        oval(c,x,y,32,22,type=='Goat'?const Color(0xFFB88B5E):const Color(0xFFF0EBDD));
+        oval(c,x+17,y-9,17,16,type=='Goat'?const Color(0xFFB88B5E):const Color(0xFFF0EBDD));
+        if(type=='Cow') { oval(c,x-7,y-5,9,8,const Color(0xFF3E423B)); oval(c,x+8,y+4,7,7,const Color(0xFF3E423B)); }
+        if(type=='Goat') { line(c,x+14,y-17,x+11,y-26,const Color(0xFFE8D9BD),2); line(c,x+20,y-17,x+24,y-26,const Color(0xFFE8D9BD),2); }
+      }
+    }
+    label(c,'PASTURE & ANIMAL SHELTER',108,153,size:10);
+  }
+  void waterStorage(Canvas c,{required bool storage}) {
+    rect(c,0,0,360,188,const Color(0xFFB5D58D),r:0);
+    rect(c,14,14,332,160,const Color(0xFF94B96F),r:12);
+    if(!storage) {
+      for(var i=0;i<3;i++) {
+        final x=60+i*115.0;
+        rect(c,x,36,65,112,const Color(0xFF718C8B),r:12);
+        rect(c,x+5,43,55,98,const Color(0xFF4C9DBA),r:9);
+        oval(c,x+32,43,55,15,const Color(0xFF9BD5DE));
+        rect(c,x+20,20,25,18,const Color(0xFF718C8B),r:4);
+        for(var n=0;n<3;n++) oval(c,x+18+n*13.0,86+math.sin(phase*math.pi*2+n)*3,12,4,const Color(0xFFBCE7E8).withValues(alpha:.8));
+      }
+      label(c,'IRRIGATION WATER RESERVE',112,158,color:Colors.white,size:10);
+    } else {
+      for(var row=0;row<2;row++) for(var col=0;col<4;col++) {
+        final x=38+col*76.0,y=47+row*53.0;
+        rect(c,x,y,58,42,const Color(0xFF9A714A),r:5);
+        rect(c,x+5,y+5,48,32,const Color(0xFFB88C5B),r:3);
+        line(c,x+5,y+15,x+53,y+15,const Color(0xFF8A603F),1.2);
+        line(c,x+29,y+5,x+29,y+37,const Color(0xFF8A603F),1.2);
+      }
+      label(c,'FEED · TOOLS · HARVEST STORAGE',94,158,color:Colors.white,size:10);
+    }
+  }
+  @override
+  void paint(Canvas canvas,Size size) {
+    canvas.save(); canvas.scale(size.width/360,size.height/188);
+    if(zone=='Farmhouse') farmhouse(canvas);
+    else if(zone=='Animal Area') livestock(canvas);
+    else if(zone=='Water Tank') waterStorage(canvas,storage:false);
+    else if(zone=='Storage') waterStorage(canvas,storage:true);
+    else cropRows(canvas);
+    if(!isDay) canvas.drawRect(const Rect.fromLTWH(0,0,360,188),Paint()..color=const Color(0xFF172A3A).withValues(alpha:.12));
+    if(weatherCode>=51 || (weatherCode>=71 && weatherCode<=86)) {
+      for(var i=0;i<24;i++) {
+        final x=(i*53.0+phase*300)%360, y=(i*31.0+phase*190)%188;
+        if(weatherCode>=71 && weatherCode<=86) oval(canvas,x,y,3,3,const Color(0xFFF8FFFF).withValues(alpha:.8));
+        else line(canvas,x,y,x-2,y+7,const Color(0xFFDBF2F5).withValues(alpha:.7),1.1);
+      }
+    }
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _FarmZoneScenePainter old) =>
+    old.zone!=zone || old.phase!=phase || old.cropName!=cropName || old.cropProgress!=cropProgress || old.animals!=animals || old.weatherCode!=weatherCode || old.isDay!=isDay;
 }
