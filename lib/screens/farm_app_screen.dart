@@ -722,6 +722,33 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ]),
   );
 
+  Future<void> _feedSingleAnimal(FarmAnimal animal) async {
+    double kg = .8;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: Text('Feed ${animal.name}'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [const Icon(Icons.favorite, color: Color(0xFFB86C62), size: 17), const SizedBox(width: 6), Text('Health ${animal.health.round()}%')]),
+        const SizedBox(height: 6),
+        Row(children: [const Icon(Icons.restaurant, color: green, size: 17), const SizedBox(width: 6), Text('Feeding level ${animal.hunger.round()}%')]),
+        const SizedBox(height: 12),
+        Text('${kg.toStringAsFixed(1)} kg feed'),
+        Slider(value: kg, min: .2, max: 3, divisions: 28, onChanged: (v) => refresh(() => kg = v)),
+        Text('Farm feed available: ${farm!.feedKg.toStringAsFixed(1)} kg', style: const TextStyle(color: muted, fontSize: 10)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Feed animal')),
+      ],
+    )));
+    if (ok == true) {
+      try {
+        setState(() => farm!.feedAnimal(animal, kg));
+        await _save();
+        _toast('${animal.name} has been fed');
+      } catch (e) { _toast(e.toString()); }
+    }
+  }
+
   Future<void> _interactWithZone() async {
     if (selectedZone == 'Tomato Field' || selectedZone == 'Vegetable Field' || selectedZone == 'Corn Field') {
       final crops = farm!.crops.where((c) =>
@@ -782,13 +809,21 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ...types.map((type) {
             final herd = farm!.animals.where((a) => a.type == type).toList();
             final hunger = herd.isEmpty ? 0 : herd.map((a) => a.hunger).reduce((a,b) => a+b) / herd.length;
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(backgroundColor: const Color(0xFFEAF1E5), child: Icon(type == 'Chicken' ? Icons.egg_alt : Icons.pets, color: green)),
-              title: Text('${type} · ${herd.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text('Average feeding level ${hunger.round()}% · ${herd.map((a) => a.name).join(', ')}'),
-              trailing: FilledButton.tonal(onPressed: () { Navigator.pop(ctx); _feedAnimals(type); }, child: const Text('Feed')),
-            );
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 9, bottom: 3), child: Row(children: [
+                CircleAvatar(radius: 15, backgroundColor: const Color(0xFFEAF1E5), child: Icon(type == 'Chicken' ? Icons.egg_alt : Icons.pets, color: green, size: 17)),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${type} herd · ${herd.length}', style: const TextStyle(fontWeight: FontWeight.w900, color: forest, fontSize: 12))),
+                Text('Avg. feeding ${hunger.round()}%', style: const TextStyle(color: muted, fontSize: 9)),
+              ])),
+              ...herd.map((animal) => ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 8),
+                title: Text(animal.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
+                subtitle: Text('Health ${animal.health.round()}% · Feeding ${animal.hunger.round()}%', style: const TextStyle(fontSize: 9)),
+                trailing: FilledButton.tonal(onPressed: () => _feedSingleAnimal(animal), child: const Text('Feed')),
+              )),
+            ]);
           }),
           TextButton.icon(onPressed: () { Navigator.pop(ctx); _addAnimal(); }, icon: const Icon(Icons.add), label: const Text('Raise an animal')),
         ]),
@@ -851,8 +886,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             builder: (_, __) => SizedBox(
               width: double.infinity,
               height: 188,
-              child: CustomPaint(
-                painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 3,
+                boundaryMargin: const EdgeInsets.all(28),
+                child: SizedBox(
+                  width: 360,
+                  height: 188,
+                  child: CustomPaint(
+                    painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true),
+                  ),
+                ),
               ),
             ),
           ),
