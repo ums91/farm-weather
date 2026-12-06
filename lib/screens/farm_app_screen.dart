@@ -162,6 +162,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final name = cropName.toLowerCase();
     if (name.contains('corn') || name.contains('maize')) return '🌽';
     if (name.contains('wheat')) return '🌾';
+    if (name.contains('radish')) return '🌱';
+    if (name.contains('cucumber')) return '🥒';
+    if (name.contains('pea') || name.contains('green bean')) return '🫛';
+    if (name.contains('spring onion')) return '🧅';
     if (name.contains('lettuce') || name.contains('cabbage') || name.contains('spinach')) return '🥬';
     if (name.contains('tomato')) return '🍅';
     if (name.contains('carrot')) return '🥕';
@@ -988,6 +992,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (name.contains('corn') || name.contains('maize')) return 'Prioritise even soil moisture during rapid stem growth and tasselling. Keep weeds down while plants establish.';
     if (name.contains('wheat')) return 'Maintain even moisture during stem extension and grain filling. Watch for leaf spots when foliage stays wet.';
     if (name.contains('lettuce') || name.contains('spinach') || name.contains('cabbage')) return 'Keep the root zone consistently moist, but not waterlogged. Good airflow helps reduce leaf disease in humid weather.';
+    if (name.contains('radish')) return 'Keep soil loose and evenly moist so roots stay crisp and develop quickly. Harvest promptly once roots reach size.';
+    if (name.contains('cucumber')) return 'Provide steady moisture and room for vines to spread. Pick fruits regularly to encourage continued production.';
+    if (name.contains('bean') || name.contains('pea')) return 'Avoid waterlogging and support climbing varieties where needed. Pick pods while young and tender.';
+    if (name.contains('spring onion')) return 'Maintain light, even moisture and harvest stems as soon as they reach the desired thickness.';
     if (name.contains('carrot')) return 'Use gentle, even watering to support straight root development. Avoid repeated wet-dry swings and compacted soil.';
     if (name.contains('potato')) return 'Keep moisture consistent during tuber formation. Avoid prolonged waterlogging, which can increase tuber rot risk.';
     return 'Check soil moisture before watering, keep weeds under control and inspect new leaves regularly for pests or disease symptoms.';
@@ -1488,7 +1496,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Future<void> _addCrop() async {
     String name='Lettuce';
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Plant a crop'),content:DropdownButtonFormField<String>(value:name,items:['Lettuce','Carrots','Potatoes','Tomatoes','Corn','Wheat'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>name=v??'Lettuce')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Plant crop'))])));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Plant a crop'),content:DropdownButtonFormField<String>(value:name,items:FarmSimulation.seedPrices.keys.map((e)=>DropdownMenuItem(value:e,child:Text('$e · ${FarmSimulation.cropGrowDays[e] ?? 14} days'))).toList(),onChanged:(v)=>setDialog(()=>name=v??'Lettuce')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Plant crop'))])));
     if(ok==true){try{farm!.addCrop(name);await _save();_toast('$name planted. Growth has started.');}catch(e){_toast(e.toString());}}
   }
 
