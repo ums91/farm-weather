@@ -8,6 +8,7 @@ import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
 import '../services/farm_simulation.dart';
 import '../widgets/pixel_farm_map.dart';
+import '../widgets/weather_farm_animation.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
 
@@ -685,17 +686,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         ),
         child: Stack(children: [
           Positioned.fill(
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: ambient,
-                builder: (_, __) => CustomPaint(
-                  painter: _HomeFarmScenePainter(
-                    phase: ambient.value,
-                    weatherCode: code,
-                    isDay: day,
-                  ),
-                ),
-              ),
+            child: WeatherFarmAnimation(
+              weatherCode: code,
+              isDay: day,
             ),
           ),
           Positioned(
