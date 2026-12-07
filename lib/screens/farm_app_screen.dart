@@ -979,7 +979,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                   Row(children: [
                     Expanded(child: OutlinedButton.icon(onPressed: () { Navigator.pop(sheetCtx); _waterCrop(crop); }, icon: const Icon(Icons.water_drop), label: const Text('Water'))),
                     const SizedBox(width: 8),
-                    Expanded(child: FilledButton.icon(onPressed: crop.progress >= 100 ? () { Navigator.pop(sheetCtx); setState(() { farm!.harvest(crop); }); _save(); _toast('Harvested ${crop.name}'); } : null, icon: const Icon(Icons.agriculture), label: const Text('Harvest'))),
+                    Expanded(child: FilledButton.icon(onPressed: crop.progress >= 100 ? () { Navigator.pop(sheetCtx); _harvestCrop(crop); } : null, icon: const Icon(Icons.agriculture), label: const Text('Harvest'))),
                   ]),
                 ]),
               )));
@@ -1310,6 +1310,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     );
   }
 
+  Future<void> _harvestCrop(FarmCrop crop) async {
+    if (farm == null || crop.progress < 100 || !farm!.crops.contains(crop)) return;
+    try {
+      final reward = farm!.harvest(crop);
+      await _save();
+      if (!mounted) return;
+      _toast('Harvested ' + reward.quantityKg.toStringAsFixed(1) + ' kg of ' + reward.crop + ' · +' + reward.xp.toString() + ' XP · field is ready to replant');
+    } catch (error) {
+      _toast(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
   Widget _cropTile(FarmCrop crop, {bool compact = false}) => Material(
     color: Colors.transparent,
     child: InkWell(
@@ -1353,7 +1364,22 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             if (crop.progress >= 100) const Row(children: [Icon(Icons.check_circle, color: green, size: 13), SizedBox(width: 4), Text('Ready to harvest', style: TextStyle(color: green, fontSize: 9, fontWeight: FontWeight.w800))]),
           ]),
           const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _showCropDetails(crop), icon: const Icon(Icons.open_in_new, size: 14), label: const Text('Crop details', style: TextStyle(fontSize: 9)))),
+          Row(children: [
+            if (crop.progress >= 100)
+              Expanded(child: FilledButton.icon(
+                onPressed: () => _harvestCrop(crop),
+                icon: const Icon(Icons.agriculture, size: 16),
+                label: const Text('Harvest crop'),
+                style: FilledButton.styleFrom(backgroundColor: forest, foregroundColor: Colors.white, minimumSize: const Size(0, 40)),
+              )),
+            if (crop.progress >= 100) const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () => _showCropDetails(crop),
+              icon: const Icon(Icons.open_in_new, size: 14),
+              label: const Text('Crop details', style: TextStyle(fontSize: 9)),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+            )),
+          ]),
         ]),
       ),
     ),
