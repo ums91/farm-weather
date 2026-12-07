@@ -8,8 +8,33 @@
   <meta name="description" content="FarmWeather — clear, practical weather intelligence for your farm.">
   <meta name="theme-color" content="#f4f6ef">
   <title>FarmWeather | Farm conditions</title>
+  <style>
+    html,body{height:100%;margin:0;background:#f4f6ef}
+    #app-loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#f4f6ef;color:#174d35;font:600 14px system-ui,sans-serif;z-index:9999}
+    #app-loading .spinner{width:34px;height:34px;border:3px solid #dce7d8;border-top-color:#174d35;border-radius:50%;animation:spin .8s linear infinite}
+    #app-loading small{max-width:85vw;text-align:center;color:#657469;font-size:11px;font-weight:400}
+    #app-loading.error{align-items:flex-start;padding:28px;box-sizing:border-box;justify-content:center}
+    #app-loading.error pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:#8a3328;font:12px/1.5 ui-monospace,monospace}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
 </head>
 <body>
+  <div id="app-loading"><div class="spinner"></div><strong>Loading FarmWeather</strong><small>Starting the farm simulation…</small></div>
+  <script>
+    (function(){
+      const panel=document.getElementById('app-loading');
+      window.__farmWeatherReady=false;
+      window.__farmWeatherShowError=function(message){
+        if(window.__farmWeatherReady||!panel)return;
+        panel.classList.add('error');
+        panel.innerHTML='<strong>FarmWeather could not start</strong><small>Startup diagnostic — please share this message so the issue can be fixed.</small><pre></pre>';
+        panel.querySelector('pre').textContent=String(message||'Unknown startup error');
+      };
+      window.addEventListener('error',function(e){window.__farmWeatherShowError(e.message+' ('+e.filename+':'+e.lineno+')');});
+      window.addEventListener('unhandledrejection',function(e){window.__farmWeatherShowError(e.reason?.stack||e.reason||'Unhandled promise rejection');});
+      window.setTimeout(function(){if(!window.__farmWeatherReady)window.__farmWeatherShowError('Flutter did not finish starting within 30 seconds. Check the browser console and network requests.');},30000);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
