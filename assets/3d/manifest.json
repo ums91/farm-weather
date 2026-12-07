@@ -44,6 +44,54 @@
       "category": "environment",
       "file": "models/pond.glb",
       "status": "generator-ready"
+    },
+    {
+      "id": "cow",
+      "category": "livestock",
+      "file": "models/cow.glb",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Graze",
+        "Drink"
+      ],
+      "status": "generator-ready"
+    },
+    {
+      "id": "sheep",
+      "category": "livestock",
+      "file": "models/sheep.glb",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Graze",
+        "Drink"
+      ],
+      "status": "generator-ready"
+    },
+    {
+      "id": "goat",
+      "category": "livestock",
+      "file": "models/goat.glb",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Graze",
+        "Drink"
+      ],
+      "status": "generator-ready"
+    },
+    {
+      "id": "chicken",
+      "category": "livestock",
+      "file": "models/chicken.glb",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Peck",
+        "Drink"
+      ],
+      "status": "generator-ready"
     }
   ],
   "nextBatches": [
