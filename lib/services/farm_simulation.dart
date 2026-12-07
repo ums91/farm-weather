@@ -240,6 +240,14 @@ class FarmSimulation {
     return rate;
   }
 
+  double livestockDailyRevenueEstimate() {
+    var revenue = 0.0;
+    for (final product in livestockProductPrices.keys) {
+      revenue += livestockProductionRatePerFarmHour(product) * 24 * livestockProductPrices[product]!;
+    }
+    return revenue;
+  }
+
   double livestockProductProgress(String product) =>
       ((livestockInventory[product] ?? 0) % 1).clamp(0.0, 1.0).toDouble();
 
