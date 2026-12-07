@@ -2062,7 +2062,7 @@ class _HomeFarmScenePainter extends CustomPainter {
     if (_rain) {
       for (int i = 0; i < 5; i++) {
         final x = 178 + i * 31.0;
-        canvas.drawLine(Offset(x, 164), Offset(x - 4, 174), Paint()..color = const Color(0xFFAEDCE8).withValues(alpha: .7)..strokeWidth: 1);
+        canvas.drawLine(Offset(x, 164), Offset(x - 4, 174), Paint()..color = const Color(0xFFAEDCE8).withValues(alpha: .7)..strokeWidth = 1);
       }
     }
 
