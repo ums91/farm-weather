@@ -434,13 +434,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       return 'Raise and care for $animal to start production';
     }
     final minutes = farmHours.ceil().clamp(1, 999999);
-    if (minutes < 60) return 'Next unit in about $minutes min';
+    if (minutes < 60) return 'Next unit in about $minutes real min';
     if (minutes < 1440) {
       final hours = minutes ~/ 60, remaining = minutes % 60;
-      return 'Next unit in about ${hours}h ${remaining}m';
+      return 'Next unit in about ${hours}h ${remaining}m real time';
     }
     final days = minutes ~/ 1440, remainingHours = (minutes % 1440) ~/ 60;
-    return 'Next unit in about ${days}d ${remainingHours}h';
+    return 'Next unit in about ${days}d ${remainingHours}h real time';
   }
 
   Widget _livestockProductTile(String product) {
@@ -463,15 +463,20 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ),
         ]),
         const SizedBox(height: 7),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text('PROGRESS TO NEXT UNIT', style: TextStyle(color: muted, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .45)),
+          Text(ratePerDay <= 0 ? '0%' : '${(progress * 100).round()}%', style: const TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 4),
         ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
           value: ratePerDay <= 0 ? 0 : progress,
-          minHeight: 7,
+          minHeight: 8,
           backgroundColor: const Color(0xFFE9EDE4),
           valueColor: const AlwaysStoppedAnimation<Color>(green),
         )),
-        const SizedBox(height: 4),
+        const SizedBox(height: 5),
         Row(children: [
-          Expanded(child: Text(ratePerDay <= 0 ? _productionEtaLabel(double.infinity, product) : _productionEtaLabel(eta, product), style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(ratePerDay <= 0 ? _productionEtaLabel(double.infinity, product) : _productionEtaLabel(eta, product), style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700))),
           Text(ratePerDay <= 0 ? 'PAUSED' : '${ratePerDay.toStringAsFixed(2)} $unit / farm day', style: const TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w800)),
         ]),
       ]),
@@ -479,7 +484,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Widget _homeAchievementRow() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _section('Achievements', trailing: TextButton(onPressed: () => setState(() => tab = 5), child: const Text('View all'))),
+    _section('Milestones & rewards', trailing: TextButton(onPressed: () => setState(() => tab = 5), child: Text('${farm!.claimedAchievements.length}/${FarmSimulation.achievementCatalog.length} · View all'))),
     const SizedBox(height: 8),
     SizedBox(height: 82, child: ListView(
       scrollDirection: Axis.horizontal,
@@ -526,7 +531,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Farm Day ${farm!.farmDay} · ${farm!.dailyStreak}-day reward streak', style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
         const SizedBox(height: 3),
-        Text('Next daily bonus: ${40 + ((farm!.dailyStreak + 1).clamp(1, 8) * 10)} coins when this farm day is complete', style: const TextStyle(color: muted, fontSize: 9)),
+        Text('Next daily bonus: ${FarmSimulation.dailyBonusForStreak(farm!.dailyStreak + 1)} coins when this farm day is complete', style: const TextStyle(color: muted, fontSize: 9)),
       ])),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [const Text('EARNED', style: TextStyle(color: muted, fontSize: 7, fontWeight: FontWeight.w900)), Text('${farm!.totalDailyBonusCoins}', style: const TextStyle(color: forest, fontSize: 15, fontWeight: FontWeight.w900)), const Text('bonus coins', style: TextStyle(color: muted, fontSize: 7))]),
     ])),
