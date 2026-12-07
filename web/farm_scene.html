@@ -133,10 +133,16 @@ function makeCropGeometry(cropName,stage){
  const merged=mergeGeometries(geometries,false)||new THREE.BufferGeometry();geometries.forEach(g=>g.dispose());group.clear();const finalGeometry=merged;finalGeometry.computeVertexNormals();cropGeometryCache.set(key,finalGeometry);return finalGeometry;
 }
 function setCropPlantStage(plant,cropName,growth){
- const stage=growth<.2?0:growth<.45?1:growth<.7?2:growth<.85?3:4;
+ const target=Math.max(0,Math.min(1,growth));
+ if(plant.userData.growthValue===undefined)plant.userData.growthValue=target;
+ plant.userData.growthTarget=target;
+ const eased=plant.userData.growthValue;
+ const stage=eased<.2?0:eased<.45?1:eased<.7?2:eased<.85?3:4;
  if(!plant.userData.cropMesh){const mesh=new THREE.Mesh(makeCropGeometry(cropName,stage),cropVertexMaterial);mesh.castShadow=true;mesh.receiveShadow=true;plant.add(mesh);plant.userData.cropMesh=mesh;plant.userData.cropStage=-1}
  if(plant.userData.cropStage!==stage||plant.userData.cropName!==cropName){plant.userData.cropMesh.geometry=makeCropGeometry(cropName,stage);plant.userData.cropStage=stage;plant.userData.cropName=cropName}
- plant.scale.set(.82+growth*.18,.24+growth*.76,.82+growth*.18);
+ const emergence=.035+Math.pow(eased,.72)*.965;
+ plant.scale.set(.5+eased*.5,emergence,.5+eased*.5);
+ plant.position.y=.075+emergence*.12;
 }
 const cropPlots={
   'Greenhouse':field(-5,5,6,6,0xd76e4f),
@@ -304,7 +310,7 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
  })}
 let feedActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil)feedActive=true;feedGlow.intensity=THREE.MathUtils.lerp(feedGlow.intensity,feedActive?1.8:0,.08);let waterActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.waterUntil&&performance.now()<animal.userData.waterUntil)waterActive=true;waterGlow.intensity=THREE.MathUtils.lerp(waterGlow.intensity,waterActive?1.5:0,.08);bowlWater.material.color.setHex(waterActive?0x8ce5f2:0x58b9d2);for(const [name,ring] of Object.entries(irrigationRings)){const active=ring.userData.pulseUntil&&performance.now()<ring.userData.pulseUntil;const remaining=active?(ring.userData.pulseUntil-performance.now())/2600:0;ring.material.opacity=active?Math.sin((1-remaining)*Math.PI)*.75:0;const size=active?.25+Math.sin((1-remaining)*Math.PI)*.9:.2;ring.scale.set(size,size,size)}const wind=weather==='rain'?1.35:weather==='snow'?1.1:weather==='cloud'?.8:.55;cropWindUniforms.time.value=t;cropWindUniforms.strength.value=wind;
 trees.forEach((tr,i)=>tr.rotation.z=Math.sin(t*.72+i*.8)*.018*wind);
-for(const plot of Object.values(cropPlots)){plot.userData.plants.forEach((plant,i)=>{plant.rotation.z=Math.sin(t*1.45+i*.31)*.018*wind;plant.rotation.x=Math.cos(t*1.1+i*.27)*.012*wind;if(plant.userData.ripeProduce){plant.userData.ripeProduce.rotation.y=Math.sin(t*.8+i*.23)*.045;plant.userData.ripeProduce.position.y=.012+Math.sin(t*1.7+i*.4)*.012}})}for(const [pts,speed] of [[rain,.22],[snow,.055]]){const a=pts.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=speed;if(a.array[i*3+1]<0){a.array[i*3+1]=13;a.array[i*3]=(Math.random()-.5)*30}}a.needsUpdate=true}renderer.render(scene,camera)}
+for(const plot of Object.values(cropPlots)){plot.userData.plants.forEach((plant,i)=>{if(plant.userData.growthTarget!==undefined){plant.userData.growthValue=THREE.MathUtils.damp(plant.userData.growthValue,plant.userData.growthTarget,2.4,delta);const smooth=plant.userData.growthValue;const stage=smooth<.2?0:smooth<.45?1:smooth<.7?2:smooth<.85?3:4;if(plant.userData.cropStage!==stage&&plant.userData.cropName){plant.userData.cropMesh.geometry=makeCropGeometry(plant.userData.cropName,stage);plant.userData.cropStage=stage}const emergence=.035+Math.pow(smooth,.72)*.965;plant.scale.set(.5+smooth*.5,emergence,.5+smooth*.5);plant.position.y=.075+emergence*.12}plant.rotation.z=Math.sin(t*1.45+i*.31)*.018*wind;plant.rotation.x=Math.cos(t*1.1+i*.27)*.012*wind;if(plant.userData.ripeProduce){const fruitGrowth=plant.userData.growthValue||0;plant.userData.ripeProduce.rotation.y=Math.sin(t*.8+i*.23)*.045;plant.userData.ripeProduce.position.y=.012+Math.sin(t*1.7+i*.4)*.012;plant.userData.ripeProduce.scale.setScalar(THREE.MathUtils.lerp(.15,1,THREE.MathUtils.smoothstep(fruitGrowth,.68,.9)))}})}for(const [pts,speed] of [[rain,.22],[snow,.055]]){const a=pts.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=speed;if(a.array[i*3+1]<0){a.array[i*3+1]=13;a.array[i*3]=(Math.random()-.5)*30}}a.needsUpdate=true}renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),450)},700);
 </script>
 </body></html>
