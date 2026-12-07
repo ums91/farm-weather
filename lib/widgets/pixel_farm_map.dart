@@ -357,9 +357,34 @@ class _PixelFarmPainter extends CustomPainter {
       }
     }
     if (!isDay) {
-      canvas.drawRect(const Rect.fromLTWH(7, 7, 346, 286), Paint()..color = const Color(0xFF172A3A).withValues(alpha: .12));
-      _rect(canvas, 76, 46, 8, 8, const Color(0xFFFFD98A), r: 1);
-      _rect(canvas, 100, 46, 8, 8, const Color(0xFFFFD98A), r: 1);
+      canvas.drawRect(const Rect.fromLTWH(7, 7, 346, 286), Paint()..color = const Color(0xFF172A3A).withValues(alpha: .22));
+      // A small moon and scattered stars make the night state immediately readable.
+      _circle(canvas, 322, 39, 8, const Color(0xFFFFE9B5));
+      _circle(canvas, 326, 35, 7, const Color(0xFF263D4B));
+      for (final star in const [
+        Offset(22, 48), Offset(151, 32), Offset(192, 42), Offset(337, 86),
+        Offset(157, 155), Offset(196, 173), Offset(28, 199), Offset(336, 205),
+        Offset(164, 270), Offset(192, 281),
+      ]) {
+        final twinkle = .55 + (math.sin(phase * math.pi * 2 + star.dx * .13) + 1) * .2;
+        _circle(canvas, star.dx, star.dy, 1.05, const Color(0xFFFFF2C9).withValues(alpha: twinkle));
+      }
+      // Warm window halos and low path lighting switch on after dark.
+      for (final point in const [Offset(80, 50), Offset(104, 50)]) {
+        canvas.drawCircle(point, 11, Paint()
+          ..shader = RadialGradient(colors: [
+            const Color(0xFFFFC76B).withValues(alpha: .38),
+            const Color(0xFFFFC76B).withValues(alpha: 0),
+          ]).createShader(Rect.fromCircle(center: point, radius: 11)));
+        _rect(canvas, point.dx - 4, point.dy - 4, 8, 8, const Color(0xFFFFD98A), r: 1);
+      }
+      for (final point in const [Offset(180, 82), Offset(180, 151), Offset(180, 222)]) {
+        canvas.drawCircle(point, 15, Paint()
+          ..shader = RadialGradient(colors: [
+            const Color(0xFFFFD58A).withValues(alpha: .22),
+            const Color(0xFFFFD58A).withValues(alpha: 0),
+          ]).createShader(Rect.fromCircle(center: point, radius: 15)));
+      }
     }
     canvas.restore();
   }
