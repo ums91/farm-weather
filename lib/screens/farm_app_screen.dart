@@ -676,7 +676,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
-        height: 224,
+        height: 270,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: [Color(0xFF9BC7C0), Color(0xFF557F5C)],
