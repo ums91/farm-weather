@@ -1,0 +1,61 @@
+name: Generate Farm 3D Assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "assets/3d/tools/**"
+      - "assets/3d/manifest.json"
+      - ".github/workflows/generate-3d-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: farm-3d-assets
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install asset generator dependencies
+        run: python -m pip install --upgrade pip trimesh numpy
+
+      - name: Generate environment GLB assets
+        run: python assets/3d/tools/generate_environment.py
+
+      - name: Validate generated GLB files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import trimesh
+          files = sorted(Path("assets/3d/models").glob("*.glb"))
+          expected = {"terrain_patch", "red_barn", "grain_silo", "deciduous_tree", "fence_section", "pond"}
+          found = {p.stem for p in files}
+          missing = expected - found
+          if missing:
+              raise SystemExit(f"Missing GLB assets: {sorted(missing)}")
+          for path in files:
+              scene = trimesh.load(path, force="scene")
+              if not scene.geometry:
+                  raise SystemExit(f"Empty GLB: {path}")
+              print(f"OK {path}: {len(scene.geometry)} mesh parts")
+          PY
+
+      - name: Commit generated GLB assets
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Generate initial reusable farm 3D environment assets"
+          file_pattern: "assets/3d/models/*.glb"
