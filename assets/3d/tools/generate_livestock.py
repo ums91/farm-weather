@@ -69,6 +69,12 @@ def action(arm, name, keys, frame_end=48):
         for kp in fc.keyframe_points:
             kp.interpolation = "BEZIER"
     act.use_fake_user = True
+    # Store every clip on its own NLA track so all clips survive GLB export.
+    arm.animation_data.action = None
+    track = arm.animation_data.nla_tracks.new()
+    track.name = name
+    strip = track.strips.new(name, 1, act)
+    strip.name = name
     return act
 
 def export(species, arm, actions):
