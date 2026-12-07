@@ -30,6 +30,16 @@ void main() {
       expect(farm.livestockHoursToNextUnit('Cow Milk'), double.infinity);
     });
 
+    test('daily livestock revenue reflects herd size, product prices and care', () {
+      final farm = FarmSimulation(autoCareEnabled: false, animals: [
+        FarmAnimal(name: 'Clucky', type: 'Chicken', breed: 'Rhode Island Red', hunger: 100, hydration: 100),
+        FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian', hunger: 100, hydration: 100),
+      ]);
+      expect(farm.livestockDailyRevenueEstimate(), closeTo((.8 * 2) + (7 * 3), .0001));
+      farm.animals.first.hunger = 20;
+      expect(farm.livestockDailyRevenueEstimate(), closeTo(21, .0001));
+    });
+
     test('poor feeding reduces livestock output', () {
       final farm = FarmSimulation(autoCareEnabled: false, animals: [
         FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey', hunger: 55, hydration: 100),
