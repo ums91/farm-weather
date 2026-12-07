@@ -65,9 +65,8 @@ def action(arm, name, keys, frame_end=48):
         for frame, value in samples:
             setattr(pb, channel, value)
             pb.keyframe_insert(data_path=channel, frame=frame, group=bone_name)
-    for fc in act.fcurves:
-        for kp in fc.keyframe_points:
-            kp.interpolation = "BEZIER"
+    # Blender 5 uses layered Actions; keyframes are inserted into the
+    # active action slot automatically. Avoid the removed Action.fcurves API.
     act.use_fake_user = True
     # Store every clip on its own NLA track so all clips survive GLB export.
     arm.animation_data.action = None
