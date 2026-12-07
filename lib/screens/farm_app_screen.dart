@@ -295,7 +295,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             ? 'Current outlook may bring harvest forward by about ${shift.abs().toStringAsFixed(1)} farm days.'
             : 'Current outlook is close to the crop’s baseline schedule.',
           style: const TextStyle(color: muted, fontSize: 9, height: 1.35)),
-        const SizedBox(height: 3),
+        const SizedBox(height: 10),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: () => _harvestAction(crop),
+          icon: const Icon(Icons.agriculture, size: 17),
+          label: Text(ready ? 'Harvest ${crop.name}' : 'Harvest · ${crop.progress.round()}% grown'),
+          style: FilledButton.styleFrom(backgroundColor: forest, foregroundColor: Colors.white, minimumSize: const Size(0, 42), textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+        )),
+        const SizedBox(height: 5),
         const Text('Projection averages the next 7 days of weather with current humidity and soil moisture. One farm day = 24 real minutes in this simulation.', style: TextStyle(color: muted, fontSize: 8, height: 1.3)),
       ]),
     );
@@ -1366,16 +1373,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: FilledButton.icon(
-              onPressed: crop.progress >= 100 ? () => _harvest(crop) : null,
+              onPressed: () => _harvestAction(crop),
               icon: const Icon(Icons.agriculture, size: 16),
               label: Text(crop.progress >= 100 ? 'Harvest crop' : 'Harvest · ${crop.progress.round()}%'),
-              style: FilledButton.styleFrom(
-                backgroundColor: forest,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFFE5E9E1),
-                disabledForegroundColor: muted,
-                minimumSize: const Size(0, 40),
-              ),
+              style: FilledButton.styleFrom(backgroundColor: forest, foregroundColor: Colors.white, minimumSize: const Size(0, 40)),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
@@ -1849,6 +1850,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         _toast(e.toString());
       }
     }
+  }
+
+  Future<void> _harvestAction(FarmCrop crop) async {
+    if (crop.progress < 100) {
+      _toast('${crop.name} is still growing · ${(100 - crop.progress).ceil()}% remaining before harvest.');
+      return;
+    }
+    await _harvest(crop);
   }
 
   Future<void> _harvest(FarmCrop crop) async {
