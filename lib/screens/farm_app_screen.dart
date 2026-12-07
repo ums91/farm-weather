@@ -366,6 +366,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       else if (crop.moisture < 30) alerts.add('${crop.field} is dry (${crop.moisture.round()}% soil moisture). Water the ${crop.name.toLowerCase()} crop.');
     }
     for (final animal in farm!.animals) { if (animal.hunger < 25) alerts.add('${animal.name} needs feeding. Hunger is ${animal.hunger.round()}%.'); if (animal.hydration < 25) alerts.add('${animal.name} needs drinking water. Hydration is ${animal.hydration.round()}%.'); if (animal.energy < 18) alerts.add('${animal.name} is exhausted and needs rest.'); if (animal.health < 55) alerts.add('${animal.name} health needs attention (${animal.health.round()}%).'); }
+    for (final entry in farm!.livestockInventory.entries) {
+      if (entry.value >= 1) {
+        final quantity = entry.value >= 10 ? entry.value.toStringAsFixed(0) : entry.value.toStringAsFixed(1);
+        alerts.add('$quantity ${entry.key} ready to sell · estimated value ${(entry.value * (FarmSimulation.livestockProductPrices[entry.key] ?? 0)).round()} coins.');
+      }
+    }
     if (farm!.waterLitres < 1000) alerts.add('Water reserve is low. Refill the tank soon.');
     if (farm!.feedKg < 25) alerts.add('Animal feed stock is running low.');
     if (weather != null && weather!.temperature > 34) alerts.add('Heat stress risk: check soil moisture and avoid midday watering.');
