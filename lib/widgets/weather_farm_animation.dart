@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:html' as html;
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
@@ -18,7 +17,7 @@ class _WeatherFarmAnimationState extends State<WeatherFarmAnimation> {
   late final String _viewType;
   html.IFrameElement? _frame;
 
-  String get _state => 'farm-weather:${'{"code":${widget.weatherCode},"day":${widget.isDay}}'}';
+  String get _state => 'farm-weather:{"code":${widget.weatherCode},"day":${widget.isDay}}';
 
   void _sendState() {
     final frame = _frame;
