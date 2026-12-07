@@ -1,7 +1,7 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-_flutter.loader.load({
+Promise.resolve(_flutter.loader.load({
   onEntrypointLoaded: async function(engineInitializer) {
     try {
       const appRunner = await engineInitializer.initializeEngine();
@@ -14,7 +14,7 @@ _flutter.loader.load({
       console.error('FarmWeather startup failed:', error);
     }
   }
-}).catch(function(error) {
+})).catch(function(error) {
   window.__farmWeatherShowError?.(error && (error.stack || error.message) || error);
   console.error('Flutter loader failed:', error);
 });
