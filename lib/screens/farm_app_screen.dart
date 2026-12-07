@@ -428,6 +428,82 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _notificationButton() => Stack(clipBehavior: Clip.none, children: [ _iconButton(Icons.notifications_none, _showNotifications), if (_farmAlerts().isNotEmpty) Positioned(right: 0, top: 0, child: Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFD65F45), shape: BoxShape.circle))) ]);
   Widget _iconButton(IconData icon, VoidCallback action) => Material(color: card, elevation: 1.5, shadowColor: forest.withValues(alpha: .10), shape: const CircleBorder(), child: InkWell(onTap: action, customBorder: const CircleBorder(), child: SizedBox(width: 44, height: 44, child: Icon(icon, color: forest, size: 20))));
   Widget _section(String title, {Widget? trailing}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.35))), if (trailing != null) trailing]);
+  String _productionEtaLabel(double farmHours, String product) {
+    if (!farmHours.isFinite) {
+      final animal = product == 'Eggs' ? 'chickens' : product == 'Cow Milk' ? 'cows' : product == 'Goat Milk' ? 'goats' : 'sheep';
+      return 'Raise and care for $animal to start production';
+    }
+    final minutes = farmHours.ceil().clamp(1, 999999);
+    if (minutes < 60) return 'Next unit in about $minutes min';
+    if (minutes < 1440) {
+      final hours = minutes ~/ 60, remaining = minutes % 60;
+      return 'Next unit in about ${hours}h ${remaining}m';
+    }
+    final days = minutes ~/ 1440, remainingHours = (minutes % 1440) ~/ 60;
+    return 'Next unit in about ${days}d ${remainingHours}h';
+  }
+
+  Widget _livestockProductTile(String product) {
+    final quantity = farm!.livestockInventory[product] ?? 0;
+    final progress = farm!.livestockProductProgress(product);
+    final ratePerDay = farm!.livestockProductionRatePerFarmHour(product) * 24;
+    final eta = farm!.livestockHoursToNextUnit(product);
+    final unit = product == 'Eggs' ? 'eggs' : product == 'Wool' ? 'kg' : 'L';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(product, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
+            Text('${quantity.toStringAsFixed(2)} $unit stored · ${FarmSimulation.livestockProductPrices[product]} coins per unit', style: const TextStyle(color: muted, fontSize: 9)),
+          ])),
+          FilledButton.tonal(
+            onPressed: quantity >= .01 ? () => _sellLivestockProduct(product, quantity) : null,
+            child: const Text('Sell all'),
+          ),
+        ]),
+        const SizedBox(height: 7),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+          value: ratePerDay <= 0 ? 0 : progress,
+          minHeight: 7,
+          backgroundColor: const Color(0xFFE9EDE4),
+          valueColor: const AlwaysStoppedAnimation<Color>(green),
+        )),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(child: Text(ratePerDay <= 0 ? _productionEtaLabel(double.infinity, product) : _productionEtaLabel(eta, product), style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w600))),
+          Text(ratePerDay <= 0 ? 'PAUSED' : '${ratePerDay.toStringAsFixed(2)} $unit / farm day', style: const TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w800)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _homeAchievementRow() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _section('Achievements', trailing: TextButton(onPressed: () => setState(() => tab = 5), child: const Text('View all'))),
+    const SizedBox(height: 8),
+    SizedBox(height: 82, child: ListView(
+      scrollDirection: Axis.horizontal,
+      children: FarmSimulation.achievementCatalog.map((achievement) {
+        final claimed = farm!.isAchievementUnlocked(achievement.id);
+        return Container(
+          width: 148,
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(13), border: Border.all(color: claimed ? const Color(0xFFC9DEC8) : const Color(0xFFE9EDE4))),
+          child: Row(children: [
+            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 16)),
+            const SizedBox(width: 7),
+            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(achievement.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 9, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(claimed ? 'Unlocked' : '+${achievement.coins} coins', style: TextStyle(color: claimed ? green : const Color(0xFFB47A24), fontSize: 8, fontWeight: FontWeight.w800)),
+            ])),
+          ]),
+        );
+      }).toList(),
+    )),
+  ]);
+
 
   Widget _home() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading(_greeting(), '${_istDate()} · ${farm!.farmName}', showNotifications: true),
@@ -450,10 +526,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Farm Day ${farm!.farmDay} · ${farm!.dailyStreak}-day reward streak', style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
         const SizedBox(height: 3),
-        Text('Next daily bonus: ${20 + ((farm!.dailyStreak + 1).clamp(1, 8) * 5)} coins when this farm day is complete', style: const TextStyle(color: muted, fontSize: 9)),
+        Text('Next daily bonus: ${40 + ((farm!.dailyStreak + 1).clamp(1, 8) * 10)} coins when this farm day is complete', style: const TextStyle(color: muted, fontSize: 9)),
       ])),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [const Text('EARNED', style: TextStyle(color: muted, fontSize: 7, fontWeight: FontWeight.w900)), Text('${farm!.totalDailyBonusCoins}', style: const TextStyle(color: forest, fontSize: 15, fontWeight: FontWeight.w900)), const Text('bonus coins', style: TextStyle(color: muted, fontSize: 7))]),
     ])),
+    const SizedBox(height: 14),
+    _homeAchievementRow(),
     const SizedBox(height: 9),
     Row(children: [
       Expanded(child: _stat('${farm!.crops.length}', 'Growing crops', Icons.eco)),
@@ -1265,18 +1343,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _section('Livestock products', trailing: const Text('AUTO-PRODUCED', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900))),
     const SizedBox(height: 5),
     _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Healthy, well-cared-for animals produce goods over farm time. Sell stored products for coins.', style: TextStyle(color: muted, fontSize: 9)),
-      const SizedBox(height: 8),
-      if (farm!.livestockInventory.isEmpty)
-        const Text('No products in storage yet. Keep your animals healthy and check back after some farm time.', style: TextStyle(color: muted, fontSize: 10))
-      else
-        ...farm!.livestockInventory.entries.map((entry) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(entry.key, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
-            Text('${entry.value.toStringAsFixed(2)} ${entry.key == 'Eggs' ? 'eggs' : entry.key == 'Wool' ? 'kg' : 'L'} ready · ${FarmSimulation.livestockProductPrices[entry.key]} coins per unit', style: const TextStyle(color: muted, fontSize: 9)),
-          ])),
-          FilledButton.tonal(onPressed: () => _sellLivestockProduct(entry.key, entry.value), child: const Text('Sell all')),
-        ]))),
+      const Text('Production continues with farm time. One real minute advances one farm hour; progress and estimated time update automatically.', style: TextStyle(color: muted, fontSize: 9, height: 1.4)),
+      const SizedBox(height: 7),
+      ...['Eggs', 'Cow Milk', 'Goat Milk', 'Wool'].map(_livestockProductTile),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
