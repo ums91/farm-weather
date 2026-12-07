@@ -28,10 +28,10 @@ function crops(t){ctx.save();ctx.beginPath();ctx.moveTo(280,254);ctx.lineTo(606,
 for(let r=0;r<8;r++){let top=250+r*33,bottom=286+r*34;ctx.fillStyle=r%2?'#986a45':'#805333';ctx.beginPath();ctx.moveTo(280-r*8,top);ctx.lineTo(606,top-4);ctx.lineTo(606,bottom);ctx.lineTo(220-r*4,bottom+4);ctx.closePath();ctx.fill();for(let x=300-r*9;x<640;x+=55-r*2){const y=top+(x-280)*.018;ctx.strokeStyle='#68452f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+3,y+34);ctx.stroke();ctx.save();ctx.translate(x+1,y+12);ctx.rotate(Math.sin(t*2+x)*.07*(weather>=2?3:1));ctx.strokeStyle='#4d984c';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(0,-2);ctx.moveTo(0,4);ctx.quadraticCurveTo(-13,-5,-12,-12);ctx.quadraticCurveTo(-2,-13,0,3);ctx.moveTo(0,2);ctx.quadraticCurveTo(12,-8,13,-14);ctx.quadraticCurveTo(3,-12,0,2);ctx.stroke();ctx.fillStyle='#71b75d';ctx.beginPath();ctx.ellipse(-8,-9,5,2,-.5,0,Math.PI*2);ctx.ellipse(8,-10,5,2,.5,0,Math.PI*2);ctx.fill();ctx.restore()}}
 ctx.restore();}
 // animation scene
-function draw(t){const storm=weather>=2,rain=weather===3||weather===5,snowing=weather===6||weather===7;const sky=ctx.createLinearGradient(0,0,0,255);sky.addColorStop(0,isDay?(storm?'#879eae':'#8fc5d1'):'#172b43');sky.addColorStop(1,isDay?'#c3d4c6':'#536b79');ctx.fillStyle=sky;ctx.fillRect(0,0,606,512);
+function draw(t){const rain=(weather>=51&&weather<=67)||(weather>=80&&weather<=82)||(weather>=95&&weather<=99),snowing=(weather>=71&&weather<=77)||(weather>=85&&weather<=86),cloudy=[1,2,3,45,48].includes(weather)||rain||snowing,storm=rain||weather>=95;const sky=ctx.createLinearGradient(0,0,0,255);sky.addColorStop(0,isDay?(storm?'#879eae':'#8fc5d1'):'#172b43');sky.addColorStop(1,isDay?'#c3d4c6':'#536b79');ctx.fillStyle=sky;ctx.fillRect(0,0,606,512);
 if(!storm&&isDay){ctx.fillStyle='#f8dc8a';ctx.beginPath();ctx.arc(78,78,26,0,Math.PI*2);ctx.fill()}
 if(storm){for(let i=0;i<7;i++)cloud(((i*112-t*(weather===2?4:10))%820+820)%820-90,55+(i%3)*28,95+(i%2)*18,.97);for(let i=0;i<5;i++)cloud(((i*151-t*5+900)%900)-120,106+(i%2)*17,80,.7)}
-else if(weather===1){for(let i=0;i<4;i++)cloud(((i*180-t*8+800)%800)-90,78+(i%2)*30,70,.72)}
+else if(cloudy){for(let i=0;i<4;i++)cloud(((i*180-t*8+800)%800)-90,78+(i%2)*30,70,.72)}
 // far hills and meadow
 ctx.fillStyle=isDay?'#72a96a':'#345d51';ctx.beginPath();ctx.moveTo(0,190);ctx.quadraticCurveTo(140,145,270,185);ctx.quadraticCurveTo(410,145,606,184);ctx.lineTo(606,335);ctx.lineTo(0,335);ctx.fill();
 ctx.fillStyle='#4d965b';ctx.fillRect(0,215,606,120);
@@ -50,7 +50,7 @@ crops(t);line(287,278,606,273,'#263e3e',4);line(287,280,606,275,'#6e9a91',1);for
 for(let i=0;i<12;i++){const x=285+i*11,y=252+i*2;ctx.fillStyle=i%2?'#e8d17b':'#e6a5a0';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()}
 if(rain){ctx.strokeStyle='rgba(229,242,248,.62)';ctx.lineWidth=1.6;for(const d of drops){d.x-=d.v*.016;d.y+=d.v*.028;if(d.y>520){d.y=-12;d.x=Math.random()*650}if(d.x<-20)d.x=620;ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-7,d.y+17);ctx.stroke()}}
 if(snowing){ctx.fillStyle='rgba(255,255,255,.85)';for(const f of snow){f.y+=f.v*.012;f.x+=Math.sin(t+f.y)*.18;if(f.y>520)f.y=-5;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill()}}
-if(weather===2){ctx.strokeStyle='rgba(232,244,238,.35)';ctx.lineWidth=2;for(let i=0;i<8;i++){const x=(i*91+t*24)%650;line(x,240+(i%3)*45,x-17,245+(i%3)*45,'rgba(232,244,238,.35)',2)}}
+if(weather===2||rain){ctx.strokeStyle='rgba(232,244,238,.35)';ctx.lineWidth=2;for(let i=0;i<8;i++){const x=(i*91+t*24)%650;line(x,240+(i%3)*45,x-17,245+(i%3)*45,'rgba(232,244,238,.35)',2)}}
 if(!isDay){ctx.fillStyle='#f8e7b5';ctx.beginPath();ctx.arc(530,65,16,0,Math.PI*2);ctx.fill();for(let i=0;i<22;i++){ctx.fillStyle='rgba(255,255,255,.65)';ctx.fillRect((i*71)%606,(i*37)%130,2,2)}}
 }
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;phase+=dt;draw(phase);requestAnimationFrame(loop)}
