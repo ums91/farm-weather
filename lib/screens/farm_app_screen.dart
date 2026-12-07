@@ -1960,36 +1960,109 @@ class _HomeFarmScenePainter extends CustomPainter {
     _paintBirds(canvas);
     _paintHillsideDetails(canvas);
 
-    // Farmhouse and warm windows.
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(226, 111, 62, 45), const Radius.circular(4)), Paint()..color = const Color(0xFFE9D9B8));
-    final roof = Path()..moveTo(218, 118)..lineTo(257, 88)..lineTo(296, 118)..close();
-    canvas.drawPath(roof, Paint()..color = const Color(0xFFB65F49));
-    canvas.drawRect(const Rect.fromLTWH(252, 132, 13, 24), Paint()..color = const Color(0xFF76533B));
-    canvas.drawRect(const Rect.fromLTWH(232, 125, 12, 11), Paint()..color = const Color(0xFF9CC9D0));
-    if (!isDay) {
-      canvas.drawRect(const Rect.fromLTWH(232, 125, 12, 11), Paint()..color = const Color(0xFFFFD98A));
+    // Red farm barn, based on the reference scene, with warm windows after sunset.
+    canvas.drawOval(const Rect.fromLTWH(213, 148, 89, 13), Paint()..color = const Color(0xFF294B36).withValues(alpha: .2));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(222, 111, 66, 46), const Radius.circular(3)), Paint()..color = const Color(0xFFB94F43));
+    final barnRoof = Path()..moveTo(215, 116)..lineTo(255, 86)..lineTo(295, 116)..close();
+    canvas.drawPath(barnRoof, Paint()..color = const Color(0xFF713D37));
+    canvas.drawLine(const Offset(222, 119), const Offset(288, 119), Paint()..color = const Color(0xFFE18A70)..strokeWidth = 2);
+    canvas.drawRect(const Rect.fromLTWH(245, 129, 22, 28), Paint()..color = const Color(0xFFF0DDB9));
+    canvas.drawRect(const Rect.fromLTWH(248, 132, 16, 25), Paint()..color = const Color(0xFF71483A));
+    final barnDoor = Paint()..color = const Color(0xFFF4E5C9)..strokeWidth = 2;
+    canvas.drawLine(const Offset(248, 133), const Offset(264, 156), barnDoor);
+    canvas.drawLine(const Offset(264, 133), const Offset(248, 156), barnDoor);
+    canvas.drawRect(const Rect.fromLTWH(229, 124, 9, 10), Paint()..color = !isDay ? const Color(0xFFFFD98A) : const Color(0xFF9CC9D0));
+    canvas.drawRect(const Rect.fromLTWH(273, 124, 9, 10), Paint()..color = !isDay ? const Color(0xFFFFD98A) : const Color(0xFF9CC9D0));
+    // A small feed silo and wind turbines establish a working farm horizon.
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(298, 119, 18, 37), const Radius.circular(7)), Paint()..color = const Color(0xFFB7C7B7));
+    canvas.drawArc(const Rect.fromLTWH(298, 111, 18, 17), math.pi, math.pi, false, Paint()..color = const Color(0xFF829B8B)..style = PaintingStyle.stroke..strokeWidth = 3);
+    for (final turbine in [const Offset(112, 112), const Offset(164, 103)]) {
+      canvas.drawLine(Offset(turbine.dx, turbine.dy), Offset(turbine.dx, 151), Paint()..color = const Color(0xFFE7E9DB)..strokeWidth = 2);
+      final angle = phase * math.pi * 2 * (turbine.dx < 130 ? 1.0 : -.72);
+      for (int blade = 0; blade < 3; blade++) {
+        final a = angle + blade * math.pi * 2 / 3;
+        canvas.drawLine(turbine, turbine + Offset(math.cos(a) * 12, math.sin(a) * 12), Paint()..color = const Color(0xFFF1F1E4)..strokeWidth = 2.2..strokeCap = StrokeCap.round);
+      }
+      canvas.drawCircle(turbine, 2.4, Paint()..color = const Color(0xFF60796B));
     }
 
-    // Orchard trees sway gently in the wind.
-    for (final p in [const Offset(205, 131), const Offset(310, 136), const Offset(330, 124), const Offset(190, 145)]) {
+    // Orchard trees sway with stronger gust response during storms.
+    for (final p in [const Offset(194, 135), const Offset(310, 139), const Offset(337, 125), const Offset(178, 146)]) {
       canvas.drawRect(Rect.fromLTWH(p.dx - 2, p.dy, 4, 13), Paint()..color = const Color(0xFF75533B));
       canvas.save();
       canvas.translate(p.dx, p.dy);
-      canvas.rotate(math.sin(phase * math.pi * 2 + p.dx) * (_rain || _storm ? .07 : .035));
-      canvas.drawCircle(Offset.zero, 9, Paint()..color = const Color(0xFF315F3C));
+      canvas.rotate(math.sin(phase * math.pi * 2 + p.dx) * (_rain || _storm ? .09 : .035));
+      canvas.drawCircle(Offset.zero, 10, Paint()..color = const Color(0xFF315F3C));
       canvas.drawCircle(const Offset(-3, -3), 6, Paint()..color = const Color(0xFF79A95C));
+      canvas.drawCircle(const Offset(4, 1), 5, Paint()..color = const Color(0xFF548B4C));
       canvas.restore();
     }
 
-    // Foreground cultivated rows and animated crop leaves.
-    final rows = Paint()..color = const Color(0xFFB68B55)..strokeWidth = 2..strokeCap = StrokeCap.round;
-    for (int i = 0; i < 7; i++) {
-      final y = 177 + i * 7.0;
-      canvas.drawLine(Offset(12, y), Offset(174, y - 5), rows);
-      for (int j = 0; j < 8; j++) {
-        final sway = math.sin(phase * math.pi * 2 + i * .7 + j * .18) * (_storm || _rain ? 2.4 : 1.3);
-        final x = 20 + j * 20.0 + (i.isEven ? 0 : 5) + sway;
-        canvas.drawOval(Rect.fromCenter(center: Offset(x, y - 3), width: 7, height: 3), Paint()..color = i.isEven ? const Color(0xFFB8D16F) : const Color(0xFF8EBC62));
+    // A reflective pond with animated ripples on the left side of the farm.
+    canvas.drawOval(const Rect.fromLTWH(20, 163, 73, 28), Paint()..color = const Color(0xFF315F50));
+    canvas.drawOval(const Rect.fromLTWH(23, 160, 68, 25), Paint()..color = const Color(0xFF4D9DB7));
+    canvas.drawOval(const Rect.fromLTWH(29, 164, 55, 16), Paint()..color = const Color(0xFF70C5D2));
+    for (int i = 0; i < 3; i++) {
+      final ripple = (math.sin(phase * math.pi * 2 + i * 1.8) + 1) * 2;
+      canvas.drawOval(Rect.fromCenter(center: Offset(52 + i * 7.0, 171), width: 15 + ripple, height: 2.2 + ripple * .15),
+        Paint()..color = const Color(0xFFD9F4EA).withValues(alpha: .42));
+    }
+
+    // Small animated cattle in the pasture, with distinct patches and gentle grazing.
+    for (int i = 0; i < 3; i++) {
+      final x = 105 + i * 29.0 + math.sin(phase * math.pi * 2 + i) * 1.8;
+      final y = 160 + (i.isEven ? 0 : 9) + math.sin(phase * math.pi * 2 + i * 1.4) * 1.2;
+      canvas.drawOval(Rect.fromLTWH(x - 9, y - 4, 20, 11), Paint()..color = const Color(0xFFF1EBDD));
+      canvas.drawOval(Rect.fromLTWH(x - 5, y - 3, 6, 5), Paint()..color = const Color(0xFF514B43));
+      canvas.drawOval(Rect.fromLTWH(x + 4, y, 5, 4), Paint()..color = const Color(0xFF514B43));
+      canvas.drawCircle(Offset(x + 10, y - 4), 4.2, Paint()..color = const Color(0xFFF1EBDD));
+      canvas.drawCircle(Offset(x + 12, y - 3), 1, Paint()..color = const Color(0xFF354038));
+      for (int leg = 0; leg < 4; leg++) {
+        final lx = x - 6 + leg * 4.5;
+        final step = math.sin(phase * math.pi * 4 + i + leg) * 1.2;
+        canvas.drawLine(Offset(lx, y + 5), Offset(lx + step, y + 10), Paint()..color = const Color(0xFF594B3E)..strokeWidth = 1.4);
+      }
+    }
+
+    // Perspective vegetable beds: rich tilled soil, furrows and individual seedlings.
+    final field = Path()
+      ..moveTo(111, 157)..lineTo(360, 145)..lineTo(360, 224)..lineTo(95, 224)..close();
+    canvas.drawPath(field, Paint()..color = const Color(0xFF765039));
+    final fieldEdge = Paint()..color = const Color(0xFFB18A5C)..strokeWidth = 2;
+    canvas.drawLine(const Offset(111, 157), const Offset(360, 145), fieldEdge);
+    for (int row = 0; row < 7; row++) {
+      final t = row / 6;
+      final y = 164 + t * 57;
+      final left = 116 - t * 20;
+      final right = 360.0;
+      final furrow = Paint()..color = const Color(0xFF543B2D).withValues(alpha: .72)..strokeWidth = 1.5;
+      canvas.drawLine(Offset(left, y), Offset(right, 150 + t * 74), furrow);
+      canvas.drawLine(Offset(left, y + 3), Offset(right, 153 + t * 74), Paint()..color = const Color(0xFFB18455).withValues(alpha: .5)..strokeWidth = 1);
+      for (int plant = 0; plant < 9; plant++) {
+        final u = plant / 8;
+        final x = left + (right - left) * u;
+        final py = y + (150 + t * 74 - y) * u - 1;
+        final sway = math.sin(phase * math.pi * 2 + row * .7 + plant * .9) * (_storm || _rain ? 2.3 : 1.1);
+        final height = 3.5 + t * 4.2;
+        final stem = Paint()..color = const Color(0xFF477A3F)..strokeWidth = 1.25..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(x, py), Offset(x + sway * .25, py - height), stem);
+        canvas.drawOval(Rect.fromCenter(center: Offset(x - 2.2 + sway, py - height * .62), width: 5.8 + t * 1.5, height: 3.2 + t),
+          Paint()..color = row.isEven ? const Color(0xFF83B94F) : const Color(0xFFB1C95D));
+        canvas.drawOval(Rect.fromCenter(center: Offset(x + 2.1 + sway, py - height * .78), width: 5.5 + t * 1.5, height: 3 + t),
+          Paint()..color = const Color(0xFF5D9B48));
+        if ((row + plant) % 7 == 0) {
+          canvas.drawCircle(Offset(x, py - height - 1.5), 1.3, Paint()..color = const Color(0xFFE7C65C));
+        }
+      }
+    }
+    // A blue irrigation line and a fine sprinkler spray across the planted beds.
+    canvas.drawLine(const Offset(157, 170), const Offset(355, 162), Paint()..color = const Color(0xFF4A91B2)..strokeWidth = 2.2);
+    canvas.drawLine(const Offset(157, 168), const Offset(355, 160), Paint()..color = const Color(0xFFB5D9DF)..strokeWidth = .7);
+    canvas.drawRect(const Rect.fromLTWH(153, 163, 5, 10), Paint()..color = const Color(0xFF4384A3));
+    if (_rain) {
+      for (int i = 0; i < 5; i++) {
+        final x = 178 + i * 31.0;
+        canvas.drawLine(Offset(x, 164), Offset(x - 4, 174), Paint()..color = const Color(0xFFAEDCE8).withValues(alpha: .7)..strokeWidth: 1);
       }
     }
 
