@@ -73,7 +73,7 @@ class FarmSimulation {
     final completedDays = (gameHours / 24).floor();
     for (var day = previousCompletedDays + 1; day <= completedDays; day++) {
       dailyStreak = day == lastRewardedFarmDay + 1 ? dailyStreak + 1 : 1;
-      final reward = 20 + (dailyStreak.clamp(1, 8) * 5).toInt();
+      final reward = 40 + (dailyStreak.clamp(1, 8) * 10).toInt();
       coins += reward;
       totalDailyBonusCoins += reward;
       dailyReward += reward;
@@ -220,14 +220,38 @@ class FarmSimulation {
   static const livestockProductRates = {'Chicken': {'Eggs': .8}, 'Cow': {'Cow Milk': 7.0}, 'Goat': {'Goat Milk': 2.5}, 'Sheep': {'Wool': .25}};
   static const livestockProductPrices = {'Eggs': 2, 'Cow Milk': 3, 'Goat Milk': 5, 'Wool': 16};
 
-  void _produceLivestockGoods(FarmAnimal animal, double hours) {
-    final products = livestockProductRates[animal.type];
-    if (products == null || hours <= 0 || animal.health < 30 || animal.hunger < 20 || animal.hydration < 20) return;
+  double _livestockCareFactor(FarmAnimal animal) {
+    if (animal.health < 30 || animal.hunger < 20 || animal.hydration < 20) return 0;
     final healthFactor = (animal.health / 100).clamp(.35, 1.0).toDouble();
     final hungerFactor = animal.hunger < 40 ? .5 : animal.hunger < 65 ? .8 : 1.0;
     final hydrationFactor = animal.hydration < 40 ? .5 : animal.hydration < 65 ? .8 : 1.0;
     final energyFactor = animal.energy < 20 ? .75 : 1.0;
-    final careFactor = healthFactor * hungerFactor * hydrationFactor * energyFactor;
+    return healthFactor * hungerFactor * hydrationFactor * energyFactor;
+  }
+
+  double livestockProductionRatePerFarmHour(String product) {
+    var rate = 0.0;
+    for (final animal in animals) {
+      final dailyRate = livestockProductRates[animal.type]?[product] ?? 0;
+      rate += dailyRate / 24 * _livestockCareFactor(animal);
+    }
+    return rate;
+  }
+
+  double livestockProductProgress(String product) =>
+      ((livestockInventory[product] ?? 0) % 1).clamp(0.0, 1.0).toDouble();
+
+  double livestockHoursToNextUnit(String product) {
+    final rate = livestockProductionRatePerFarmHour(product);
+    if (rate <= 0) return double.infinity;
+    return (1 - livestockProductProgress(product)) / rate;
+  }
+
+  void _produceLivestockGoods(FarmAnimal animal, double hours) {
+    final products = livestockProductRates[animal.type];
+    if (products == null || hours <= 0) return;
+    final careFactor = _livestockCareFactor(animal);
+    if (careFactor <= 0) return;
     for (final entry in products.entries) {
       livestockInventory[entry.key] = (livestockInventory[entry.key] ?? 0) + entry.value * hours / 24 * careFactor;
     }
