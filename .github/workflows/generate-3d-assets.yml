@@ -36,13 +36,21 @@ jobs:
       - name: Generate environment GLB assets
         run: python assets/3d/tools/generate_environment.py
 
+      - name: Install Blender for rigged character generation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Generate animated livestock GLB assets
+        run: blender --background --python assets/3d/tools/generate_livestock.py
+
       - name: Validate generated GLB files
         run: |
           python - <<'PY'
           from pathlib import Path
           import trimesh
           files = sorted(Path("assets/3d/models").glob("*.glb"))
-          expected = {"terrain_patch", "red_barn", "grain_silo", "deciduous_tree", "fence_section", "pond"}
+          expected = {"terrain_patch", "red_barn", "grain_silo", "deciduous_tree", "fence_section", "pond", "cow", "sheep", "goat", "chicken"}
           found = {p.stem for p in files}
           missing = expected - found
           if missing:
@@ -57,5 +65,5 @@ jobs:
       - name: Commit generated GLB assets
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "Generate initial reusable farm 3D environment assets"
+          commit_message: "Generate reusable farm environment and animated livestock assets"
           file_pattern: "assets/3d/models/*.glb"
