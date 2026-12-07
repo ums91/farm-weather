@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "units": "metres",
+  "camera": {
+    "type": "fixed-elevated-top-down",
+    "elevationDegrees": 60,
+    "projection": "perspective",
+    "composition": "reference-video-farm-layout"
+  },
+  "renderTarget": "realistic-mobile-game-graphics",
+  "assets": [
+    {
+      "id": "terrain_patch",
+      "category": "environment",
+      "file": "models/terrain_patch.glb",
+      "status": "generator-ready"
+    },
+    {
+      "id": "red_barn",
+      "category": "buildings",
+      "file": "models/red_barn.glb",
+      "status": "generator-ready"
+    },
+    {
+      "id": "grain_silo",
+      "category": "buildings",
+      "file": "models/grain_silo.glb",
+      "status": "generator-ready"
+    },
+    {
+      "id": "deciduous_tree",
+      "category": "vegetation",
+      "file": "models/deciduous_tree.glb",
+      "status": "generator-ready"
+    },
+    {
+      "id": "fence_section",
+      "category": "environment",
+      "file": "models/fence_section.glb",
+      "status": "generator-ready"
+    },
+    {
+      "id": "pond",
+      "category": "environment",
+      "file": "models/pond.glb",
+      "status": "generator-ready"
+    }
+  ],
+  "nextBatches": [
+    "farmhouse-and-greenhouse",
+    "livestock-rigged-models",
+    "species-specific-crops",
+    "weather-effects"
+  ]
+}
