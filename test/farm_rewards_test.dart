@@ -6,14 +6,14 @@ void main() {
     test('credits a daily bonus when a farm day completes and increases streak reward', () {
       final farm = FarmSimulation()..lastTick = DateTime.now().toUtc().subtract(const Duration(minutes: 24));
       final first = farm.advance(temperature: 20, humidity: 55, raining: false);
-      expect(first, 25);
+      expect(first, 50);
       expect(farm.dailyStreak, 1);
-      expect(farm.coins, 275);
+      expect(farm.coins, 300);
       farm.lastTick = DateTime.now().toUtc().subtract(const Duration(minutes: 24));
       final second = farm.advance(temperature: 20, humidity: 55, raining: false);
-      expect(second, 30);
+      expect(second, 60);
       expect(farm.dailyStreak, 2);
-      expect(farm.totalDailyBonusCoins, 55);
+      expect(farm.totalDailyBonusCoins, 110);
     });
 
     test('achievement rewards are one-time and award coins', () {
