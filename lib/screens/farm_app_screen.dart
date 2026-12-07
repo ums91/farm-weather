@@ -489,6 +489,37 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     );
   }
 
+  Widget _livestockEarningsSummary() {
+    final daily = farm!.livestockDailyRevenueEstimate();
+    final stockValue = farm!.livestockInventory.entries.fold<double>(
+      0, (sum, entry) => sum + entry.value * (FarmSimulation.livestockProductPrices[entry.key] ?? 0),
+    );
+    Widget metric(String label, String value, IconData icon) => Expanded(child: Row(children: [
+      Icon(icon, color: green, size: 17),
+      const SizedBox(width: 7),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(color: forest, fontSize: 15, fontWeight: FontWeight.w900)),
+      ])),
+    ]));
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(color: const Color(0xFFF0F4EA), borderRadius: BorderRadius.circular(13)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('HERD EARNINGS OUTLOOK', style: TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .6)),
+        const SizedBox(height: 8),
+        Row(children: [
+          metric('Projected per farm day', '${daily.toStringAsFixed(0)} coins', Icons.trending_up_rounded),
+          const SizedBox(width: 8),
+          metric('Current stock value', '${stockValue.toStringAsFixed(0)} coins', Icons.inventory_2_outlined),
+        ]),
+        const SizedBox(height: 7),
+        const Text('Estimate uses current animal health and care. One farm day equals 24 real minutes; actual earnings change as care conditions change.', style: TextStyle(color: muted, fontSize: 8, height: 1.35)),
+      ]),
+    );
+  }
+
   Widget _homeAchievementRow() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _section('Milestones & rewards', trailing: TextButton(onPressed: () => setState(() => tab = 5), child: Text('${farm!.claimedAchievements.length}/${FarmSimulation.achievementCatalog.length} · View all'))),
     const SizedBox(height: 8),
@@ -1354,6 +1385,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _section('Livestock products', trailing: const Text('AUTO-PRODUCED', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900))),
     const SizedBox(height: 5),
     _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _livestockEarningsSummary(),
+      const SizedBox(height: 9),
       const Text('Production continues with farm time. One real minute advances one farm hour; progress and estimated time update automatically.', style: TextStyle(color: muted, fontSize: 9, height: 1.4)),
       const SizedBox(height: 7),
       ...['Eggs', 'Cow Milk', 'Goat Milk', 'Wool'].map(_livestockProductTile),
