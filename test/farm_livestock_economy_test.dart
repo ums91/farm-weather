@@ -18,6 +18,18 @@ void main() {
       expect(farm.livestockInventory['Wool'], closeTo(.25, .0001));
     });
 
+    test('production timers estimate next unit from current stock and animal care', () {
+      final farm = FarmSimulation(autoCareEnabled: false, animals: [
+        FarmAnimal(name: 'Clucky', type: 'Chicken', breed: 'Rhode Island Red', hunger: 100, hydration: 100),
+      ]);
+      expect(farm.livestockProductionRatePerFarmHour('Eggs'), closeTo(.8 / 24, .0001));
+      expect(farm.livestockHoursToNextUnit('Eggs'), closeTo(30, .001));
+      farm.livestockInventory['Eggs'] = .5;
+      expect(farm.livestockProductProgress('Eggs'), .5);
+      expect(farm.livestockHoursToNextUnit('Eggs'), closeTo(15, .001));
+      expect(farm.livestockHoursToNextUnit('Cow Milk'), double.infinity);
+    });
+
     test('poor feeding reduces livestock output', () {
       final farm = FarmSimulation(autoCareEnabled: false, animals: [
         FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey', hunger: 55, hydration: 100),
