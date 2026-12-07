@@ -36,7 +36,7 @@ void main() {
         FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian', hunger: 100, hydration: 100),
       ]);
       expect(farm.livestockDailyRevenueEstimate(), closeTo((.8 * 2) + (7 * 3), .0001));
-      farm.animals.first.hunger = 20;
+      farm.animals.first.hunger = 10;
       expect(farm.livestockDailyRevenueEstimate(), closeTo(21, .0001));
     });
 
