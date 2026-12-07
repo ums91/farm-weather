@@ -39,9 +39,11 @@ jobs:
       - name: Install Blender for rigged character generation
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
 
       - name: Generate animated livestock GLB assets
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
         run: blender --background --python assets/3d/tools/generate_livestock.py
 
       - name: Validate generated GLB files
