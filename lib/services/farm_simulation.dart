@@ -73,7 +73,7 @@ class FarmSimulation {
     final completedDays = (gameHours / 24).floor();
     for (var day = previousCompletedDays + 1; day <= completedDays; day++) {
       dailyStreak = day == lastRewardedFarmDay + 1 ? dailyStreak + 1 : 1;
-      final reward = 40 + (dailyStreak.clamp(1, 8) * 10).toInt();
+      final reward = dailyBonusForStreak(dailyStreak);
       coins += reward;
       totalDailyBonusCoins += reward;
       dailyReward += reward;
@@ -108,6 +108,8 @@ class FarmSimulation {
     lastTick = now;
     return dailyReward;
   }
+
+  static int dailyBonusForStreak(int streak) => 60 + (streak.clamp(1, 10) * 15).toInt();
 
   static const achievementCatalog = <({String id, String title, String description, int coins})>[
     (id: 'first_harvest', title: 'First Harvest', description: 'Harvest your first crop.', coins: 40),
