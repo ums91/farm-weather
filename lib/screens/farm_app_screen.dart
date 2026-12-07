@@ -52,11 +52,21 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Future<void> _initialize() async {
-    final saved = await store.load();
+    FarmSimulation saved;
+    try {
+      saved = await store.load();
+    } catch (_) {
+      // Keep the web app usable if browser storage is unavailable or blocked.
+      saved = FarmSimulation();
+    }
     saved.lastTick ??= DateTime.now().toUtc();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
-    await store.save(saved);
+    try {
+      await store.save(saved);
+    } catch (_) {
+      // The session remains playable even when persistence is unavailable.
+    }
   }
 
   @override
