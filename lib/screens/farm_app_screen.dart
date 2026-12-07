@@ -1365,14 +1365,19 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ]),
           const SizedBox(height: 8),
           Row(children: [
-            if (crop.progress >= 100)
-              Expanded(child: FilledButton.icon(
-                onPressed: () => _harvestCrop(crop),
-                icon: const Icon(Icons.agriculture, size: 16),
-                label: const Text('Harvest crop'),
-                style: FilledButton.styleFrom(backgroundColor: forest, foregroundColor: Colors.white, minimumSize: const Size(0, 40)),
-              )),
-            if (crop.progress >= 100) const SizedBox(width: 8),
+            Expanded(child: FilledButton.icon(
+              onPressed: crop.progress >= 100 ? () => _harvest(crop) : null,
+              icon: const Icon(Icons.agriculture, size: 16),
+              label: Text(crop.progress >= 100 ? 'Harvest crop' : 'Harvest · ${crop.progress.round()}%'),
+              style: FilledButton.styleFrom(
+                backgroundColor: forest,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE5E9E1),
+                disabledForegroundColor: muted,
+                minimumSize: const Size(0, 40),
+              ),
+            )),
+            const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
               onPressed: () => _showCropDetails(crop),
               icon: const Icon(Icons.open_in_new, size: 14),
