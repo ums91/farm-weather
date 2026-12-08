@@ -75,9 +75,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
     final storedExportDate = await store.lastExportedAt();
-    if (lastBackupAt == null && storedExportDate != null) {
-      lastBackupAt = storedExportDate;
-    }
+    lastBackupAt = saved.lastManualBackupAt ?? storedExportDate;
     if (mounted) setState(() {});
     if (store.recoveredBackup) {
       _toast('Recovered your farm from its automatic backup');
@@ -172,10 +170,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         allowedExtensions: ['json'],
       );
       if (savedPath == null) return;
-      final exportedAt = await store.recordExport();
-      if (mounted) {
-        setState(() => lastBackupAt = exportedAt);
-      }
+      final exportedAt = DateTime.now().toUtc();
+      farm!.lastManualBackupAt = exportedAt;
+      if (mounted) setState(() => lastBackupAt = exportedAt);
+      // Keep a separate preference for compatibility, and persist the date inside the farm save too.
+      try { await store.recordExport(); } catch (_) {}
+      try { await store.save(farm!); } catch (_) {}
       _toast('Farm backup exported successfully');
     } catch (error) {
       _toast('Backup export failed: $error');
@@ -708,6 +708,26 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 14),
     _homeAchievementRow(),
     const SizedBox(height: 9),
+    _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.stars_rounded, color: Color(0xFFB47A24), size: 20),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('Experience & farm level', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 11))),
+        Text('LEVEL ${farm!.level}', style: const TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 10)),
+      ]),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text('${farm!.experience}', style: const TextStyle(color: forest, fontSize: 25, fontWeight: FontWeight.w900)),
+        const Padding(padding: EdgeInsets.only(bottom: 3, left: 4), child: Text('total XP', style: TextStyle(color: muted, fontSize: 9))),
+        const Spacer(),
+        Text('${farm!.experience % 250}/250 to next level', style: const TextStyle(color: muted, fontSize: 9)),
+      ]),
+      const SizedBox(height: 7),
+      ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (farm!.experience % 250) / 250, minHeight: 8, backgroundColor: const Color(0xFFE8EDE4), color: const Color(0xFFB58A3B))),
+      const SizedBox(height: 6),
+      const Text('Earn XP by planting, watering, caring for livestock, harvesting and selling produce.', style: TextStyle(color: muted, fontSize: 9)),
+    ])),
+
     Row(children: [
       Expanded(child: _stat('${farm!.crops.length}', 'Growing crops', Icons.eco)),
       const SizedBox(width: 8), Expanded(child: _stat('${farm!.animals.length}', 'Animals', Icons.pets)),
@@ -1438,7 +1458,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       final reward = farm!.harvest(crop);
       await _save();
       if (!mounted) return;
-      _toast('Harvested ' + reward.quantityKg.toStringAsFixed(1) + ' kg of ' + reward.crop + ' · +' + reward.xp.toString() + ' XP · field is ready to replant');
+      _toast('Harvested ' + reward.quantityKg.toStringAsFixed(1) + ' kg of ' + reward.crop + ' · +' + reward.xp.toString() + ' XP · total ' + farm!.experience.toString() + ' XP');
     } catch (error) {
       _toast(error.toString().replaceFirst('Exception: ', ''));
     }
