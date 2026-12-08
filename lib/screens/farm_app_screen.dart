@@ -802,7 +802,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             ])),
             const SizedBox(width: 6),
             SizedBox(height: 32, child: ElevatedButton(
-              onPressed: ready ? null : () => _deliverCommunityOrder(order),
+              onPressed: ready && !order.delivered ? () => _deliverCommunityOrder(order) : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: forest,
                 foregroundColor: Colors.white,
