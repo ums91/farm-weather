@@ -33,8 +33,48 @@ class FarmHarvestReward {
 
 class FarmAchievementReward { const FarmAchievementReward({required this.id, required this.title, required this.coins}); final String id, title; final int coins; }
 
+class FarmOrder {
+  FarmOrder({required this.id, required this.product, required this.quantity, required this.livestock, required this.rewardCoins, required this.rewardXp, this.delivered = false});
+  final String id;
+  final String product;
+  final double quantity;
+  final bool livestock;
+  final int rewardCoins;
+  final int rewardXp;
+  bool delivered;
+
+  Map<String, dynamic> toJson() => {'id': id, 'product': product, 'quantity': quantity, 'livestock': livestock, 'rewardCoins': rewardCoins, 'rewardXp': rewardXp, 'delivered': delivered};
+  factory FarmOrder.fromJson(Map<String, dynamic> json) => FarmOrder(
+    id: json['id'] as String,
+    product: json['product'] as String,
+    quantity: (json['quantity'] as num).toDouble(),
+    livestock: json['livestock'] as bool? ?? false,
+    rewardCoins: (json['rewardCoins'] as num).toInt(),
+    rewardXp: (json['rewardXp'] as num).toInt(),
+    delivered: json['delivered'] as bool? ?? false,
+  );
+}
+
+List<FarmOrder> _generateFarmOrders(int cycle) {
+  const products = ['Tomatoes', 'Eggs', 'Corn', 'Cow Milk', 'Wheat', 'Goat Milk', 'Potatoes', 'Wool', 'Lettuce', 'Carrots', 'Radishes', 'Spinach', 'Spring Onions', 'Green Beans', 'Cucumbers', 'Peas'];
+  const livestock = {'Eggs', 'Cow Milk', 'Goat Milk', 'Wool'};
+  return List.generate(3, (index) {
+    final product = products[(cycle * 3 + index) % products.length];
+    final isLivestock = livestock.contains(product);
+    final quantity = product == 'Wool' ? .5 : product == 'Eggs' ? 3.0 : product.contains('Milk') ? 4.0 : 5.0;
+    return FarmOrder(
+      id: '${cycle}_${product.toLowerCase().replaceAll(' ', '_')}',
+      product: product,
+      quantity: quantity,
+      livestock: isLivestock,
+      rewardCoins: 55 + index * 20 + (cycle % 3) * 10,
+      rewardXp: 20 + index * 5,
+    );
+  });
+}
+
 class FarmSimulation {
-  FarmSimulation({String? farmName, this.gameHours = 0, this.waterLitres = 8200, this.feedKg = 320, this.lastTick, this.lastManualBackupAt, this.autoCareEnabled = true, this.coins = 250, this.experience = 0, Map<String, double>? inventory, Map<String, double>? livestockInventory, Map<String, int>? seeds, this.irrigationLevel = 0, this.greenhouseLevel = 0, this.barnLevel = 0, this.dailyStreak = 0, this.lastRewardedFarmDay = 0, this.totalDailyBonusCoins = 0, this.totalHarvests = 0, this.totalProduceSales = 0, this.totalLivestockSales = 0, List<String>? harvestedCropTypes, List<String>? claimedAchievements, List<FarmCrop>? crops, List<FarmAnimal>? animals, List<String>? activity})
+  FarmSimulation({String? farmName, this.gameHours = 0, this.waterLitres = 8200, this.feedKg = 320, this.lastTick, this.lastManualBackupAt, this.autoCareEnabled = true, this.coins = 250, this.experience = 0, Map<String, double>? inventory, Map<String, double>? livestockInventory, Map<String, int>? seeds, this.irrigationLevel = 0, this.greenhouseLevel = 0, this.barnLevel = 0, this.dailyStreak = 0, this.lastRewardedFarmDay = 0, this.totalDailyBonusCoins = 0, this.totalHarvests = 0, this.totalProduceSales = 0, this.totalLivestockSales = 0, List<String>? harvestedCropTypes, List<String>? claimedAchievements, List<FarmCrop>? crops, List<FarmAnimal>? animals, List<String>? activity, List<FarmOrder>? orders, this.orderBoardCycle = 0})
       : farmName = farmName ?? _randomFarmName(),
         crops = crops ?? [FarmCrop(name: 'Tomatoes', field: 'Greenhouse', progress: 0, moisture: 68, daysToGrow: 12), FarmCrop(name: 'Corn', field: 'North Field', progress: 0, moisture: 61, daysToGrow: 16), FarmCrop(name: 'Wheat', field: 'East Field', progress: 0, moisture: 72, daysToGrow: 20)],
         animals = animals ?? [FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian'), FarmAnimal(name: 'Daisy', type: 'Cow', breed: 'Jersey'), FarmAnimal(name: 'Clucky', type: 'Chicken', breed: 'Rhode Island Red'), FarmAnimal(name: 'Cotton', type: 'Sheep', breed: 'Merino')],
@@ -43,6 +83,7 @@ class FarmSimulation {
         livestockInventory = livestockInventory ?? {},
         harvestedCropTypes = harvestedCropTypes ?? [],
         claimedAchievements = claimedAchievements ?? [],
+        orders = orders ?? _generateFarmOrders(orderBoardCycle),
         seeds = seeds ?? {'Lettuce': 2, 'Carrots': 2, 'Potatoes': 2, 'Tomatoes': 2, 'Corn': 2, 'Wheat': 2};
   String farmName;
   double gameHours, waterLitres, feedKg;
@@ -55,6 +96,8 @@ class FarmSimulation {
   int dailyStreak, lastRewardedFarmDay, totalDailyBonusCoins;
   int totalHarvests, totalProduceSales, totalLivestockSales;
   List<String> harvestedCropTypes, claimedAchievements;
+  List<FarmOrder> orders;
+  int orderBoardCycle;
   int get level => experience ~/ 250 + 1;
   DateTime? lastTick;
   DateTime? lastManualBackupAt;
@@ -268,6 +311,28 @@ class FarmSimulation {
     }
   }
 
+  FarmOrder deliverOrder(String orderId) {
+    final order = orders.firstWhere((candidate) => candidate.id == orderId, orElse: () => throw Exception('This order is no longer available.'));
+    if (order.delivered) throw Exception('This order has already been delivered.');
+    final stock = order.livestock ? livestockInventory : inventory;
+    final available = stock[order.product] ?? 0;
+    if (available + 1e-9 < order.quantity) {
+      throw Exception('Not enough ${order.product}. Need ${order.quantity.toStringAsFixed(order.quantity < 1 ? 2 : 1)}; you have ${available.toStringAsFixed(1)}.');
+    }
+    stock[order.product] = (available - order.quantity).clamp(0, double.infinity).toDouble();
+    if (stock[order.product]! < .001) stock.remove(order.product);
+    order.delivered = true;
+    coins += order.rewardCoins;
+    awardExperience(order.rewardXp, 'Fulfilled ${order.product} community order');
+    log('Community order completed: ${order.product} · +${order.rewardCoins} coins.');
+    if (orders.every((candidate) => candidate.delivered)) {
+      orderBoardCycle++;
+      orders = _generateFarmOrders(orderBoardCycle);
+      log('A new set of community orders has arrived.');
+    }
+    return order;
+  }
+
   int sellLivestockProduct(String product, double quantity) {
     final available = livestockInventory[product] ?? 0;
     final price = livestockProductPrices[product];
@@ -391,8 +456,8 @@ class FarmSimulation {
 
   void log(String entry) { activity.insert(0, '${DateTime.now().toUtc().toIso8601String()}|$entry'); if (activity.length > 80) activity.removeLast(); }
 
-  Map<String, dynamic> toJson() => {'farmName': farmName, 'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'autoCareEnabled': autoCareEnabled, 'coins': coins, 'experience': experience, 'inventory': inventory, 'livestockInventory': livestockInventory, 'seeds': seeds, 'dailyStreak': dailyStreak, 'lastRewardedFarmDay': lastRewardedFarmDay, 'totalDailyBonusCoins': totalDailyBonusCoins, 'totalHarvests': totalHarvests, 'totalProduceSales': totalProduceSales, 'totalLivestockSales': totalLivestockSales, 'harvestedCropTypes': harvestedCropTypes, 'claimedAchievements': claimedAchievements, 'irrigationLevel': irrigationLevel, 'greenhouseLevel': greenhouseLevel, 'barnLevel': barnLevel, 'lastTick': lastTick?.toIso8601String(), 'lastManualBackupAt': lastManualBackupAt?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => {...e.toJson(), 'routineState': e.routineState(farmHour.toDouble())}).toList(), 'activity': activity};
-  factory FarmSimulation.fromJson(Map<String, dynamic> j) => FarmSimulation(farmName: j['farmName'] as String?, gameHours: (j['gameHours'] as num?)?.toDouble() ?? 0, waterLitres: (j['waterLitres'] as num?)?.toDouble() ?? 8200, feedKg: (j['feedKg'] as num?)?.toDouble() ?? 320, autoCareEnabled: j['autoCareEnabled'] as bool? ?? true, coins: (j['coins'] as num?)?.toInt() ?? 250, experience: (j['experience'] as num?)?.toInt() ?? 0, inventory: (j['inventory'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, livestockInventory: (j['livestockInventory'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, dailyStreak: (j['dailyStreak'] as num?)?.toInt() ?? 0, lastRewardedFarmDay: (j['lastRewardedFarmDay'] as num?)?.toInt() ?? 0, totalDailyBonusCoins: (j['totalDailyBonusCoins'] as num?)?.toInt() ?? 0, totalHarvests: (j['totalHarvests'] as num?)?.toInt() ?? 0, totalProduceSales: (j['totalProduceSales'] as num?)?.toInt() ?? 0, totalLivestockSales: (j['totalLivestockSales'] as num?)?.toInt() ?? 0, harvestedCropTypes: List<String>.from(j['harvestedCropTypes'] ?? []), claimedAchievements: List<String>.from(j['claimedAchievements'] ?? []), seeds: (j['seeds'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toInt())) ?? {'Lettuce': 2, 'Carrots': 2, 'Potatoes': 2, 'Tomatoes': 2, 'Corn': 2, 'Wheat': 2}, irrigationLevel: (j['irrigationLevel'] as num?)?.toInt() ?? 0, greenhouseLevel: (j['greenhouseLevel'] as num?)?.toInt() ?? 0, barnLevel: (j['barnLevel'] as num?)?.toInt() ?? 0, lastTick: j['lastTick'] == null ? null : DateTime.parse(j['lastTick']), lastManualBackupAt: j['lastManualBackupAt'] == null ? null : DateTime.tryParse(j['lastManualBackupAt'].toString()), crops: (j['crops'] as List).map((e) => FarmCrop.fromJson(Map<String, dynamic>.from(e))).toList(), animals: (j['animals'] as List).map((e) => FarmAnimal.fromJson(Map<String, dynamic>.from(e))).toList(), activity: List<String>.from(j['activity'] ?? []));
+  Map<String, dynamic> toJson() => {'farmName': farmName, 'gameHours': gameHours, 'waterLitres': waterLitres, 'feedKg': feedKg, 'autoCareEnabled': autoCareEnabled, 'coins': coins, 'experience': experience, 'inventory': inventory, 'livestockInventory': livestockInventory, 'seeds': seeds, 'dailyStreak': dailyStreak, 'lastRewardedFarmDay': lastRewardedFarmDay, 'totalDailyBonusCoins': totalDailyBonusCoins, 'totalHarvests': totalHarvests, 'totalProduceSales': totalProduceSales, 'totalLivestockSales': totalLivestockSales, 'harvestedCropTypes': harvestedCropTypes, 'claimedAchievements': claimedAchievements, 'orders': orders.map((order) => order.toJson()).toList(), 'orderBoardCycle': orderBoardCycle, 'irrigationLevel': irrigationLevel, 'greenhouseLevel': greenhouseLevel, 'barnLevel': barnLevel, 'lastTick': lastTick?.toIso8601String(), 'lastManualBackupAt': lastManualBackupAt?.toIso8601String(), 'crops': crops.map((e) => e.toJson()).toList(), 'animals': animals.map((e) => {...e.toJson(), 'routineState': e.routineState(farmHour.toDouble())}).toList(), 'activity': activity};
+  factory FarmSimulation.fromJson(Map<String, dynamic> j) => FarmSimulation(farmName: j['farmName'] as String?, gameHours: (j['gameHours'] as num?)?.toDouble() ?? 0, waterLitres: (j['waterLitres'] as num?)?.toDouble() ?? 8200, feedKg: (j['feedKg'] as num?)?.toDouble() ?? 320, autoCareEnabled: j['autoCareEnabled'] as bool? ?? true, coins: (j['coins'] as num?)?.toInt() ?? 250, experience: (j['experience'] as num?)?.toInt() ?? 0, inventory: (j['inventory'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, livestockInventory: (j['livestockInventory'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, dailyStreak: (j['dailyStreak'] as num?)?.toInt() ?? 0, lastRewardedFarmDay: (j['lastRewardedFarmDay'] as num?)?.toInt() ?? 0, totalDailyBonusCoins: (j['totalDailyBonusCoins'] as num?)?.toInt() ?? 0, totalHarvests: (j['totalHarvests'] as num?)?.toInt() ?? 0, totalProduceSales: (j['totalProduceSales'] as num?)?.toInt() ?? 0, totalLivestockSales: (j['totalLivestockSales'] as num?)?.toInt() ?? 0, harvestedCropTypes: List<String>.from(j['harvestedCropTypes'] ?? []), claimedAchievements: List<String>.from(j['claimedAchievements'] ?? []), orders: (j['orders'] as List?)?.map((e) => FarmOrder.fromJson(Map<String, dynamic>.from(e))).toList(), orderBoardCycle: (j['orderBoardCycle'] as num?)?.toInt() ?? 0, seeds: (j['seeds'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toInt())) ?? {'Lettuce': 2, 'Carrots': 2, 'Potatoes': 2, 'Tomatoes': 2, 'Corn': 2, 'Wheat': 2}, irrigationLevel: (j['irrigationLevel'] as num?)?.toInt() ?? 0, greenhouseLevel: (j['greenhouseLevel'] as num?)?.toInt() ?? 0, barnLevel: (j['barnLevel'] as num?)?.toInt() ?? 0, lastTick: j['lastTick'] == null ? null : DateTime.parse(j['lastTick']), lastManualBackupAt: j['lastManualBackupAt'] == null ? null : DateTime.tryParse(j['lastManualBackupAt'].toString()), crops: (j['crops'] as List).map((e) => FarmCrop.fromJson(Map<String, dynamic>.from(e))).toList(), animals: (j['animals'] as List).map((e) => FarmAnimal.fromJson(Map<String, dynamic>.from(e))).toList(), activity: List<String>.from(j['activity'] ?? []));
 }
 
 class FarmSimulationStore {
