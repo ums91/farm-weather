@@ -36,6 +36,7 @@ const sun=new THREE.DirectionalLight(0xfff2cf,3.1);sun.position.set(-8,15,9);sun
 const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
 const windowGlass=new THREE.MeshStandardMaterial({color:0x8ec1ca,roughness:.35,emissive:0xffb45d,emissiveIntensity:0});
 const green=mat(0x77a96a),darkGreen=mat(0x477d4b),soil=mat(0x8e6240),wood=mat(0x93613e),cream=mat(0xf2e5c8),red=mat(0xb64d3f),roof=mat(0x65453d),water=mat(0x4aabc2,.3);
+const fieldEdge=mat(0x76513a);
 function box(parent,x,y,z,sx,sy,sz,m){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function sphere(parent,x,y,z,sx,sy,sz,m,seg=8){const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,6),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o}
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(42,42),green);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
@@ -67,7 +68,7 @@ function smoothMix(a,b,t){return a.clone().lerp(b,THREE.MathUtils.clamp(t,0,1))}
 function updateDayNight(){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const hour=Number(parts.find(p=>p.type==='hour').value),minute=Number(parts.find(p=>p.type==='minute').value),h=hour+minute/60;const daylight=THREE.MathUtils.smoothstep(h,5.2,7.1)*(1-THREE.MathUtils.smoothstep(h,17.2,19.1));let sky;if(h<5.2||h>=19.1)sky=skyPalette.night.clone();else if(h<7.1)sky=smoothMix(skyPalette.dawn,skyPalette.day,(h-5.2)/1.9);else if(h<17.2)sky=skyPalette.day.clone();else sky=smoothMix(skyPalette.day,skyPalette.dusk,(h-17.2)/1.9);if(weather==='cloud')sky.lerp(new THREE.Color(0x8fa6ad),.32);if(weather==='rain')sky.lerp(new THREE.Color(0x526b78),.58);if(weather==='snow')sky.lerp(new THREE.Color(0xb9cbd5),.42);scene.background.copy(sky);scene.fog.color.copy(sky);const weatherFactor=weather==='rain'?.42:weather==='cloud'?.68:weather==='snow'?.58:1;sun.intensity=(.08+daylight*3.02)*weatherFactor;hemisphere.intensity=.22+daylight*(weather==='sun'?1.78:1.1);sun.position.set(Math.cos((h-12)/12*Math.PI)*15,Math.max(1,Math.sin((h-6)/12*Math.PI)*19),9);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();const night=1-daylight;windowGlass.emissiveIntensity=night*.95;houseLights.forEach(light=>light.intensity=night*1.25);pathLamps.forEach(({bulb,light})=>{bulb.material.emissiveIntensity=night*1.8;light.intensity=night*1.5});stars.material.opacity=THREE.MathUtils.smoothstep(night,.45,.9);stars.visible=stars.material.opacity>.01;moon.position.set(Math.cos((h-12)/24*Math.PI*2)*18,Math.max(2,Math.sin((h-6)/24*Math.PI*2)*12+7),-14);moon.visible=night>.6;document.querySelector('#daytime').textContent=(night>.62?'☾ NIGHT':daylight<.35?'🌅 TWILIGHT':'☀ DAY')+' · '+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');document.querySelector('#daytime').style.color=night>.62?'#e8edf5':'#214532';document.querySelector('#daytime').style.background=night>.62?'#1c2b43eF':'#ffffffdf'}
 const silo=new THREE.Group();silo.position.set(9,0,2);scene.add(silo);const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,2.2,12),mat(0xb9c6bd));cyl.position.y=1.1;cyl.castShadow=true;silo.add(cyl);const cap=new THREE.Mesh(new THREE.ConeGeometry(.88,.65,12),mat(0x71887a));cap.position.y=2.5;silo.add(cap);
 const tank=new THREE.Group();tank.position.set(-8,0,2);scene.add(tank);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.65,12),mat(0x7397a2));barrel.position.y=1.1;barrel.castShadow=true;tank.add(barrel);const lid=new THREE.Mesh(new THREE.CylinderGeometry(1.03,1.03,.12,12),mat(0x526f7c));lid.position.y=1.97;tank.add(lid);
-function field(x,z,rows,cols,cropMat){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const width=cols*.48+.4,depth=rows*.62+.4;const bed=box(g,0,.03,0,width,.08,depth,soil.clone());const furrowMat=mat(0x67472f),ridgeMat=mat(0xa77a50);for(let r=0;r<rows-1;r++){const zz=(r-(rows-2)/2)*.62;const groove=box(g,0,.076,zz,width-.08,.012,.045,furrowMat);groove.castShadow=false;groove.receiveShadow=true;}for(let r=0;r<rows;r++){const zz=(r-(rows-1)/2)*.62;const ridge=box(g,0,.078,zz,width-.1,.018,.19,ridgeMat);ridge.castShadow=false;ridge.receiveShadow=true;}for(let i=0;i<Math.min(22,rows*cols);i++){const seed=i*17.13+x*3.7+z*2.1;const px=((Math.sin(seed)*.5+.5)-.5)*(width-.16),pz=((Math.cos(seed*1.7)*.5+.5)-.5)*(depth-.14);const clod=sphere(g,px,.085,pz,.025+(i%3)*.009,.012,.018,mat(i%2?0x795337:0xb08a60),5);clod.castShadow=false;}const plants=[];for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const xx=(c-(cols-1)/2)*.48,zz=(r-(rows-1)/2)*.62;const plant=new THREE.Group();plant.position.set(xx,.23,zz);g.add(plant);plants.push(plant);}}g.userData.plants=plants;g.userData.bed=bed;g.userData.furrows=furrowMat;g.userData.ridges=ridgeMat;return g}
+function field(x,z,rows,cols,cropMat){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const width=cols*.48+.4,depth=rows*.62+.4;const bed=box(g,0,.03,0,width,.08,depth,soil.clone());box(g,0,.12,-depth/2,width,.16,.12,fieldEdge);box(g,0,.12,depth/2,width,.16,.12,fieldEdge);box(g,-width/2,.12,0,.12,.16,depth,fieldEdge);box(g,width/2,.12,0,.12,.16,depth,fieldEdge);for(const [cx,cz] of [[-width/2,-depth/2],[width/2,-depth/2],[-width/2,depth/2],[width/2,depth/2]])box(g,cx,.145,cz,.16,.25,.16,wood);const furrowMat=mat(0x67472f),ridgeMat=mat(0xa77a50);for(let r=0;r<rows-1;r++){const zz=(r-(rows-2)/2)*.62;const groove=box(g,0,.076,zz,width-.08,.012,.045,furrowMat);groove.castShadow=false;groove.receiveShadow=true;}for(let r=0;r<rows;r++){const zz=(r-(rows-1)/2)*.62;const ridge=box(g,0,.078,zz,width-.1,.018,.19,ridgeMat);ridge.castShadow=false;ridge.receiveShadow=true;}for(let i=0;i<Math.min(22,rows*cols);i++){const seed=i*17.13+x*3.7+z*2.1;const px=((Math.sin(seed)*.5+.5)-.5)*(width-.16),pz=((Math.cos(seed*1.7)*.5+.5)-.5)*(depth-.14);const clod=sphere(g,px,.085,pz,.025+(i%3)*.009,.012,.018,mat(i%2?0x795337:0xb08a60),5);clod.castShadow=false;}const plants=[];for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const xx=(c-(cols-1)/2)*.48,zz=(r-(rows-1)/2)*.62;const plant=new THREE.Group();plant.position.set(xx,.23,zz);g.add(plant);plants.push(plant);}}g.userData.plants=plants;g.userData.bed=bed;g.userData.furrows=furrowMat;g.userData.ridges=ridgeMat;return g}
 function addRipeProduce(plant,cropName){
  const produce=new THREE.Group();const name=String(cropName||'').toLowerCase();
  if(name.includes('tomato')){
@@ -171,6 +172,45 @@ const cropPlots={
   'South Field':field(10,10,5,6,0xd76e4f),
   'Orchard':field(10,0,4,5,0x75a94d)
 };
+ 
+// Instanced meadow cover adds fine-scale ground texture without creating hundreds of draw calls.
+function addMeadowGroundCover(){
+ const protectedAreas=[
+  [-5,5,1.9,2.35],[5,5,1.9,2.35],[0,11,2.35,2.05],[-10,10,1.9,2.05],[10,10,1.9,2.05],[10,0,1.65,1.75],
+  [0,1,1.55,16.5],[-5,-5,3,2.7],[6,-5,3,2.7],[-.6,-10.7,3.1,2.2],[-8,2,1.55,1.55],[9,2,1.45,1.55],[0,-1.8,4.1,1.25]
+ ];
+ const treeSpots=[[-9,-8],[-11,1],[-8,9],[10,-9],[11,2],[9,10],[-3,-13],[4,-13]];
+ const blocked=(x,z)=>{
+  if(protectedAreas.some(([cx,cz,hw,hd])=>Math.abs(x-cx)<hw&&Math.abs(z-cz)<hd))return true;
+  return treeSpots.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<1.35);
+ };
+ const fract=n=>n-Math.floor(n);
+ const bladeGeo=new THREE.ConeGeometry(.035,.2,4);
+ const bladeMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
+ const bladeCount=1180,blades=new THREE.InstancedMesh(bladeGeo,bladeMat,bladeCount),dummy=new THREE.Object3D();
+ let placed=0;
+ for(let i=0;i<8500&&placed<bladeCount;i++){
+  const x=-19+fract(Math.sin(i*127.1)*43758.5453)*38;
+  const z=-19+fract(Math.sin(i*311.7+9.2)*24634.6345)*38;
+  if(blocked(x,z))continue;
+  dummy.position.set(x,.045,z);
+  dummy.rotation.set((fract(i*1.73)-.5)*.22,fract(i*7.31)*Math.PI*2,(fract(i*3.17)-.5)*.2);
+  const h=.68+fract(i*5.91)*.85;dummy.scale.set(.72+fract(i*2.9)*.5,h,.72+fract(i*4.1)*.5);
+  dummy.updateMatrix();blades.setMatrixAt(placed,dummy.matrix);
+  const shade=[0x4f8a48,0x639b50,0x78a95d,0x8ab66a][i%4];blades.setColorAt(placed,new THREE.Color(shade));placed++;
+ }
+ blades.count=placed;blades.instanceMatrix.needsUpdate=true;if(blades.instanceColor)blades.instanceColor.needsUpdate=true;blades.castShadow=false;blades.receiveShadow=true;scene.add(blades);
+ const flowerGeo=new THREE.SphereGeometry(.065,7,5),flowerMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72});
+ const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,105);let flowerCount=0;
+ for(let i=0;i<1800&&flowerCount<105;i++){
+  const x=-18.5+fract(Math.sin(i*91.7+4)*19341.3)*37,z=-18.5+fract(Math.sin(i*53.9+2)*9182.7)*37;
+  if(blocked(x,z)||i%5!==0)continue;
+  dummy.position.set(x,.16,z);dummy.rotation.set(0,fract(i*2.3)*Math.PI*2,0);const sc=.65+fract(i*3.4)*.65;dummy.scale.set(sc,sc*.72,sc);dummy.updateMatrix();flowers.setMatrixAt(flowerCount,dummy.matrix);
+  const palette=[0xf2d36d,0xf1e6d0,0xd9828d,0xb6a4d8];flowers.setColorAt(flowerCount,new THREE.Color(palette[flowerCount%palette.length]));flowerCount++;
+ }
+ flowers.count=flowerCount;flowers.instanceMatrix.needsUpdate=true;if(flowers.instanceColor)flowers.instanceColor.needsUpdate=true;flowers.castShadow=false;scene.add(flowers);
+}
+addMeadowGroundCover();
 const irrigationRings={};
 for(const [name,plot] of Object.entries(cropPlots)){
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.035,6,36),new THREE.MeshBasicMaterial({color:0x9deaff,transparent:true,opacity:0,depthWrite:false}));
