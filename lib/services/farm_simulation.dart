@@ -279,6 +279,7 @@ class FarmSimulation {
     if (livestockInventory[product]! < .001) livestockInventory.remove(product);
     coins += earned;
     totalLivestockSales++;
+    awardExperience(5, 'Sold $product at the market');
     log('Sold ${quantity.toStringAsFixed(2)} $product at market for $earned coins.');
     return earned;
   }
