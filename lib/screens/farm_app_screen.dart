@@ -1864,9 +1864,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _cardBox(child:Column(children:[const CircleAvatar(radius:31,backgroundColor:Color(0xFFE3EDDF),child:Icon(Icons.agriculture,color:forest,size:31)),const SizedBox(height:8),Text(farm!.farmName,style:const TextStyle(color:ink,fontWeight:FontWeight.w900,fontSize:16)),Text('Simulation mode · IST (UTC+05:30)',style:const TextStyle(color:muted,fontSize:10)),const SizedBox(height:8),OutlinedButton.icon(onPressed:_renameFarm,icon:const Icon(Icons.edit_outlined),label:const Text('Rename farm'))])),
 
     const SizedBox(height:15),_section('Simulation settings'),
-    ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize:10)),trailing:const Icon(Icons.check_circle,color:green)),
-    ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
-    ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize:10)),onTap:_resetFarm),
     const SizedBox(height:15),_section('Settings & Data'),
     _cardBox(child: Column(children: [
       ListTile(
@@ -1895,6 +1892,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           style: const TextStyle(fontSize: 10)),
       ),
     ])),
+
+    ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize:10)),trailing:const Icon(Icons.check_circle,color:green)),
+    ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
+    ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize:10)),onTap:_resetFarm),
     const SizedBox(height:15),_section('Achievements & bonus coins'),
     const SizedBox(height:8),
     _cardBox(child: Column(children: FarmSimulation.achievementCatalog.map((achievement) {
