@@ -19,7 +19,7 @@
 <body>
 <div id="loading">Growing your 3D farm…</div>
 <div id="hud"><div class="pill">GREEN VALLEY FARM · 12.5 ha</div>
-<div id="weather"><button class="active" data-weather="sun">☀</button><button data-weather="cloud">☁</button><button data-weather="rain">☂</button><button data-weather="snow">❄</button></div>
+<div id="weather" style="pointer-events:none"><button class="active" id="weather-label">LIVE WEATHER</button></div>
 <div id="hint">Drag to orbit · Scroll to zoom · Tap a zone</div><div id="credits" style="position:absolute;left:12px;bottom:48px;font-size:8px;font-weight:700;color:#214532;background:#ffffffd9;padding:5px 8px;border-radius:10px">3D animals: vinish.dev (CC BY 4.0) · Mint (CC0)</div><div id="status">Syncing farm simulation…</div><div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -304,7 +304,7 @@ for(const [type,template] of Object.entries(animalModels)){const group=data.anim
 const healthy=data.animals.length?average(data.animals,'health'):0;const hungry=data.animals.length?average(data.animals,'hunger'):0;const hydrated=data.animals.length?average(data.animals,'hydration'):0;
 const farmGrowth=data.crops.length?average(data.crops,'progress'):0;const farmStage=farmGrowth<20?'Seedlings':farmGrowth<45?'Leaf growth':farmGrowth<70?'Flowering':farmGrowth<85?'Fruit development':'Harvest-ready';document.querySelector('#status').innerHTML='🌱 '+cropNames.length+' crops · '+data.crops.filter(c=>Number(c.progress)>=100).length+' ready to harvest<br>🌿 Growth stage · '+(data.crops.length?farmStage:'Empty plots')+'<br>💧 Soil moisture · '+(data.crops.length?Math.round(average(data.crops,'moisture')):0)+'% average<br>🐄 '+data.animals.length+' animals · '+Math.round(healthy)+'% health · '+Math.round(hungry)+'% fed · '+Math.round(hydrated)+'% hydrated';
 }
-window.addEventListener('message',event=>{if(event.source!==window.parent||typeof event.data!=='string'||!event.data.startsWith('farm-state:'))return;try{applyFarmState(JSON.parse(event.data.slice(11)))}catch(error){console.warn('Invalid farm simulation snapshot',error)}});
+window.addEventListener('message',event=>{if(event.source!==window.parent||typeof event.data!=='string'||!event.data.startsWith('farm-state:'))return;try{const snapshot=JSON.parse(event.data.slice(11));applyFarmState(snapshot);if(snapshot.weather)applyLiveWeather(snapshot.weather)}catch(error){console.warn('Invalid farm simulation snapshot',error)}});
 const rainGeo=new THREE.BufferGeometry(),rainCount=500,rainPos=new Float32Array(rainCount*3);for(let i=0;i<rainCount;i++){rainPos[i*3]=(Math.random()-.5)*30;rainPos[i*3+1]=Math.random()*13;rainPos[i*3+2]=(Math.random()-.5)*30}rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xd8efff,size:.07,transparent:true,opacity:.75}));rain.visible=false;scene.add(rain);
 const snowGeo=new THREE.BufferGeometry(),snowPos=new Float32Array(rainCount*3);for(let i=0;i<rainCount;i++){snowPos[i*3]=(Math.random()-.5)*30;snowPos[i*3+1]=Math.random()*13;snowPos[i*3+2]=(Math.random()-.5)*30}snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.11,transparent:true,opacity:.9}));snow.visible=false;scene.add(snow);
 
@@ -331,14 +331,27 @@ for(let i=0;i<8;i++){
 const lightning=new THREE.PointLight(0xdcecff,0,34,1.6);lightning.position.set(-2,9,-10);scene.add(lightning);
 let nextLightningAt=performance.now()+9000,lightningUntil=0;
 
-let weather='sun';document.querySelectorAll('#weather button').forEach(b=>b.addEventListener('click',()=>{weather=b.dataset.weather;document.querySelectorAll('#weather button').forEach(x=>x.classList.toggle('active',x===b));rain.visible=weather==='rain';snow.visible=weather==='snow';updateDayNight()}));
+let weather='sun',liveWeatherCode=0,liveWindSpeed=0,liveWindDirection=0,thunderstorm=false;
+function applyLiveWeather(data){
+ liveWeatherCode=Number(data.weatherCode)||0;liveWindSpeed=Math.max(0,Number(data.windSpeed)||0);liveWindDirection=Number(data.windDirection)||0;
+ thunderstorm=liveWeatherCode>=95;
+ if(liveWeatherCode>=71&&liveWeatherCode<=86)weather='snow';
+ else if((liveWeatherCode>=51&&liveWeatherCode<=67)||(liveWeatherCode>=80&&liveWeatherCode<=82)||thunderstorm)weather='rain';
+ else if(liveWeatherCode>=1||liveWeatherCode===45||liveWeatherCode===48)weather='cloud';
+ else weather='sun';
+ rain.visible=weather==='rain';snow.visible=weather==='snow';
+ const labels={sun:'☀ LIVE · CLEAR',cloud:'☁ LIVE · CLOUDY',rain:thunderstorm?'⛈ LIVE · THUNDERSTORM':'🌧 LIVE · RAIN',snow:'❄ LIVE · SNOW'};
+ document.querySelector('#weather-label').textContent=labels[weather];
+ document.querySelectorAll('#weather button').forEach(x=>x.classList.add('active'));
+ updateDayNight();
+}
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
 renderer.domElement.addEventListener('pointerup',e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;let p=hits[0].point;let z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');});
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
-const stormy=weather==='rain';const cloudCover=weather==='sun'?.22:weather==='cloud'?.78:weather==='rain'?.98:.86;const windDirection=weather==='rain'?1:weather==='snow'?.72:weather==='cloud'?.58:.28;
+const stormy=weather==='rain';const cloudCover=weather==='sun'?.22:weather==='cloud'?.78:weather==='rain'?.98:.86;const windDirection=THREE.MathUtils.clamp(liveWindSpeed/35,.15,1.35);
 cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;bank.position.x+=delta*bank.userData.speed*(i%2?1:-1)*(weather==='rain'?1.65:1);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{puff.material=weather==='rain'?cloudMaterials.storm:(weather==='cloud'||weather==='snow'?cloudMaterials.shade:(j%3===0?cloudMaterials.shade:cloudMaterials.light));puff.material.opacity=weather==='sun'?.58:weather==='cloud'?.84:.97})});
-if(stormy&&performance.now()>nextLightningAt){lightningUntil=performance.now()+150;nextLightningAt=performance.now()+8500+Math.random()*12000}
-const flash=performance.now()<lightningUntil?Math.sin((1-(lightningUntil-performance.now())/150)*Math.PI):0;lightning.intensity=flash*8;
+if(thunderstorm&&performance.now()>nextLightningAt){lightningUntil=performance.now()+150;nextLightningAt=performance.now()+(thunderstorm?4200:8500)+Math.random()*9000}
+const flash=thunderstorm&&performance.now()<lightningUntil?Math.sin((1-(lightningUntil-performance.now())/150)*Math.PI):0;lightning.intensity=flash*8;
 const animalSpeed=weather==='rain'?.72:weather==='snow'?.55:1;
 for(const instances of Object.values(animalInstances)){instances.forEach((animal,i)=>{
  if(!animal.visible)return;
