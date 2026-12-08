@@ -462,4 +462,52 @@ class FarmSimulationStore {
     await prefs.remove(_backupKey);
     await prefs.remove(_previousKey);
   }
+
+  static const _lastExportKey = 'green_valley_farm_last_export_v1';
+  Future<DateTime?> lastExportedAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_lastExportKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> recordExport() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastExportKey, DateTime.now().toUtc().toIso8601String());
+  }
+
+  Map<String, dynamic> createBackup(FarmSimulation farm) => {
+    'format': 'green_valley_farm_backup',
+    'version': 1,
+    'exportedAt': DateTime.now().toUtc().toIso8601String(),
+    'farm': farm.toJson(),
+  };
+
+  FarmSimulation decodeBackup(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['format'] != 'green_valley_farm_backup' ||
+        decoded['version'] != 1 ||
+        decoded['farm'] is! Map<String, dynamic>) {
+      throw const FormatException('This is not a supported Farm Weather backup file.');
+    }
+    final restored = _decodeSave(jsonEncode(decoded['farm']));
+    if (restored == null) {
+      throw const FormatException('The backup is incomplete or damaged. Your current farm has not been changed.');
+    }
+    return restored;
+  }
+
+  Future<void> importBackup(FarmSimulation restored, FarmSimulation current) async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentSnapshot = jsonEncode(current.toJson());
+    final restoredSnapshot = jsonEncode(restored.toJson());
+    // Keep the current farm as the recovery copy before replacing it.
+    await prefs.setString(_backupKey, currentSnapshot);
+    await prefs.setString(_previousKey, currentSnapshot);
+    await prefs.setString(_key, restoredSnapshot);
+    if (_decodeSave(prefs.getString(_key)) == null) {
+      await prefs.setString(_key, currentSnapshot);
+      throw StateError('Import verification failed. Your original farm has been restored.');
+    }
+  }
 }
