@@ -11,6 +11,7 @@ import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
 import '../services/farm_simulation.dart';
 import '../widgets/pixel_farm_map.dart';
+import '../widgets/farm_3d_view_web.dart';
 import '../widgets/weather_farm_animation.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
@@ -1056,6 +1057,19 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     return 'Overview';
   }
 
+  String get _farmSceneSnapshot => jsonEncode({
+    'crops': farm!.crops.map((crop) => crop.toJson()).toList(),
+    'animals': farm!.animals.map((animal) => {...animal.toJson(), 'routineState': animal.routineState(farm!.farmHour.toDouble())}).toList(),
+    'weather': {
+      'weatherCode': weather?.weatherCode ?? 0,
+      'isDay': weather?.isDay ?? true,
+      'temperature': weather?.temperature ?? 20,
+      'windSpeed': weather?.windSpeed ?? 0,
+      'windDirection': weather?.windDirection ?? 0,
+      'rainfallMm': weather?.rainfallMm ?? 0,
+    },
+  });
+
   void _openFullMap() {
     showDialog<void>(context: context, barrierColor: const Color(0x990D2418), builder: (dialogContext) => Dialog(
       insetPadding: const EdgeInsets.all(12),
@@ -1068,22 +1082,15 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Explore your farm', style: TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w900)),
               SizedBox(height: 3),
-              Text('Tap an illustrated zone to explore it', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+              Text('Drag to orbit · Scroll to zoom · Tap a zone', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
             ])),
             IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close, color: forest)),
           ]),
           const SizedBox(height: 8),
-          AnimatedBuilder(
-            animation: ambient,
-            builder: (_, __) => PixelFarmMap(
-              phase: ambient.value,
-              selectedZone: selectedZone,
-              crops: farm!.crops,
-              animals: farm!.animals,
-              weatherCode: weather?.weatherCode ?? 0,
-              isDay: weather?.isDay ?? true,
-              onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
-            ),
+          Farm3DView(
+            height: 520,
+            simulationJson: _farmSceneSnapshot,
+            onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
           ),
           const SizedBox(height: 10),
           Row(children: [
@@ -1105,17 +1112,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       boxShadow: [BoxShadow(color: forest.withValues(alpha: .08), blurRadius: 12, offset: const Offset(0, 5))],
     ),
     child: Stack(children: [
-      AnimatedBuilder(
-        animation: ambient,
-        builder: (_, __) => PixelFarmMap(
-          phase: ambient.value,
-          selectedZone: selectedZone,
-          crops: farm!.crops,
-          animals: farm!.animals,
-          weatherCode: weather?.weatherCode ?? 0,
-          isDay: weather?.isDay ?? true,
-          onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
-        ),
+      Farm3DView(
+        height: 310,
+        simulationJson: _farmSceneSnapshot,
+        onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
       ),
       Positioned(right: 9, top: 9, child: Material(
         color: Colors.white.withValues(alpha: .94),
