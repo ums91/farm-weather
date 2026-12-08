@@ -1963,7 +1963,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         contentPadding: EdgeInsets.zero,
         leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.download_rounded, color: forest)),
         title: const Text('Export Farm Backup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-        subtitle: const Text('Save all farm progress to a JSON file', style: TextStyle(fontSize: 10)),
+        subtitle: Text(
+          lastBackupAt == null
+              ? 'Save all farm progress to a JSON file'
+              : 'Last exported: ' + DateFormat('d MMM yyyy · h:mm a').format(lastBackupAt!.toLocal()),
+          style: const TextStyle(fontSize: 10, color: muted),
+        ),
         trailing: const Icon(Icons.chevron_right, color: muted),
         onTap: _exportFarmBackup,
       ),
