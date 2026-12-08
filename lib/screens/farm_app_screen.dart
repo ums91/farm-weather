@@ -40,6 +40,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String selectedCountry = 'India';
   String? wateringField;
   String? feedingAnimalName;
+  String? quickNotice;
+  Timer? quickNoticeTimer;
 
   @override
   void initState() {
@@ -427,6 +429,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ticker?.cancel();
+    quickNoticeTimer?.cancel();
     ambient.dispose();
     super.dispose();
   }
@@ -443,6 +446,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             child: ScaleTransition(scale: Tween<double>(begin: .985, end: 1).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)), child: child),
           ),
         ), child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]))),
+      _quickNoticeBar(),
       _navigation(),
     ])));
   }
@@ -1952,8 +1956,55 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     } catch (e) { _toast(e.toString()); }
   }
   Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState(()=>farm=fresh);await store.save(fresh);setState(()=>tab=0);}}
-  Future<void> _save() async {final rewards=farm!.collectAchievementRewards();setState((){});await store.save(farm!);if(rewards.isNotEmpty)_toast('Achievement unlocked: ${rewards.map((a)=>a.title).join(', ')} · +${rewards.fold<int>(0,(sum,a)=>sum+a.coins)} coins');}
-  void _toast(String text){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:forest,behavior:SnackBarBehavior.floating));}
+  Future<void> _save() async {
+    final rewards = farm!.collectAchievementRewards();
+    if (mounted) setState(() {});
+    // Persist in the background so market actions never wait for storage I/O.
+    unawaited(store.save(farm!).catchError((_) {}));
+    if (rewards.isNotEmpty) {
+      _toast('Achievement unlocked: ${rewards.map((a) => a.title).join(', ')} · +${rewards.fold<int>(0, (sum, a) => sum + a.coins)} coins');
+    }
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    quickNoticeTimer?.cancel();
+    setState(() => quickNotice = text);
+    quickNoticeTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => quickNotice = null);
+    });
+  }
+
+  Widget _quickNoticeBar() => AnimatedSize(
+    duration: const Duration(milliseconds: 180),
+    curve: Curves.easeOut,
+    child: quickNotice == null ? const SizedBox.shrink() : Container(
+      key: const ValueKey('farm-quick-notice'),
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: forest,
+        borderRadius: BorderRadius.circular(13),
+        boxShadow: [BoxShadow(color: forest.withValues(alpha: .16), blurRadius: 10, offset: const Offset(0, -2))],
+      ),
+      child: Row(children: [
+        const Icon(Icons.bolt_rounded, color: Color(0xFFFFD783), size: 17),
+        const SizedBox(width: 8),
+        Expanded(child: Text(quickNotice!, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .13), borderRadius: BorderRadius.circular(9)),
+          child: Text('${farm?.coins ?? 0} coins', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+        ),
+        const SizedBox(width: 5),
+        InkWell(onTap: () { quickNoticeTimer?.cancel(); setState(() => quickNotice = null); },
+          child: const Icon(Icons.close, color: Colors.white70, size: 16)),
+      ]),
+    ),
+  );
 }
 
 
