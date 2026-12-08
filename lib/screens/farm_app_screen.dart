@@ -727,6 +727,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const SizedBox(height: 6),
       const Text('Earn XP by planting, watering, caring for livestock, harvesting and selling produce.', style: TextStyle(color: muted, fontSize: 9)),
     ])),
+    const SizedBox(height: 12),
+    _communityOrdersCard(),
+    const SizedBox(height: 14),
 
     Row(children: [
       Expanded(child: _stat('${farm!.crops.length}', 'Growing crops', Icons.eco)),
@@ -752,6 +755,72 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 8),
     ...farm!.activity.take(3).map(_activityTile),
   ]));
+
+  Future<void> _deliverCommunityOrder(FarmOrder order) async {
+    try {
+      final completed = farm!.deliverOrder(order.id);
+      await _save();
+      _toast('Order delivered · +${completed.rewardCoins} coins · +${completed.rewardXp} XP');
+    } catch (error) {
+      _toast(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Widget _communityOrdersCard() {
+    final activeOrders = farm!.orders;
+    return _cardBox(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFFFF1D7), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.local_shipping_rounded, color: Color(0xFFB47A24), size: 19)),
+        const SizedBox(width: 9),
+        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Community order board', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 12)),
+          SizedBox(height: 2),
+          Text('Supply local shops and earn bonus rewards', style: TextStyle(color: muted, fontSize: 9)),
+        ])),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(20)), child: Text('ROUND ${farm!.orderBoardCycle + 1}', style: const TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w900))),
+      ]),
+      const SizedBox(height: 12),
+      ...activeOrders.map((order) {
+        final stock = order.livestock ? farm!.livestockInventory : farm!.inventory;
+        final available = stock[order.product] ?? 0;
+        final ready = order.delivered || available + 1e-9 >= order.quantity;
+        final unit = order.product == 'Eggs' ? 'eggs' : order.product.contains('Milk') ? 'L' : 'kg';
+        final requiredLabel = '${order.quantity.toStringAsFixed(order.quantity < 1 ? 2 : 0)} $unit';
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: const Color(0xFFF8F8F2), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFECEDE4))),
+          child: Row(children: [
+            Container(width: 34, height: 34, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: Icon(order.livestock ? Icons.pets_rounded : Icons.eco_rounded, color: forest, size: 18)),
+            const SizedBox(width: 9),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(order.product, style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text('$requiredLabel  ·  ${order.rewardCoins} coins  ·  ${order.rewardXp} XP', style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
+              Text(order.delivered ? 'Delivered' : 'Stock: ${available.toStringAsFixed(1)} / $requiredLabel', style: TextStyle(color: order.delivered ? forest : muted, fontSize: 8, fontWeight: FontWeight.w700)),
+            ])),
+            const SizedBox(width: 6),
+            SizedBox(height: 32, child: ElevatedButton(
+              onPressed: ready ? null : () => _deliverCommunityOrder(order),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: forest,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE3E9DF),
+                disabledForegroundColor: forest,
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+              ),
+              child: Text(order.delivered ? 'Done' : 'Deliver', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+            )),
+          ]),
+        );
+      }),
+      const Text('Complete all three requests to unlock the next round of orders.', style: TextStyle(color: muted, fontSize: 8, height: 1.4)),
+    ]));
+  }
 
   FarmCrop? get _firstCropOrNull => farm!.crops.isEmpty ? null : farm!.crops.first;
   double _averageMoisture() => farm!.crops.isEmpty ? 0 : farm!.crops.map((e) => e.moisture).reduce((a,b) => a+b) / farm!.crops.length;
