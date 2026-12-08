@@ -1828,29 +1828,69 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Future<void> _addCrop({String? field}) async {
-    final available = FarmSimulation.seedPrices.keys.where((crop) => (farm!.seeds[crop] ?? 0) > 0).toList();
-    if (available.isEmpty) {
-      _toast('No seeds in storage. Visit the Market to buy a seed pack.');
-      return;
-    }
-    String name = available.first;
+    final allCrops = FarmSimulation.seedPrices.keys.toList();
+    final inStock = allCrops.where((crop) => (farm!.seeds[crop] ?? 0) > 0).toList();
+    String name = inStock.isNotEmpty ? inStock.first : allCrops.first;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
         title: Text(field == null ? 'Plant a crop' : 'Replant $field'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (field != null) const Text('Choose a seed for this cleared plot. The new crop will start at 0% growth.', style: TextStyle(color: muted, fontSize: 11)),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            value: name,
-            isExpanded: true,
-            items: available.map((crop) => DropdownMenuItem(value: crop, child: Text('$crop · ${FarmSimulation.cropGrowDays[crop] ?? 14} days'))).toList(),
-            onChanged: (value) => setDialog(() => name = value ?? available.first),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: MediaQuery.of(ctx).size.height * .52,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (field != null) const Text(
+                'Choose a seed for this cleared plot. The new crop will start at 0% growth.',
+                style: TextStyle(color: muted, fontSize: 11),
+              ),
+              const SizedBox(height: 8),
+              const Text('All crops', style: TextStyle(color: forest, fontSize: 12, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Expanded(
+                child: ListView.separated(
+                  padding: EdgeInsets.zero,
+                  itemCount: allCrops.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final crop = allCrops[index];
+                    final stock = farm!.seeds[crop] ?? 0;
+                    final selected = name == crop;
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+                      leading: _cropArtwork(crop, size: 38),
+                      title: Text(crop, style: TextStyle(
+                        color: stock > 0 ? forest : muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      )),
+                      subtitle: Text(
+                        '${FarmSimulation.cropGrowDays[crop] ?? 14} farm days · ${stock > 0 ? '$stock seeds in storage' : 'No seeds in storage'}',
+                        style: const TextStyle(color: muted, fontSize: 10),
+                      ),
+                      trailing: stock > 0
+                        ? Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? green : muted, size: 19)
+                        : const Icon(Icons.lock_outline, color: muted, size: 17),
+                      onTap: stock > 0 ? () => setDialog(() => name = crop) : null,
+                    );
+                  },
+                ),
+              ),
+              if (inStock.isEmpty) const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('No seeds available. Buy a seed pack in the Market to plant a crop.', style: TextStyle(color: muted, fontSize: 11)),
+              ),
+            ],
           ),
-        ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Plant crop')),
+          FilledButton(
+            onPressed: (farm!.seeds[name] ?? 0) > 0 ? () => Navigator.pop(ctx, true) : null,
+            child: const Text('Plant crop'),
+          ),
         ],
       )),
     );
