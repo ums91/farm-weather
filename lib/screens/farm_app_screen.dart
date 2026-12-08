@@ -30,6 +30,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
   FarmSimulation? farm;
+  String? farmLoadError;
   FarmWeather? weather;
   bool loading = true, weatherLoading = true;
   Timer? ticker;
@@ -57,17 +58,25 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     FarmSimulation saved;
     try {
       saved = await store.load();
-    } catch (_) {
-      // Keep the web app usable if browser storage is unavailable or blocked.
-      saved = FarmSimulation();
+    } catch (error) {
+      // Do not create a replacement farm over an unreadable existing save.
+      if (!mounted) return;
+      setState(() {
+        farmLoadError = error.toString().replaceFirst('Bad state: ', '');
+        loading = false;
+      });
+      return;
     }
     saved.lastTick ??= DateTime.now().toUtc();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
+    if (store.recoveredBackup) {
+      _toast('Recovered your farm from its automatic backup');
+    }
     try {
       await store.save(saved);
     } catch (_) {
-      // The session remains playable even when persistence is unavailable.
+      // Keep the loaded session playable; the previous backup remains intact.
     }
   }
 
@@ -420,7 +429,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final dailyBonus = farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
     final achievements = farm!.collectAchievementRewards();
     setState(() {});
-    store.save(farm!);
+    unawaited(store.save(farm!).catchError((_) {}));
     if (dailyBonus > 0) _toast('Farm day ${farm!.farmDay - 1} completed · +$dailyBonus daily bonus coins!');
     if (achievements.isNotEmpty) _toast('Achievement unlocked: ${achievements.map((a) => a.title).join(', ')} · +${achievements.fold<int>(0, (sum, a) => sum + a.coins)} coins');
   }
@@ -436,7 +445,26 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    if (loading || farm == null) return const Scaffold(backgroundColor: paper, body: Center(child: CircularProgressIndicator(color: forest)));
+    if (loading) return const Scaffold(backgroundColor: paper, body: Center(child: CircularProgressIndicator(color: forest)));
+    if (farm == null) return Scaffold(
+      backgroundColor: paper,
+      body: SafeArea(child: Center(child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.backup_outlined, color: forest, size: 42),
+          const SizedBox(height: 14),
+          const Text('Farm save needs attention', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text(farmLoadError ?? 'Your saved farm could not be loaded. No new farm has been created.',
+            textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 12, height: 1.5)),
+          const SizedBox(height: 16),
+          FilledButton.icon(onPressed: () {
+            setState(() { loading = true; farmLoadError = null; });
+            _initialize();
+          }, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+        ]),
+      ))),
+    );
     final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _marketPage(), _profilePage()];
     return Scaffold(backgroundColor: paper, body: SafeArea(child: Column(children: [
       Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic, transitionBuilder: (child, animation) => FadeTransition(
