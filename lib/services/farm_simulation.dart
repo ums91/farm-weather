@@ -470,9 +470,15 @@ class FarmSimulationStore {
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  Future<void> recordExport() async {
+  Future<DateTime> recordExport() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_lastExportKey, DateTime.now().toUtc().toIso8601String());
+    final exportedAt = DateTime.now().toUtc();
+    final value = exportedAt.toIso8601String();
+    final saved = await prefs.setString(_lastExportKey, value);
+    if (!saved || prefs.getString(_lastExportKey) != value) {
+      throw StateError('The backup file was exported, but its export date could not be saved on this device.');
+    }
+    return exportedAt;
   }
 
   Map<String, dynamic> createBackup(FarmSimulation farm) => {
