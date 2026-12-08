@@ -1078,7 +1078,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       try {
         setState(() => farm!.feedAnimal(animal, kg));
         await _save();
-        _toast('${animal.name} has been fed');
+        _toast('${animal.name} fed · +3 XP');
       } catch (e) { _toast(e.toString()); }
     }
   }
@@ -1819,7 +1819,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Future<void> _buySeed(String crop) async { try { farm!.buySeedPack(crop); await _save(); _toast('Bought 5 $crop seeds'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketAnimal(String type) async { try { farm!.buyAnimal(type); await _save(); _toast('$type purchased and added to livestock'); } catch(e) { _toast(e.toString()); } }
-  Future<void> _sellLivestockProduct(String product, double quantity) async { try { final earned = farm!.sellLivestockProduct(product, quantity); await _save(); if (mounted) setState(() {}); _toast('Sold ${quantity.toStringAsFixed(2)} $product · +$earned coins'); } catch(e) { _toast(e.toString()); } }
+  Future<void> _sellLivestockProduct(String product, double quantity) async { try { final earned = farm!.sellLivestockProduct(product, quantity); await _save(); if (mounted) setState(() {}); _toast('Sold ${quantity.toStringAsFixed(2)} $product · +$earned coins · +5 XP'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketFeed() async { try { farm!.buyFeed(); await _save(); _toast('Bought 50 kg of animal feed'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketWater() async { try { farm!.buyWater(); await _save(); _toast('Water reserve topped up'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyFarmUpgrade(String upgrade) async { try { farm!.buyUpgrade(upgrade); await _save(); _toast('$upgrade upgraded successfully'); } catch(e) { _toast(e.toString()); } }
@@ -1945,7 +1945,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _waterCrop(FarmCrop crop) async {
     double litres=350;
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Water ${crop.field}'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Soil moisture: ${crop.moisture.round()}%'),const SizedBox(height:12),Text('${litres.round()} litres'),Slider(value:litres,min:100,max:1200,divisions:22,label:'${litres.round()} L',onChanged:(v)=>setDialog(()=>litres=v)),Text('Tank remaining: ${farm!.waterLitres.round()} L')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Start watering'))])));
-    if(ok==true){try{farm!.water(crop,litres);if(mounted)setState(()=>wateringField=crop.field);await _save();_toast('Watering completed · ${litres.round()} L used');await Future.delayed(const Duration(seconds:3));if(mounted)setState(()=>wateringField=null);}catch(e){_toast(e.toString());}}
+    if(ok==true){try{farm!.water(crop,litres);if(mounted)setState(()=>wateringField=crop.field);await _save();_toast('Watering completed · +5 XP');await Future.delayed(const Duration(seconds:3));if(mounted)setState(()=>wateringField=null);}catch(e){_toast(e.toString());}}
   }
   void _waterFirstCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
   Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
@@ -1962,14 +1962,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ]),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Give water'))],
     )));
-    if (ok == true) { try { farm!.waterAnimal(animal, litres); await _save(); _toast('${animal.name} has fresh drinking water'); } catch (e) { _toast(e.toString()); } }
+    if (ok == true) { try { farm!.waterAnimal(animal, litres); await _save(); _toast('${animal.name} watered · +3 XP'); } catch (e) { _toast(e.toString()); } }
   }
 
   Future<void> _waterAnimals(String type) async {
     final count = farm!.animals.where((a) => a.type == type).length;
     if (count == 0) { _toast('No $type animals on your farm yet.'); return; }
     final litres = type == 'Cow' ? 3.0 : type == 'Chicken' ? .25 : 1.0;
-    try { farm!.waterHerd(type, litres); await _save(); _toast('Fresh water provided to $count $type animals'); } catch (e) { _toast(e.toString()); }
+    try { farm!.waterHerd(type, litres); await _save(); _toast('$count $type animals watered · +3 XP'); } catch (e) { _toast(e.toString()); }
   }
 
   Future<void> _feedAnimals(String type) async {
@@ -1977,7 +1977,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if(count==0){_toast('No $type s on your farm yet. Raise one first.');return;}
     double kg=(count*.8).clamp(.5,20).toDouble();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Feed $type s'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text('$count animals will receive feed.'),const SizedBox(height:12),Text('${kg.toStringAsFixed(1)} kg'),Slider(value:kg,min:.5,max:20,divisions:39,onChanged:(v)=>setDialog(()=>kg=v)),Text('Available: ${farm!.feedKg.toStringAsFixed(1)} kg')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Feed animals'))])));
-    if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type s fed successfully');}catch(e){_toast(e.toString());}}
+    if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type herd fed · +3 XP');}catch(e){_toast(e.toString());}}
   }
 
   Future<void> _refillWater() async { setState(() => tab = 4); _toast('Buy water from the Farm Market using your coins.'); }
@@ -2060,7 +2060,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       try {
         farm!.addCrop(name, field: field);
         await _save();
-        _toast('$name planted in ${field ?? 'your field'}. Growth has started at 0%.');
+        _toast('$name planted · +10 XP');
       } catch (e) {
         _toast(e.toString());
       }
@@ -2105,7 +2105,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     try {
       final earned = farm!.sellProduce(crop, quantity);
       await _save();
-      _toast('Sold ${quantity.toStringAsFixed(1)} kg of $crop · +$earned coins');
+      _toast('Sold ${quantity.toStringAsFixed(1)} kg of $crop · +$earned coins · +5 XP');
     } catch (e) { _toast(e.toString()); }
   }
   Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState(()=>farm=fresh);await store.save(fresh);setState(()=>tab=0);}}
