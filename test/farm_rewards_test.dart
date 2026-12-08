@@ -2,6 +2,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:farm_weather/services/farm_simulation.dart';
 
 void main() {
+  group('experience rewards', () {
+    test('planting, watering, feeding and selling award XP', () {
+      final farm = FarmSimulation();
+      final crop = farm.crops.first;
+      final start = farm.experience;
+      farm.addCrop('Lettuce');
+      expect(farm.experience, start + 10);
+      farm.water(crop, 100);
+      expect(farm.experience, start + 15);
+      final animal = farm.animals.first;
+      farm.feedAnimal(animal, .5);
+      expect(farm.experience, start + 18);
+      farm.inventory['Tomatoes'] = 5;
+      farm.sellProduce('Tomatoes', 1);
+      expect(farm.experience, start + 23);
+      farm.livestockInventory['Eggs'] = 2;
+      farm.sellLivestockProduct('Eggs', 1);
+      expect(farm.experience, start + 28);
+    });
+
+    test('experience and level persist when farm is serialized', () {
+      final farm = FarmSimulation(experience: 275);
+      final restored = FarmSimulation.fromJson(farm.toJson());
+      expect(restored.experience, 275);
+      expect(restored.level, 2);
+      expect(restored.experience % 250, 25);
+    });
+  });
+
   group('daily farm rewards', () {
     test('credits a daily bonus when a farm day completes and increases streak reward', () {
       final farm = FarmSimulation()..lastTick = DateTime.now().toUtc().subtract(const Duration(minutes: 24));
