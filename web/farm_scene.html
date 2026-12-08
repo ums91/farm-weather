@@ -231,10 +231,19 @@ function makeAnimalInstance(type){
  return instance;
 }
 function playAnimalAction(instance,name){
- const actions=instance.userData.actions||{},match=Object.keys(actions).find(key=>key===name||key.includes(name));
+ const actions=instance.userData.actions||{},type=instance.userData.type||'';
+ const requested=String(name||'idle').toLowerCase();
+ const candidates=requested==='eat'? (type==='Chicken'?['peck','graze','eat']:['graze','eat','peck'])
+  :requested==='graze'? (type==='Chicken'?['peck','graze','eat']:['graze','eat','peck'])
+  :requested==='peck'?['peck','graze','eat']
+  :requested==='sleep'||requested==='rest'?['idle','rest','sleep']
+  :[requested,'idle'];
+ const match=Object.keys(actions).find(key=>candidates.some(candidate=>key===candidate||key.includes(candidate)));
  if(!match||instance.userData.currentAction===match)return;
  const next=actions[match],previous=instance.userData.currentAction?actions[instance.userData.currentAction]:null;
- next.reset().fadeIn(.35).play();if(previous)previous.fadeOut(.35);
+ const variation=Number(instance.userData.behaviourOffset||0);
+ next.reset();next.enabled=true;next.timeScale=match==='walk'?(.92+(Math.sin(variation+1)*.09)):(.94+(Math.sin(variation+2)*.08));
+ if(previous&&previous!==next)next.crossFadeFrom(previous,.42,true).play();else next.fadeIn(.3).play();
  instance.userData.currentAction=match;
 }
 function average(list,key){return list.length?list.reduce((n,a)=>n+(Number(a[key])||0),0)/list.length:0}
