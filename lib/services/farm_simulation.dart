@@ -393,15 +393,73 @@ class FarmSimulation {
 
 class FarmSimulationStore {
   static const _key = 'green_valley_farm_save_v1';
+  static const _backupKey = 'green_valley_farm_save_backup_v1';
+  static const _previousKey = 'green_valley_farm_save_previous_v1';
+  Future<void> _writeQueue = Future<void>.value();
+  bool recoveredBackup = false;
+
+  FarmSimulation? _decodeSave(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic> ||
+          decoded['crops'] is! List || decoded['animals'] is! List ||
+          decoded['farmName'] is! String || decoded['coins'] is! num) return null;
+      final farm = FarmSimulation.fromJson(decoded);
+      if (farm.farmName.trim().isEmpty || farm.coins < 0) return null;
+      return farm;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<FarmSimulation> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return FarmSimulation();
-    try { return FarmSimulation.fromJson(jsonDecode(raw)); } catch (_) { return FarmSimulation(); }
+    final primaryRaw = prefs.getString(_key);
+    final primary = _decodeSave(primaryRaw);
+    if (primary != null) return primary;
+
+    // Recover the latest valid snapshot if the primary save is damaged.
+    for (final backupKey in [_backupKey, _previousKey]) {
+      final backup = _decodeSave(prefs.getString(backupKey));
+      if (backup != null) {
+        recoveredBackup = true;
+        await prefs.setString(_key, jsonEncode(backup.toJson()));
+        return backup;
+      }
+    }
+
+    // Never silently replace an unreadable existing save with a new farm.
+    if (primaryRaw != null) {
+      throw StateError('Your saved farm could not be read. The original save has been preserved; no new farm was created.');
+    }
+    return FarmSimulation();
   }
-  Future<void> save(FarmSimulation farm) async {
+
+  Future<void> save(FarmSimulation farm) {
+    final snapshot = jsonEncode(farm.toJson());
+    _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final current = prefs.getString(_key);
+      if (_decodeSave(current) != null) {
+        final olderBackup = prefs.getString(_backupKey);
+        if (_decodeSave(olderBackup) != null) {
+          await prefs.setString(_previousKey, olderBackup!);
+        }
+        await prefs.setString(_backupKey, current!);
+      }
+      await prefs.setString(_key, snapshot);
+      if (_decodeSave(prefs.getString(_key)) == null) {
+        throw StateError('Farm save verification failed. The previous backup was retained.');
+      }
+    });
+    return _writeQueue;
+  }
+
+  Future<void> reset() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(farm.toJson()));
+    await prefs.remove(_key);
+    await prefs.remove(_backupKey);
+    await prefs.remove(_previousKey);
   }
-  Future<void> reset() async { final prefs = await SharedPreferences.getInstance(); await prefs.remove(_key); }
 }
