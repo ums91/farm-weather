@@ -297,10 +297,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           style: const TextStyle(color: muted, fontSize: 9, height: 1.35)),
         const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton.icon(
-          onPressed: () => _harvestAction(crop),
+          onPressed: ready ? () => _harvestAction(crop) : null,
           icon: const Icon(Icons.agriculture, size: 17),
           label: Text(ready ? 'Harvest ${crop.name}' : 'Harvest · ${crop.progress.round()}% grown'),
-          style: FilledButton.styleFrom(backgroundColor: forest, foregroundColor: Colors.white, minimumSize: const Size(0, 42), textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+          style: FilledButton.styleFrom(
+            backgroundColor: forest,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: const Color(0xFFE2E5DF),
+            disabledForegroundColor: const Color(0xFF858B82),
+            minimumSize: const Size(0, 42),
+            textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+          ),
         )),
         const SizedBox(height: 5),
         const Text('Projection averages the next 7 days of weather with current humidity and soil moisture. One farm day = 24 real minutes in this simulation.', style: TextStyle(color: muted, fontSize: 8, height: 1.3)),
@@ -1373,10 +1380,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: FilledButton.icon(
-              onPressed: () => _harvestAction(crop),
+              onPressed: crop.progress >= 100 ? () => _harvestAction(crop) : null,
               icon: const Icon(Icons.agriculture, size: 16),
               label: Text(crop.progress >= 100 ? 'Harvest crop' : 'Harvest · ${crop.progress.round()}%'),
-              style: FilledButton.styleFrom(backgroundColor: forest, foregroundColor: Colors.white, minimumSize: const Size(0, 40)),
+              style: FilledButton.styleFrom(
+                backgroundColor: forest,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E5DF),
+                disabledForegroundColor: const Color(0xFF858B82),
+                minimumSize: const Size(0, 40),
+              ),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
