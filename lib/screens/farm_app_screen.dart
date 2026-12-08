@@ -74,7 +74,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     saved.lastTick ??= DateTime.now().toUtc();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
-    lastBackupAt = await store.lastExportedAt();
+    final storedExportDate = await store.lastExportedAt();
+    if (lastBackupAt == null && storedExportDate != null) {
+      lastBackupAt = storedExportDate;
+    }
     if (mounted) setState(() {});
     if (store.recoveredBackup) {
       _toast('Recovered your farm from its automatic backup');
@@ -169,9 +172,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         allowedExtensions: ['json'],
       );
       if (savedPath == null) return;
-      await store.recordExport();
-      lastBackupAt = DateTime.now().toUtc();
-      if (mounted) setState(() {});
+      final exportedAt = await store.recordExport();
+      if (mounted) {
+        setState(() => lastBackupAt = exportedAt);
+      }
       _toast('Farm backup exported successfully');
     } catch (error) {
       _toast('Backup export failed: $error');
