@@ -2,6 +2,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:farm_weather/services/farm_simulation.dart';
 
 void main() {
+  group('community order board', () {
+    test('orders persist, consume stock and award coins and XP', () {
+      final farm = FarmSimulation();
+      final firstOrder = farm.orders.first;
+      farm.inventory[firstOrder.product] = firstOrder.quantity;
+      final coinsBefore = farm.coins;
+      final xpBefore = farm.experience;
+      final delivered = farm.deliverOrder(firstOrder.id);
+      expect(delivered.delivered, isTrue);
+      expect(farm.coins, coinsBefore + firstOrder.rewardCoins);
+      expect(farm.experience, xpBefore + firstOrder.rewardXp);
+      expect(farm.inventory.containsKey(firstOrder.product), isFalse);
+      final restored = FarmSimulation.fromJson(farm.toJson());
+      expect(restored.orders.first.delivered, isTrue);
+      expect(restored.orderBoardCycle, 0);
+    });
+
+    test('all three deliveries rotate to a fresh board', () {
+      final farm = FarmSimulation();
+      for (final order in List<FarmOrder>.from(farm.orders)) {
+        final stock = order.livestock ? farm.livestockInventory : farm.inventory;
+        stock[order.product] = order.quantity;
+        farm.deliverOrder(order.id);
+      }
+      expect(farm.orderBoardCycle, 1);
+      expect(farm.orders, hasLength(3));
+      expect(farm.orders.every((order) => !order.delivered), isTrue);
+    });
+
+    test('an order cannot be delivered without enough inventory', () {
+      final farm = FarmSimulation();
+      expect(() => farm.deliverOrder(farm.orders.first.id), throwsException);
+    });
+  });
+
   group('experience rewards', () {
     test('planting, watering, feeding and selling award XP', () {
       final farm = FarmSimulation();
