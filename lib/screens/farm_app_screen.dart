@@ -1,7 +1,10 @@
 import 'dart:math' as math;
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/farm_weather.dart';
@@ -43,6 +46,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String? feedingAnimalName;
   String? quickNotice;
   Timer? quickNoticeTimer;
+  DateTime? lastBackupAt;
 
   @override
   void initState() {
@@ -70,6 +74,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     saved.lastTick ??= DateTime.now().toUtc();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
+    lastBackupAt = await store.lastExportedAt();
+    if (mounted) setState(() {});
     if (store.recoveredBackup) {
       _toast('Recovered your farm from its automatic backup');
     }
@@ -148,6 +154,72 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
     )));
     controller.dispose();
+  }
+
+  Future<void> _exportFarmBackup() async {
+    try {
+      final backup = store.createBackup(farm!);
+      final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
+      final stamp = DateFormat('yyyyMMdd-HHmm').format(DateTime.now());
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Export Farm Weather backup',
+        fileName: 'farm-weather-backup-$stamp.json',
+        bytes: bytes,
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (savedPath == null) return;
+      await store.recordExport();
+      lastBackupAt = DateTime.now().toUtc();
+      if (mounted) setState(() {});
+      _toast('Farm backup exported successfully');
+    } catch (error) {
+      _toast('Backup export failed: $error');
+    }
+  }
+
+  Future<void> _importFarmBackup() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+        allowMultiple: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final bytes = result.files.single.bytes;
+      if (bytes == null) throw const FormatException('Could not read the selected backup file.');
+      final restored = store.decodeBackup(utf8.decode(bytes));
+      if (!mounted) return;
+      final exported = DateTime.tryParse(jsonDecode(utf8.decode(bytes))['exportedAt']?.toString() ?? '');
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Restore this farm?'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('This backup contains:'),
+            const SizedBox(height: 10),
+            Text(restored.farmName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 6),
+            Text('Level ${restored.level} · ${restored.coins} coins'),
+            Text('${restored.crops.length} growing fields · ${restored.animals.length} animals'),
+            if (exported != null) Text('Backup date: ${DateFormat('d MMM yyyy · h:mm a').format(exported.toLocal())}'),
+            const SizedBox(height: 10),
+            const Text('Your current farm will first be saved as a recovery backup.', style: TextStyle(color: muted, fontSize: 11)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restore farm')),
+          ],
+        ),
+      );
+      if (confirm != true || !mounted) return;
+      await store.importBackup(restored, farm!);
+      setState(() { farm = restored; tab = 0; });
+      _toast('Farm restored from backup · ${restored.farmName}');
+    } catch (error) {
+      _toast('Import failed: ${error.toString().replaceFirst('FormatException: ', '')}');
+    }
   }
 
   Future<void> _renameFarm() async {
@@ -1795,6 +1867,34 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize:10)),trailing:const Icon(Icons.check_circle,color:green)),
     ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize:10)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
     ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize:10)),onTap:_resetFarm),
+    const SizedBox(height:15),_section('Settings & Data'),
+    _cardBox(child: Column(children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.download_rounded, color: forest)),
+        title: const Text('Export Farm Backup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        subtitle: const Text('Save all farm progress to a JSON file', style: TextStyle(fontSize: 10)),
+        trailing: const Icon(Icons.chevron_right, color: muted),
+        onTap: _exportFarmBackup,
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.upload_file_rounded, color: forest)),
+        title: const Text('Import Farm Backup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        subtitle: const Text('Restore a farm from a JSON backup', style: TextStyle(fontSize: 10)),
+        trailing: const Icon(Icons.chevron_right, color: muted),
+        onTap: _importFarmBackup,
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.shield_outlined, color: forest)),
+        title: const Text('Last Backup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        subtitle: Text(lastBackupAt == null ? 'No manual backup exported yet' : DateFormat('d MMM yyyy · h:mm a').format(lastBackupAt!.toLocal()),
+          style: const TextStyle(fontSize: 10)),
+      ),
+    ])),
     const SizedBox(height:15),_section('Achievements & bonus coins'),
     const SizedBox(height:8),
     _cardBox(child: Column(children: FarmSimulation.achievementCatalog.map((achievement) {
