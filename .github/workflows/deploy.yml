@@ -36,6 +36,14 @@ jobs:
       - name: Build web
         run: flutter build web --release --base-href /farm-weather/
 
+      - name: Bundle local animated livestock models
+        run: |
+          mkdir -p build/web/assets/3d/models
+          for animal in cow sheep goat pig chicken; do
+            cp "assets/3d/models/$animal.glb" "build/web/assets/3d/models/$animal.glb"
+            test -s "build/web/assets/3d/models/$animal.glb"
+          done
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
