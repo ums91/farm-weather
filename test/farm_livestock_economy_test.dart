@@ -60,8 +60,8 @@ void main() {
     test('legacy saves remove unsupported pigs and keep the supported species', () {
       final legacy = FarmSimulation(animals: [
         FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey'),
-        FarmAnimal(name: 'Penny', type: 'Pig', breed: 'Large White'),
       ]).toJson();
+      (legacy['animals'] as List).add(FarmAnimal(name: 'Penny', type: 'Pig', breed: 'Large White').toJson());
       final restored = FarmSimulation.fromJson(legacy);
       expect(restored.animals.map((a) => a.type), ['Cow']);
       expect(() => restored.buyAnimal('Pig'), throwsException);
