@@ -38,6 +38,20 @@ def sphere(name, loc, scale, material, bone, arm, groups):
     groups.append(o)
     return o
 
+def cone(name, loc, radius, depth, material, bone, arm, groups, vertices=12, rotation=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius, radius2=0.0,
+                                    depth=depth, location=loc, rotation=rotation)
+    o = bpy.context.object
+    o.name = name
+    o.data.materials.append(material)
+    vg = o.vertex_groups.new(name=bone)
+    vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+    mod = o.modifiers.new("Livestock skeleton", "ARMATURE")
+    mod.object = arm
+    o.parent = arm
+    groups.append(o)
+    return o
+
 def make_armature(species, bones):
     data = bpy.data.armatures.new(species + "_Rig")
     arm = bpy.data.objects.new(species + "_Rig", data)
@@ -115,13 +129,24 @@ def build_cow():
         sphere("Leg",(x,y,.62),(.13,.15,.48),coat,bn,arm,parts)
         sphere("Hoof",(x,y,.17),(.15,.17,.13),hoof,bn,arm,parts)
     sphere("Tail",(0,.94,1.24),(.07,.38,.07),coat,"Tail",arm,parts)
+    # Distinct dairy-cow silhouette: soft ears, a fuller udder, teats and facial detail.
+    sphere("Ear_L",(-.42,-.88,1.62),(.19,.12,.10),coat,"Head",arm,parts)
+    sphere("Ear_R",(.42,-.88,1.62),(.19,.12,.10),coat,"Head",arm,parts)
+    udder=mat("Udder",(.78,.48,.43))
+    sphere("Udder",(0,.28,.78),(.32,.34,.22),udder,"Body",arm,parts)
+    for x in (-.16,.16):
+      for y in (.12,.42):
+        sphere("Teat",(x,y,.61),(.045,.055,.13),udder,"Body",arm,parts)
+    for x in (-.09,.09):
+      sphere("Nostril",(x,-1.43,1.39),(.035,.025,.025),dark,"Head",arm,parts)
     action(arm,"Idle",[
       ("Body","rotation_euler",[(1,(0,0,0)),(24,(.015,0,0)),(48,(0,0,0))]),
       ("Head","rotation_euler",[(1,(0,0,0)),(18,(.04,0,0)),(36,(-.03,0,0)),(48,(0,0,0))]),
       ("Tail","rotation_euler",[(1,(0,0,0)),(12,(.0,.25,0)),(24,(0,-.2,0)),(36,(0,.2,0)),(48,(0,0,0))])])
-    for idx in range(2):
-      bn=f"Leg_{'F' if idx==0 else 'B'}_L"
-      action(arm,"Walk",[(bn,"rotation_euler",[(1,(.32,0,0)),(13,(-.32,0,0)),(25,(.32,0,0)),(37,(-.32,0,0)),(49,(.32,0,0))])])
+    walk_keys=[]
+    for bn, phase in [("Leg_F_L",0),("Leg_B_R",0),("Leg_F_R",math.pi),("Leg_B_L",math.pi)]:
+      walk_keys.append((bn,"rotation_euler",[(1,(.30*math.cos(phase),0,0)),(13,(-.30*math.cos(phase),0,0)),(25,(.30*math.cos(phase),0,0)),(37,(-.30*math.cos(phase),0,0)),(49,(.30*math.cos(phase),0,0))]))
+    action(arm,"Walk",walk_keys)
     action(arm,"Graze",[
       ("Head","rotation_euler",[(1,(0,0,0)),(18,(.48,0,0)),(34,(.5,0,0)),(48,(0,0,0))]),
       ("Neck","rotation_euler",[(1,(0,0,0)),(18,(.18,0,0)),(34,(.18,0,0)),(48,(0,0,0))])])
@@ -153,13 +178,47 @@ def build_small(species, coat_color, body_scale, ear_scale, tail_scale, bird=Fal
         x=side*.18; y=front*.22
         sphere("Leg",(x,y,.28),(.07,.08,.25),coat,bn,arm,parts)
         sphere("Hoof",(x,y,.07),(.08,.09,.07),hoof,bn,arm,parts)
+    # Species-specific silhouette details keep the flock readable at the elevated camera.
+    if species == "sheep":
+      fleece=mat("Dense fleece",(.94,.91,.82),.96)
+      for x in (-.28,0,.28):
+        for y in (-.38,-.12,.16,.4):
+          for z in (.48,.72,.91):
+            if (x==0 and y in (-.12,.16)) or (z==.91 and abs(x)>.1): continue
+            sphere("Wool curl",(x,y,z),(.14,.16,.14),fleece,"Body",arm,parts)
+      sphere("Forelock",(0,-.56,1.04),(.18,.15,.13),fleece,"Head",arm,parts)
+    elif species == "goat":
+      horn_mat=mat("Keratin horns",(.72,.65,.48),.58)
+      cone("Horn_L",(-.16,-.38,1.22),.085,.42,horn_mat,"Head",arm,parts,12,(-.18,-.18,-.28))
+      cone("Horn_R",(.16,-.38,1.22),.085,.42,horn_mat,"Head",arm,parts,12,(-.18,.18,.28))
+      sphere("Goat beard",(0,-.52,.57),(.10,.12,.20),coat,"Head",arm,parts)
+      sphere("Muzzle",(0,-.67,.78),(.14,.09,.10),pink,"Head",arm,parts)
+    elif species == "chicken":
+      beak=mat("Beak",(.91,.53,.12),.55); comb=mat("Comb",(.68,.12,.12),.62)
+      sphere("Left wing",(-.27,.02,.72),(.12,.31,.19),coat,"Body",arm,parts)
+      sphere("Right wing",(.27,.02,.72),(.12,.31,.19),coat,"Body",arm,parts)
+      cone("Beak",(0,-.69,.86),.10,.22,beak,"Head",arm,parts,8,(math.pi/2,0,0))
+      for j in range(3):
+        sphere("Comb",(0,-.43+j*.02,1.10+j*.035),(.07,.075,.12),comb,"Head",arm,parts)
+      sphere("Wattle",(0,-.64,.66),(.055,.06,.10),comb,"Head",arm,parts)
+      for x in (-.12,.12):
+        sphere("Eye highlight",(x,-.64,1.0),(.018,.016,.02),mat("Eye glint",(.98,.94,.78)),"Head",arm,parts)
+    elif species == "pig":
+      snout=mat("Snout",(.82,.48,.45),.68)
+      sphere("Snout",(0,-.70,.79),(.19,.105,.15),snout,"Head",arm,parts)
+      for x in (-.07,.07):
+        sphere("Nostril",(x,-.79,.80),(.028,.018,.045),dark,"Head",arm,parts)
+      for x in (-.17,.17):
+        sphere("Floppy ear",(x,-.37,1.13),(.13,.11,.22),coat,"Head",arm,parts)
     action(arm,"Idle",[
       ("Body","rotation_euler",[(1,(0,0,0)),(24,(.02,0,0)),(48,(0,0,0))]),
       ("Head","rotation_euler",[(1,(0,0,0)),(18,(.08,0,0)),(34,(-.05,0,0)),(48,(0,0,0))]),
       ("Tail","rotation_euler",[(1,(0,0,0)),(12,(0,.28,0)),(24,(0,-.25,0)),(36,(0,.2,0)),(48,(0,0,0))])])
     action(arm,"Walk",[
-      ("Leg_F_L","rotation_euler",[(1,(.35,0,0)),(13,(-.35,0,0)),(25,(.35,0,0)),(37,(-.35,0,0)),(49,(.35,0,0))]),
-      ("Leg_B_R","rotation_euler",[(1,(-.35,0,0)),(13,(.35,0,0)),(25,(-.35,0,0)),(37,(.35,0,0)),(49,(-.35,0,0))])])
+      ("Leg_F_L","rotation_euler",[(1,(.32,0,0)),(13,(-.32,0,0)),(25,(.32,0,0)),(37,(-.32,0,0)),(49,(.32,0,0))]),
+      ("Leg_B_R","rotation_euler",[(1,(.32,0,0)),(13,(-.32,0,0)),(25,(.32,0,0)),(37,(-.32,0,0)),(49,(.32,0,0))]),
+      ("Leg_F_R","rotation_euler",[(1,(-.32,0,0)),(13,(.32,0,0)),(25,(-.32,0,0)),(37,(.32,0,0)),(49,(-.32,0,0))]),
+      ("Leg_B_L","rotation_euler",[(1,(-.32,0,0)),(13,(.32,0,0)),(25,(-.32,0,0)),(37,(.32,0,0)),(49,(-.32,0,0))])])
     action(arm,"Graze" if not bird else "Peck",[
       ("Head","rotation_euler",[(1,(0,0,0)),(14,(.48,0,0)),(25,(.5,0,0)),(36,(.1,0,0)),(48,(0,0,0))])])
     action(arm,"Drink",[
@@ -172,6 +231,9 @@ def build_sheep():
 def build_goat():
     build_small("goat",(.55,.38,.23),(.34,.48,.36),(.08,.24,.07),(.06,.22,.06))
 
+def build_pig():
+    build_small("pig",(.83,.55,.49),(.43,.55,.36),(.14,.18,.08),(.055,.20,.055))
+
 def build_chicken():
     build_small("chicken",(.82,.78,.67),(.30,.38,.36),(.08,.14,.06),(.06,.13,.06),True)
 
@@ -179,5 +241,6 @@ if __name__ == "__main__":
     build_cow()
     build_sheep()
     build_goat()
+    build_pig()
     build_chicken()
-    print("Generated cow, sheep, goat and chicken rigged GLB assets.")
+    print("Generated cow, sheep, goat, pig and chicken rigged GLB assets.")
