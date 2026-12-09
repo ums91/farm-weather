@@ -10,7 +10,7 @@
 #weather{position:absolute;right:9px;top:9px;display:flex;gap:4px;pointer-events:none}
 #weather button{border:1px solid #ffffff70;background:#ffffffb8;color:#214532;border-radius:16px;padding:5px 8px;font-size:8px;font-weight:900;backdrop-filter:blur(5px)}
 #weather button.active{background:#214f37df;color:white}
-#weather-meta{position:absolute;right:9px;top:34px;max-width:72%;padding:4px 7px;border:1px solid #ffffff60;border-radius:10px;background:#ffffffa8;color:#294b3a;font-size:7px;font-weight:800;letter-spacing:.12px;text-align:right;backdrop-filter:blur(5px);white-space:nowrap}
+#weather-meta{position:absolute;right:9px;top:34px;max-width:72%;padding:4px 7px;border:1px solid #ffffff60;border-radius:10px;background:#ffffffa8;color:#294b3a;font-size:7px;font-weight:800;letter-spacing:.12px;text-align:right;backdrop-filter:blur(5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #weather-meta.stale{color:#875b35;background:#fff0d9d9}
 #zone{position:absolute;right:9px;bottom:9px;background:#ffffffb8;border:1px solid #ffffff70;border-radius:14px;padding:5px 8px;font-size:8px;font-weight:900;backdrop-filter:blur(5px)}
 #daytime{position:absolute;left:9px;top:35px!important;background:#ffffffa8!important;border:1px solid #ffffff60;border-radius:14px;padding:4px 7px;font-size:8px!important;font-weight:800;backdrop-filter:blur(5px);box-shadow:none!important}
@@ -333,7 +333,7 @@ for(let i=0;i<8;i++){
 const lightning=new THREE.PointLight(0xdcecff,0,34,1.6);lightning.position.set(-2,9,-10);scene.add(lightning);
 let nextLightningAt=performance.now()+9000,lightningUntil=0;
 
-let weather='sun',liveWeatherCode=0,liveWindSpeed=0,liveWindDirection=0,liveTemperature=0,liveHumidity=0,liveRainfall=0,liveIsDay=true,liveTimezone='Asia/Kolkata',weatherDataReady=false,thunderstorm=false;
+let weather='sun',liveWeatherCode=0,liveWindSpeed=0,liveWindDirection=0,liveTemperature=0,liveHumidity=0,liveRainfall=0,liveLocation='',liveIsDay=true,liveTimezone='Asia/Kolkata',weatherDataReady=false,thunderstorm=false;
 const weatherBlend={sun:1,cloud:0,drizzle:0,rain:0,snow:0,fog:0};
 const weatherTarget={sun:1,cloud:0,drizzle:0,rain:0,snow:0,fog:0};
 const conditionNames={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Moderate drizzle',55:'Dense drizzle',56:'Freezing drizzle',57:'Dense freezing drizzle',61:'Light rain',63:'Moderate rain',65:'Heavy rain',66:'Freezing rain',67:'Heavy freezing rain',71:'Light snow',73:'Moderate snow',75:'Heavy snow',77:'Snow grains',80:'Light rain showers',81:'Moderate rain showers',82:'Heavy rain showers',85:'Light snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm · light hail',99:'Thunderstorm · heavy hail'};
@@ -345,6 +345,7 @@ function applyLiveWeather(data){
  liveWindDirection=Number(data.windDirection)||0;
  liveTemperature=Number(data.temperature)||0;
  liveHumidity=Number(data.humidity)||0;
+ liveLocation=String(data.location||'');
  liveRainfall=Math.max(0,Number(data.rainfallMm)||0);
  liveTimezone=typeof data.timezone==='string'&&data.timezone?data.timezone:'Asia/Kolkata';
  liveIsDay=data.isDay!==false;
@@ -360,10 +361,9 @@ function applyLiveWeather(data){
  if(!weatherDataReady){weather='unknown';document.querySelector('#weather-label').textContent='WEATHER UNAVAILABLE';document.querySelector('#weather-meta').textContent='No current observation · refresh weather in the app';document.querySelector('#weather-meta').classList.add('stale');rain.visible=false;snow.visible=false;updateDayNight();return}
  const labels={sun:'☀ CLEAR',cloud:'☁ CLOUDY',drizzle:'🌦 DRIZZLE',rain:thunderstorm?'⛈ THUNDERSTORM':'🌧 RAIN',snow:'❄ SNOW',fog:'🌫 FOG'};
  document.querySelector('#weather-label').textContent='LIVE · '+labels[weather];
- const updated=data.observedAt?new Date(data.observedAt):null;
- const stamp=updated&&!Number.isNaN(updated.getTime())?updated.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}):'time unavailable';
+ const stamp=data.observedAtLabel||'time unavailable';
  const meta=document.querySelector('#weather-meta');
- meta.textContent=weatherDataReady?liveTemperature.toFixed(1)+'°C · RH '+liveHumidity+'% · Wind '+Math.round(liveWindSpeed)+' km/h '+windCompass(liveWindDirection)+' · '+stamp:'Waiting for live weather data';
+ meta.textContent=weatherDataReady?(liveLocation?liveLocation+' · ':'')+liveTemperature.toFixed(1)+'°C · RH '+liveHumidity+'% · Wind '+Math.round(liveWindSpeed)+' km/h '+windCompass(liveWindDirection)+' · '+stamp:'Waiting for live weather data';
  meta.classList.toggle('stale',!weatherDataReady);
  rain.visible=weatherBlend.rain+weatherBlend.drizzle>.01;snow.visible=weatherBlend.snow>.01;
  updateDayNight();
