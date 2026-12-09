@@ -542,17 +542,27 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ))),
     );
     final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _marketPage(), _profilePage()];
-    return Scaffold(backgroundColor: paper, body: SafeArea(child: Column(children: [
-      Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic, transitionBuilder: (child, animation) => FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-          child: SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, .025), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-            child: ScaleTransition(scale: Tween<double>(begin: .985, end: 1).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)), child: child),
-          ),
-        ), child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]))),
-      _quickNoticeBar(),
-      _navigation(),
-    ])));
+    return Scaffold(
+      backgroundColor: paper,
+      body: SafeArea(child: Column(children: [
+        Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic, transitionBuilder: (child, animation) => FadeTransition(
+            opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0, .025), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+              child: ScaleTransition(scale: Tween<double>(begin: .985, end: 1).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)), child: child),
+            ),
+          ), child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]))),
+      ])),
+      // Keep the app navigation in Scaffold's reserved bottom slot so
+      // full-height farm scenes and embedded 3D views cannot cover it.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _quickNoticeBar(),
+          _navigation(),
+        ]),
+      ),
+    );
   }
 
   Widget _scroll(Widget child) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: child)));
