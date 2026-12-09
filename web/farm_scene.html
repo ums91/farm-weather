@@ -335,14 +335,16 @@ function makeAnimalInstance(type){
  if(mixer){clips.forEach(clip=>{actions[clip.name.toLowerCase()]=mixer.clipAction(clip)});animalMixers.add(mixer)}
  const rig={head:[],neck:[],tail:[],legs:[],wings:[],ears:[],eyes:[]};
  instance.traverse(node=>{
-  if(!node.isBone&&!node.isObject3D)return;
   const name=(node.name||'').toLowerCase();
-  if(/head|jaw|beak|snout/.test(name))rig.head.push(node);
-  else if(/neck/.test(name))rig.neck.push(node);
-  else if(/tail/.test(name))rig.tail.push(node);
-  else if(/wing/.test(name))rig.wings.push(node);
-  else if(/ear/.test(name))rig.ears.push(node);else if(node.isMesh&&/eye/.test(name)){node.userData.baseScaleY=node.scale.y;rig.eyes.push(node)}
-  else if(/leg|foot|hoof/.test(name))rig.legs.push(node);
+  if(node.isBone){
+   if(/head|jaw|beak|snout/.test(name))rig.head.push(node);
+   else if(/neck/.test(name))rig.neck.push(node);
+   else if(/tail/.test(name))rig.tail.push(node);
+   else if(/wing/.test(name))rig.wings.push(node);
+   else if(/ear/.test(name))rig.ears.push(node);
+   else if(/leg|foot|hoof/.test(name))rig.legs.push(node);
+  }
+  if(node.isMesh&&/eye/.test(name)){node.userData.baseScaleY=node.scale.y;rig.eyes.push(node)}
  });
  for(const group of Object.values(rig))group.forEach(node=>{node.userData.baseRotationX=node.rotation.x;node.userData.baseRotationY=node.rotation.y;node.userData.baseRotationZ=node.rotation.z});
  instance.userData.rig=rig;instance.userData.type=type;
