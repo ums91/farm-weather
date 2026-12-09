@@ -544,23 +544,40 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final pages = [_home(), _farmPage(), _livestockPage(), _cropsPage(), _marketPage(), _profilePage()];
     return Scaffold(
       backgroundColor: paper,
-      body: SafeArea(child: Column(children: [
-        Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic, transitionBuilder: (child, animation) => FadeTransition(
+      extendBody: false,
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
             opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
             child: SlideTransition(
-              position: Tween<Offset>(begin: const Offset(0, .025), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-              child: ScaleTransition(scale: Tween<double>(begin: .985, end: 1).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)), child: child),
+              position: Tween<Offset>(begin: const Offset(0, .012), end: Offset.zero)
+                .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+              child: child,
             ),
-          ), child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]))),
-      ])),
-      // Keep the app navigation in Scaffold's reserved bottom slot so
-      // full-height farm scenes and embedded 3D views cannot cover it.
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _quickNoticeBar(),
-          _navigation(),
-        ]),
+          ),
+          child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]),
+        ),
+      ),
+      // Reserve a fixed, visible dock outside the page viewport.
+      bottomNavigationBar: Material(
+        color: card,
+        elevation: 12,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _quickNoticeBar(),
+              SizedBox(height: 62, child: _navigation()),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2034,7 +2051,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Widget _navigation() {
     const items=[(Icons.home_rounded,'Home'),(Icons.grid_view_rounded,'Farm'),(Icons.pets_rounded,'Animals'),(Icons.agriculture_rounded,'Crops'),(Icons.storefront_rounded,'Market'),(Icons.person_outline_rounded,'Profile')];
-    return Container(decoration: BoxDecoration(color: card, border: const Border(top: BorderSide(color: Color(0xFFE9EDE4))), boxShadow: [BoxShadow(color: forest.withValues(alpha: .045), blurRadius: 16, offset: const Offset(0, -5))]), padding: const EdgeInsets.fromLTRB(9, 9, 9, 7), child: Row(children: List.generate(items.length, (i) {
+    return Container(width: double.infinity, decoration: const BoxDecoration(color: card, border: Border(top: BorderSide(color: Color(0xFFE9EDE4)))), padding: const EdgeInsets.fromLTRB(9, 4, 9, 4), child: Row(children: List.generate(items.length, (i) {
       final it = items[i]; final active = tab == i;
       return Expanded(child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => setState(() => tab = i), child: AnimatedContainer(duration: const Duration(milliseconds: 220), curve: Curves.easeOut, margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 7), decoration: BoxDecoration(color: active ? const Color(0xFFEAF1E7) : Colors.transparent, borderRadius: BorderRadius.circular(15)), child: Column(mainAxisSize: MainAxisSize.min, children: [AnimatedScale(scale: active ? 1.12 : 1, duration: const Duration(milliseconds: 260), curve: Curves.elasticOut, child: Icon(it.$1, color: active ? forest : muted, size: 20)), const SizedBox(height: 4), AnimatedDefaultTextStyle(duration: const Duration(milliseconds: 220), curve: Curves.easeOut, style: TextStyle(color: active ? forest : muted, fontSize: 9, letterSpacing: .1, fontWeight: active ? FontWeight.w900 : FontWeight.w600), child: Text(it.$2))]))));
     })));
