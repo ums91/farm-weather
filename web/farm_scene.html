@@ -301,11 +301,11 @@ const fence=new THREE.Group();scene.add(fence);
 const animalModels={},animalInstances={Cow:[],Pig:[],Chicken:[],Sheep:[],Goat:[]};
 const animalMixers=new Set(),animalLoader=new GLTFLoader();
 const animalAssets={
- Cow:{url:'assets/3d/models/cow.glb?v=animal-yard-v4',height:1.12},
- Goat:{url:'assets/3d/models/goat.glb?v=animal-yard-v4',height:.88},
- Sheep:{url:'assets/3d/models/sheep.glb?v=animal-yard-v4',height:.76},
- Pig:{url:'assets/3d/models/pig.glb?v=animal-yard-v4',height:.78},
- Chicken:{url:'assets/3d/models/chicken.glb?v=animal-yard-v4',height:.43}
+ Cow:{url:'https://vinish-models.pages.dev/farm-animals/dairy-cow.glb',fallbackUrl:'assets/3d/models/cow.glb?v=animal-yard-v5',height:1.12},
+ Goat:{url:'https://vinish-models.pages.dev/farm-animals/goat.glb',fallbackUrl:'assets/3d/models/goat.glb?v=animal-yard-v5',height:.88},
+ Sheep:{url:'https://vinish-models.pages.dev/farm-animals/sheep.glb',fallbackUrl:'assets/3d/models/sheep.glb?v=animal-yard-v5',height:.76},
+ Pig:{url:'https://cdn.mint.gg/owned-artifacts/0151b3208e9413674e962a1360eca2446083e398bd8ceb4db22abc156a390d07',fallbackUrl:'assets/3d/models/pig.glb?v=animal-yard-v5',height:.78},
+ Chicken:{url:'https://cdn.mint.gg/owned-artifacts/4b70685d7395397a9a9a4c813f28b95c7a01769929e6bf21a43057bb02ed800',fallbackUrl:'assets/3d/models/chicken.glb?v=animal-yard-v5',height:.43}
 };
 let latestFarmSnapshot=null;
 function normalizeAnimal(model,targetHeight){
@@ -319,12 +319,14 @@ function normalizeAnimal(model,targetHeight){
  return model;
 }
 function loadAnimalAsset(type,asset){
- animalLoader.load(asset.url,gltf=>{
+ const finishLoad=gltf=>{
   const model=normalizeAnimal(gltf.scene,asset.height);
   const assetRoot=new THREE.Group();assetRoot.add(model);
   animalModels[type]=assetRoot;assetRoot.userData.animations=gltf.animations||[];
   if(latestFarmSnapshot)applyFarmState(latestFarmSnapshot);
- },undefined,error=>{console.error('Unable to load '+type+' 3D model',error)});
+ };
+ const fallback=()=>{if(asset.fallbackUrl){console.warn('Using bundled '+type+' livestock model');animalLoader.load(asset.fallbackUrl,finishLoad,undefined,error=>console.error('Unable to load bundled '+type+' model',error))}};
+ animalLoader.load(asset.url,finishLoad,undefined,error=>{console.warn('Primary '+type+' model unavailable; loading bundled fallback',error);fallback()});
 }
 Object.entries(animalAssets).forEach(([type,asset])=>loadAnimalAsset(type,asset));
 function makeAnimalInstance(type){
