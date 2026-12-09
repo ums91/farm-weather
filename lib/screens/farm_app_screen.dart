@@ -1061,12 +1061,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     'crops': farm!.crops.map((crop) => crop.toJson()).toList(),
     'animals': farm!.animals.map((animal) => {...animal.toJson(), 'routineState': animal.routineState(farm!.farmHour.toDouble())}).toList(),
     'weather': {
+      'weatherAvailable': weather != null,
       'weatherCode': weather?.weatherCode ?? 0,
       'isDay': weather?.isDay ?? true,
       'temperature': weather?.temperature ?? 20,
+      'humidity': weather?.humidity ?? 0,
       'windSpeed': weather?.windSpeed ?? 0,
       'windDirection': weather?.windDirection ?? 0,
       'rainfallMm': weather?.rainfallMm ?? 0,
+      'precipitationProbability': weather?.precipitationProbability ?? 0,
+      'observedAt': weather?.observedAt.toIso8601String() ?? '',
+      'timezone': weather?.timezone ?? 'Asia/Kolkata',
     },
   });
 
