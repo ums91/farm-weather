@@ -1736,6 +1736,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     );
   }
 
+  String _animalEmoji(String type) {
+    switch (type) {
+      case 'Cow': return '🐄';
+      case 'Chicken': return '🐔';
+      case 'Sheep': return '🐑';
+      case 'Goat': return '🐐';
+      default: return '🐾';
+    }
+  }
+
   double _avgHealth() => farm!.animals.isEmpty ? 100 : farm!.animals.map((a)=>a.health).reduce((a,b)=>a+b)/farm!.animals.length;
 
   Widget _animalTile(FarmAnimal animal) => AnimatedContainer(
