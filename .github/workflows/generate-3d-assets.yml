@@ -52,7 +52,7 @@ jobs:
           from pathlib import Path
           import trimesh
           files = sorted(Path("assets/3d/models").glob("*.glb"))
-          expected = {"terrain_patch", "red_barn", "grain_silo", "deciduous_tree", "fence_section", "pond", "cow", "sheep", "goat", "chicken"}
+          expected = {"terrain_patch", "red_barn", "grain_silo", "deciduous_tree", "fence_section", "pond", "cow", "sheep", "goat", "pig", "chicken"}
           found = {p.stem for p in files}
           missing = expected - found
           if missing:
