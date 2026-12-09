@@ -64,7 +64,7 @@ void main() {
       farm.buyAnimal('Pig');
       expect(farm.animals.single.type, 'Pig');
       expect(farm.coins, 100);
-      expect(farm.livestockProductPrices['Manure'], 2);
+      expect(FarmSimulation.livestockProductPrices['Manure'], 2);
     });
 
     test('existing saves receive one starter pig only once', () {
