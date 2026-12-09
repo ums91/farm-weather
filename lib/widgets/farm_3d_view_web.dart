@@ -31,7 +31,7 @@ class _Farm3DViewState extends State<Farm3DView> {
     _viewType = 'green-valley-3d-${_nextId++}';
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int id) {
       final frame = html.IFrameElement()
-        ..src = 'farm_scene.html?v=animal-yard-v3'
+        ..src = 'farm_scene.html?v=animal-yard-v4'
         ..title = 'Interactive 3D Green Valley Farm'
         ..style.border = '0'
         ..style.width = '100%'
