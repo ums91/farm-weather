@@ -11,8 +11,14 @@ OUT.mkdir(parents=True, exist_ok=True)
 def clear():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
-    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.armatures, bpy.data.materials, bpy.data.actions):
-        pass
+    # Remove orphaned animation datablocks between species so each GLB exports
+    # only its own four clean NLA clips (rather than suffixed duplicate actions).
+    for action_data in list(bpy.data.actions):
+        bpy.data.actions.remove(action_data)
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.armatures, bpy.data.materials):
+        for datablock in list(datablocks):
+            if datablock.users == 0:
+                datablocks.remove(datablock)
 
 def mat(name, color, rough=0.82):
     m = bpy.data.materials.new(name)
