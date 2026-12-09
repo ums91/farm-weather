@@ -31,14 +31,14 @@ class _Farm3DViewState extends State<Farm3DView> {
     _viewType = 'green-valley-3d-${_nextId++}';
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int id) {
       final frame = html.IFrameElement()
-        ..src = 'farm_scene.html?v=touch-controls-v8'
+        ..src = 'farm_scene.html?v=overview-scroll-v9&mode=${widget.height > 400 ? 'explore' : 'overview'}'
         ..title = 'Interactive 3D Green Valley Farm'
         ..style.border = '0'
         ..style.width = '100%'
         ..style.height = '100%'
         ..style.display = 'block'
         ..style.pointerEvents = 'auto'
-        ..style.setProperty('touch-action', 'none')
+        ..style.setProperty('touch-action', widget.height > 400 ? 'none' : 'pan-y')
         ..allow = 'accelerometer; autoplay; fullscreen; gyroscope; picture-in-picture';
       _frame = frame;
       frame.onLoad.listen((_) => _sendState());
