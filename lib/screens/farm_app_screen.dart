@@ -1070,7 +1070,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       'windDirection': weather?.windDirection ?? 0,
       'rainfallMm': weather?.rainfallMm ?? 0,
       'precipitationProbability': weather?.precipitationProbability ?? 0,
-      'observedAt': weather?.observedAt.toIso8601String() ?? '',
+      'observedAtLabel': weather == null ? '' : DateFormat('HH:mm').format(weather!.observedAt),
+      'location': weather == null ? '' : '${weather!.location}, ${weather!.country}',
       'timezone': weather?.timezone ?? 'Asia/Kolkata',
     },
   });
