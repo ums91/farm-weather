@@ -569,6 +569,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _section(String title, {Widget? trailing}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.35))), if (trailing != null) trailing]);
   String _productionEtaLabel(double farmHours, String product) {
     if (!farmHours.isFinite) {
+      final animal = product == 'Eggs' ? 'chickens' : product == 'Cow Milk' ? 'cows' : product == 'Goat Milk' ? 'goats' : 'sheep';
       return 'Raise and care for $animal to start production';
     }
     final minutes = farmHours.ceil().clamp(1, 999999);
@@ -586,6 +587,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final progress = farm!.livestockProductProgress(product);
     final ratePerDay = farm!.livestockProductionRatePerFarmHour(product) * 24;
     final eta = farm!.livestockHoursToNextUnit(product);
+    final unit = product == 'Eggs' ? 'eggs' : product == 'Wool' ? 'kg' : 'L';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1642,6 +1644,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const SizedBox(height: 9),
       const Text('Production continues with farm time. One real minute advances one farm hour; progress and estimated time update automatically.', style: TextStyle(color: muted, fontSize: 9, height: 1.4)),
       const SizedBox(height: 7),
+      ...['Eggs', 'Cow Milk', 'Goat Milk', 'Wool'].map(_livestockProductTile),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
