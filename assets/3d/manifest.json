@@ -82,6 +82,18 @@
       "status": "generator-ready"
     },
     {
+      "id": "pig",
+      "category": "livestock",
+      "file": "models/pig.glb",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Graze",
+        "Drink"
+      ],
+      "status": "generator-ready"
+    },
+    {
       "id": "chicken",
       "category": "livestock",
       "file": "models/chicken.glb",
