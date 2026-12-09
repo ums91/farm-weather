@@ -9,7 +9,6 @@ void main() {
         FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Holstein Friesian', hunger: 100, hydration: 100),
         FarmAnimal(name: 'Nanny', type: 'Goat', breed: 'Farm-raised', hunger: 100, hydration: 100),
         FarmAnimal(name: 'Cotton', type: 'Sheep', breed: 'Merino', hunger: 100, hydration: 100),
-        FarmAnimal(name: 'Penny', type: 'Pig', breed: 'Large White', hunger: 100, hydration: 100),
       ]);
       farm.lastTick = DateTime.now().toUtc().subtract(const Duration(minutes: 60));
       farm.advance(temperature: 18, humidity: 55, raining: false);
@@ -17,7 +16,6 @@ void main() {
       expect(farm.livestockInventory['Cow Milk'], closeTo(7, .0001));
       expect(farm.livestockInventory['Goat Milk'], closeTo(2.5, .0001));
       expect(farm.livestockInventory['Wool'], closeTo(.25, .0001));
-      expect(farm.livestockInventory['Manure'], closeTo(.5, .0001));
     });
 
     test('production timers estimate next unit from current stock and animal care', () {
@@ -59,22 +57,14 @@ void main() {
       expect(farm.livestockInventory, isEmpty);
     });
 
-    test('pig is available to buy and produces manure', () {
-      final farm = FarmSimulation(coins: 250, animals: []);
-      farm.buyAnimal('Pig');
-      expect(farm.animals.single.type, 'Pig');
-      expect(farm.coins, 100);
-      expect(FarmSimulation.livestockProductPrices['Manure'], 2);
-    });
-
-    test('existing saves receive one starter pig only once', () {
-      final oldSave = FarmSimulation(animals: [FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey')]).toJson()..remove('pigIntroductionComplete');
-      final migrated = FarmSimulation.fromJson(oldSave);
-      expect(migrated.animals.where((animal) => animal.type == 'Pig').length, 1);
-      final reloaded = FarmSimulation.fromJson(migrated.toJson());
-      expect(reloaded.animals.where((animal) => animal.type == 'Pig').length, 1);
-      reloaded.animals.removeWhere((animal) => animal.type == 'Pig');
-      expect(FarmSimulation.fromJson(reloaded.toJson()).animals.where((animal) => animal.type == 'Pig'), isEmpty);
+    test('legacy saves remove unsupported pigs and keep the supported species', () {
+      final legacy = FarmSimulation(animals: [
+        FarmAnimal(name: 'Bella', type: 'Cow', breed: 'Jersey'),
+        FarmAnimal(name: 'Penny', type: 'Pig', breed: 'Large White'),
+      ]).toJson();
+      final restored = FarmSimulation.fromJson(legacy);
+      expect(restored.animals.map((a) => a.type), ['Cow']);
+      expect(() => restored.buyAnimal('Pig'), throwsException);
     });
 
     test('livestock products persist and older saves remain compatible', () {

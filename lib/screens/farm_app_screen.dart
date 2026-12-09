@@ -329,7 +329,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       case 'chicken': return '🐔';
       case 'sheep': return '🐑';
       case 'goat': return '🐐';
-      case 'pig': return '🐖';
       default: return '🐾';
     }
   }
@@ -570,7 +569,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _section(String title, {Widget? trailing}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.35))), if (trailing != null) trailing]);
   String _productionEtaLabel(double farmHours, String product) {
     if (!farmHours.isFinite) {
-      final animal = product == 'Eggs' ? 'chickens' : product == 'Cow Milk' ? 'cows' : product == 'Goat Milk' ? 'goats' : product == 'Manure' ? 'pigs' : 'sheep';
       return 'Raise and care for $animal to start production';
     }
     final minutes = farmHours.ceil().clamp(1, 999999);
@@ -588,7 +586,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final progress = farm!.livestockProductProgress(product);
     final ratePerDay = farm!.livestockProductionRatePerFarmHour(product) * 24;
     final eta = farm!.livestockHoursToNextUnit(product);
-    final unit = product == 'Eggs' ? 'eggs' : (product == 'Wool' || product == 'Manure') ? 'kg' : 'L';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1645,7 +1642,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const SizedBox(height: 9),
       const Text('Production continues with farm time. One real minute advances one farm hour; progress and estimated time update automatically.', style: TextStyle(color: muted, fontSize: 9, height: 1.4)),
       const SizedBox(height: 7),
-      ...['Eggs', 'Cow Milk', 'Goat Milk', 'Wool', 'Manure'].map(_livestockProductTile),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
@@ -1658,7 +1654,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         _animalCategory('Chicken', '🐓', farm!.animals.where((a) => a.type == 'Chicken').length),
         _animalCategory('Sheep', '🐑', farm!.animals.where((a) => a.type == 'Sheep').length),
         _animalCategory('Goat', '🐐', farm!.animals.where((a) => a.type == 'Goat').length),
-        _animalCategory('Pig', '🐖', farm!.animals.where((a) => a.type == 'Pig').length),
       ],
     )),
     const SizedBox(height: 14),
@@ -1739,7 +1734,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   double _avgHealth() => farm!.animals.isEmpty ? 100 : farm!.animals.map((a)=>a.health).reduce((a,b)=>a+b)/farm!.animals.length;
-  String _animalEmoji(String type) => type == 'Cow' ? '🐄' : type == 'Chicken' ? '🐓' : type == 'Sheep' ? '🐑' : type == 'Goat' ? '🐐' : type == 'Pig' ? '🐖' : '🐾';
 
   Widget _animalTile(FarmAnimal animal) => AnimatedContainer(
     duration: const Duration(milliseconds: 420),
@@ -2066,7 +2060,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Future<void> _addAnimal() async {
     String type='Cow';
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Raise an animal'),content:DropdownButtonFormField<String>(value:type,items:['Cow','Chicken','Sheep','Goat','Pig'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>type=v??'Cow')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Add to farm'))])));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Raise an animal'),content:DropdownButtonFormField<String>(value:type,items:['Cow','Chicken','Sheep','Goat'].map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setDialog(()=>type=v??'Cow')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Add to farm'))])));
     if(ok==true){try{farm!.buyAnimal(type);await _save();_toast('New $type purchased for your farm');}catch(e){_toast(e.toString());}}
   }
 
