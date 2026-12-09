@@ -360,10 +360,12 @@ function applyLiveWeather(data){
  else{weather='sun';weatherTarget.sun=1}
  if(!weatherDataReady){weather='unknown';document.querySelector('#weather-label').textContent='WEATHER UNAVAILABLE';document.querySelector('#weather-meta').textContent='No current observation · refresh weather in the app';document.querySelector('#weather-meta').classList.add('stale');rain.visible=false;snow.visible=false;updateDayNight();return}
  const labels={sun:'☀ CLEAR',cloud:'☁ CLOUDY',drizzle:'🌦 DRIZZLE',rain:thunderstorm?'⛈ THUNDERSTORM':'🌧 RAIN',snow:'❄ SNOW',fog:'🌫 FOG'};
- document.querySelector('#weather-label').textContent='LIVE · '+labels[weather];
+ const condition=conditionNames[code]||labels[weather];
+ document.querySelector('#weather-label').textContent=labels[weather].split(' ')[0]+' LIVE · '+condition.toUpperCase();
  const stamp=data.observedAtLabel||'time unavailable';
+ const rainNote=liveRainfall>0?' · '+liveRainfall.toFixed(1)+' mm precip.':'';
  const meta=document.querySelector('#weather-meta');
- meta.textContent=weatherDataReady?(liveLocation?liveLocation+' · ':'')+liveTemperature.toFixed(1)+'°C · RH '+liveHumidity+'% · Wind '+Math.round(liveWindSpeed)+' km/h '+windCompass(liveWindDirection)+' · '+stamp:'Waiting for live weather data';
+ meta.textContent=weatherDataReady?(liveLocation?liveLocation+' · ':'')+liveTemperature.toFixed(1)+'°C · RH '+liveHumidity+'% · Wind '+Math.round(liveWindSpeed)+' km/h '+windCompass(liveWindDirection)+rainNote+' · '+stamp:'Waiting for live weather data';
  meta.classList.toggle('stale',!weatherDataReady);
  rain.visible=weatherBlend.rain+weatherBlend.drizzle>.01;snow.visible=weatherBlend.snow>.01;
  updateDayNight();
