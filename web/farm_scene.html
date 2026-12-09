@@ -45,7 +45,28 @@ function sphere(parent,x,y,z,sx,sy,sz,m,seg=8){const o=new THREE.Mesh(new THREE.
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(42,42),green);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
 const meadow=new THREE.Group();scene.add(meadow);
 for(let i=0;i<20;i++){const hill=sphere(meadow,-18+i*2,-.2,-16,3,.8,2.6,mat(i%2?0x86b77c:0x93c187));}
+
 const path=box(scene,0,.005,1,2.2,.025,31,mat(0xd8c39b));path.rotation.y=.12;
+// A connected gravel-and-stone path network links the entrance, buildings, fields and utilities.
+const trackSurface=mat(0xc7b18c),trackEdge=mat(0x8b9276),trackStoneMats=[mat(0xaaa18d),mat(0xb9ad96),mat(0x938e7c)];
+function farmWalkway(ax,az,bx,bz,width=1.12,seed=0){
+ const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),mx=(ax+bx)/2,mz=(az+bz)/2;
+ const surface=box(scene,mx,.012,mz,width,.035,length,trackSurface);surface.rotation.y=angle;surface.receiveShadow=true;
+ for(const side of [-1,1]){const edge=box(scene,mx+Math.cos(angle)*side*(width*.52),.055,mz-Math.sin(angle)*side*(width*.52),.105,.075,length,trackEdge);edge.rotation.y=angle;edge.castShadow=false;}
+ for(let i=0;i<Math.floor(length*2.1);i++){
+  const along=-length*.47+(i/(Math.max(1,Math.floor(length*2.1)-1)))*length*.94;
+  for(const side of [-1,1]){
+   const jitter=Math.sin((i+1)*(seed+2)*7.13)*.09,offset=side*(width*.5+.09)+jitter;
+   const px=mx+Math.cos(angle)*offset+Math.sin(angle)*along,pz=mz-Math.sin(angle)*offset+Math.cos(angle)*along;
+   const stone=sphere(scene,px,.055,pz,.075+(i%3)*.012,.035,.055,trackStoneMats[(i+seed)%trackStoneMats.length],6);stone.rotation.y=(i+seed)*.7;stone.castShadow=false;
+  }
+ }
+}
+farmWalkway(0,-5,-5,-5,1.12,1);farmWalkway(0,-5,6,-5,1.12,2);
+farmWalkway(0,5,-5,5,1.08,3);farmWalkway(0,5,5,5,1.08,4);
+farmWalkway(0,2,-8,2,1.02,5);farmWalkway(0,2,9,2,1.02,6);
+farmWalkway(0,9,0,11,1.02,7);farmWalkway(-1,-7,-.6,-9.1,.92,8);
+
 
 // A small farm pond with a raised natural bank, shoreline stones, reeds and animated rings.
 const farmPond=new THREE.Group();farmPond.position.set(-.6,.015,-10.7);scene.add(farmPond);
@@ -180,7 +201,7 @@ const cropPlots={
 function addMeadowGroundCover(){
  const protectedAreas=[
   [-5,5,1.9,2.35],[5,5,1.9,2.35],[0,11,2.35,2.05],[-10,10,1.9,2.05],[10,10,1.9,2.05],[10,0,1.65,1.75],
-  [0,1,1.55,16.5],[-5,-5,3,2.7],[6,-5,3,2.7],[-.6,-10.7,3.1,2.2],[-8,2,1.55,1.55],[9,2,1.45,1.55],[0,-1.8,4.1,1.25]
+  [0,1,1.55,16.5],[-5,-5,3,2.7],[6,-5,3,2.7],[-.6,-10.7,3.1,2.2],[-8,2,1.55,1.55],[9,2,1.45,1.55],[0,-1.8,4.1,1.25],[.5,-5,6.2,.85],[0,5,5.8,.82],[.5,2,9.2,.8],[-.3,-8.1,1.1,2.1]
  ];
  const treeSpots=[[-9,-8],[-11,1],[-8,9],[10,-9],[11,2],[9,10],[-3,-13],[4,-13]];
  const blocked=(x,z)=>{
