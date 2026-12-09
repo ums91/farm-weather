@@ -14,7 +14,7 @@ This directory is the source-of-truth for reusable 3D farm assets. The target is
 ## Planned structure
 - models/environment: terrain, pond, trees, fences
 - models/buildings: barn, farmhouse, silo, greenhouse
-- models/livestock: cow, sheep, goat, chicken
+- models/livestock: cow, sheep, goat, pig, chicken
 - models/crops: species-specific growth-stage models
 - models/weather: cloud volumes and reusable effect meshes
 - tools: procedural asset generators and validation scripts
