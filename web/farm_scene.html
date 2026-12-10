@@ -23,7 +23,7 @@
 <div id="loading">Growing your 3D farm…</div>
 <div id="hud"><div class="pill">GREEN VALLEY FARM · 12.5 ha</div>
 <div id="weather" style="pointer-events:none"><button class="active" id="weather-label">CONNECTING WEATHER…</button></div><div id="weather-meta">Waiting for farm weather data</div>
-<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div><div id="camera-controls" aria-label="Farm camera controls"><button type="button" data-camera="left" aria-label="Rotate left">↶</button><button type="button" data-camera="up" aria-label="Tilt up">↑</button><button type="button" data-camera="down" aria-label="Tilt down">↓</button><button type="button" data-camera="right" aria-label="Rotate right">↷</button><button type="button" data-camera="out" aria-label="Zoom out">−</button><button type="button" data-camera="in" aria-label="Zoom in">+</button><button type="button" class="reset" data-camera="reset">Reset</button></div></div>
+<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div></div>
 <script type="module">
 import * as THREE from 'three';
 import {Orbnew THREE.PerspectiveCamera(46,innerWidth/innerHeight,.1,120);camera.position.set(15,22,23);
@@ -443,18 +443,6 @@ function syncCamera(){
  cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
  camera.lookAt(controls.target);
-}
-function applyCameraAction(action){
- cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
- const turn=Math.PI/12;
- if(action==='left')cameraSpherical.theta+=turn;
- else if(action==='right')cameraSpherical.theta-=turn;
- else if(action==='up')cameraSpherical.phi-=turn*.65;
- else if(action==='down')cameraSpherical.phi+=turn*.65;
- else if(action==='in')cameraSpherical.radius*=.82;
- else if(action==='out')cameraSpherical.radius*=1.22;
- else if(action==='reset'){controls.target.set(0,.2,0);cameraSpherical.set(29,Math.atan2(Math.hypot(15,23),22),Math.atan2(15,23));}
- syncCamera();
 }
 const activePointers=new Map();
 let gestureStart=null;
