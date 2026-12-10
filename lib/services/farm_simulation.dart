@@ -457,12 +457,17 @@ class FarmSimulation {
   static const _animalBreeds = {'Cow': ['Jersey', 'Holstein Friesian', 'Brown Swiss'], 'Chicken': ['Rhode Island Red', 'Plymouth Rock', 'Silkie'], 'Sheep': ['Merino', 'Suffolk', 'Dorset'], 'Goat': ['Nubian', 'Saanen', 'Pygmy']};
   void addAnimal(String type) {
     if (!animalPrices.containsKey(type)) throw Exception('This animal is not available at the market.');
-    final serial = totalAnimalsRaised + animals.length;
-    final name = _animalNames[serial % _animalNames.length];
+    var nameIndex = DateTime.now().microsecondsSinceEpoch % _animalNames.length;
+    final existingNames = animals.map((animal) => animal.name).toSet();
+    for (var attempt = 0; attempt < _animalNames.length && existingNames.contains(_animalNames[nameIndex]); attempt++) {
+      nameIndex = (nameIndex + 1) % _animalNames.length;
+    }
+    final name = _animalNames[nameIndex];
     final breeds = _animalBreeds[type] ?? ['Farm-raised'];
-    animals.add(FarmAnimal(name: name, type: type, breed: breeds[serial % breeds.length]));
+    final breed = breeds[DateTime.now().millisecondsSinceEpoch % breeds.length];
+    animals.add(FarmAnimal(name: name, type: type, breed: breed));
     totalAnimalsRaised++;
-    log('Added $name, a ${breeds[serial % breeds.length]} $type, to your livestock.');
+    log('Added $name, a $breed $type, to your livestock.');
   }
   void addCrop(String name, {String? field}) {
     final unlockLevel = cropUnlockLevels[name] ?? 1;
