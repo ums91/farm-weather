@@ -101,6 +101,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       });
       return;
     }
+    saved.refreshDailyOrders();
     saved.lastTick ??= DateTime.now().toUtc();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
@@ -317,7 +318,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String _cropEmoji(String cropName) {
     final name = cropName.toLowerCase();
     if (name.contains('corn') || name.contains('maize')) return '🌽';
-    if (name.contains('wheat')) return '🌾';
+    if (name.contains('wheat') || name.contains('barley')) return '🌾';
+    if (name.contains('sunflower')) return '🌻';
+    if (name.contains('blueberr')) return '🫐';
+    if (name.contains('cherr')) return '🍒';
     if (name.contains('radish')) return '🌱';
     if (name.contains('cucumber')) return '🥒';
     if (name.contains('pea') || name.contains('green bean')) return '🫛';
@@ -531,11 +535,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   void _advance() {
     if (farm == null || !mounted) return;
+    final animalCountBefore = farm!.animals.length;
     final dailyBonus = farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
+    final retiredCount = animalCountBefore - farm!.animals.length;
     final achievements = farm!.collectAchievementRewards();
     setState(() {});
     unawaited(store.save(farm!).catchError((_) {}));
     if (dailyBonus > 0) _toast('Farm day ${farm!.farmDay - 1} completed · +$dailyBonus daily bonus coins!');
+    if (retiredCount > 0) _toast('$retiredCount mature animal(s) processed for meat. Check livestock inventory and add a replacement from the Market.');
     if (achievements.isNotEmpty) _toast('Achievement unlocked: ${achievements.map((a) => a.title).join(', ')} · +${achievements.fold<int>(0, (sum, a) => sum + a.coins)} coins');
   }
 
@@ -2127,7 +2134,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
               StatPill(label: '${animal.health.round()}%', color: low ? const Color(0xFFB45D45) : green, icon: Icons.favorite_rounded),
             ]),
             const SizedBox(height: 2),
-            Text('${animal.breed} · ${animal.type}', style: const TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w600)),
+            Text('${animal.breed} · ${animal.type} · ${animal.ageFarmDays.floor()} farm days', style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text('Matures at ${animal.maturityDays} farm days · ${math.max(0, animal.maturityDays - animal.ageFarmDays.ceil())} days remaining', style: const TextStyle(color: muted, fontSize: 10.5)),
             const SizedBox(height: 7),
             Wrap(spacing: 6, runSpacing: 6, children: [
               StatPill(label: animal.routineState(hour.toDouble()), color: const Color(0xFF6B7FA8)),
@@ -2289,7 +2298,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 16),
     _section('Seeds & crops'),
     const SizedBox(height: 7),
-    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: farm!.coins >= entry.value)),
+    ...FarmSimulation.seedPrices.entries.map((entry) {
+      final unlockLevel = FarmSimulation.cropUnlockLevels[entry.key] ?? 1;
+      final unlocked = farm!.level >= unlockLevel;
+      return _marketItem(icon: Icons.grass,title: entry.key,subtitle: unlocked ? '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}' : 'Unlocks at farm level $unlockLevel',price: unlocked ? '${entry.value} coins' : 'LEVEL $unlockLevel',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: unlocked && farm!.coins >= entry.value);
+    }),
     const SizedBox(height: 10),
     _section('Livestock'),
     const SizedBox(height: 7),
@@ -2502,6 +2515,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                   itemBuilder: (context, index) {
                     final crop = allCrops[index];
                     final stock = farm!.seeds[crop] ?? 0;
+                    final unlockLevel = FarmSimulation.cropUnlockLevels[crop] ?? 1;
+                    final unlocked = farm!.level >= unlockLevel;
                     final selected = name == crop;
                     return ListTile(
                       dense: true,
@@ -2513,13 +2528,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                         fontWeight: FontWeight.w800,
                       )),
                       subtitle: Text(
-                        '${FarmSimulation.cropGrowDays[crop] ?? 14} farm days · ${stock > 0 ? '$stock seeds in storage' : 'No seeds in storage'}',
+                        '${FarmSimulation.cropGrowDays[crop] ?? 14} farm days · ${unlocked ? (stock > 0 ? '$stock seeds in storage' : 'No seeds in storage') : 'Unlocks at level $unlockLevel'}',
                         style: const TextStyle(color: muted, fontSize: 11.5),
                       ),
-                      trailing: stock > 0
+                      trailing: !unlocked ? const Icon(Icons.lock_outline, color: muted, size: 17) : stock > 0
                         ? Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? green : muted, size: 19)
-                        : const Icon(Icons.lock_outline, color: muted, size: 17),
-                      onTap: stock > 0 ? () => setDialog(() => name = crop) : null,
+                        : const Icon(Icons.add_shopping_cart_outlined, color: muted, size: 17),
+                      onTap: unlocked && stock > 0 ? () => setDialog(() => name = crop) : null,
                     );
                   },
                 ),
