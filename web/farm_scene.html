@@ -33,7 +33,7 @@ import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/exampl
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9d8c0);scene.fog=new THREE.Fog(0xb9d8c0,24,48);
 const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.1,120);camera.position.set(15,22,23);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,0);controls.enabled=true;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.8;controls.zoomSpeed=.9;controls.panSpeed=.7;controls.maxPolarAngle=Math.PI/2.18;controls.minDistance=12;controls.maxDistance=36;controls.autoRotate=false;const overviewMode=new URLSearchParams(location.search).get('mode')==='overview';renderer.domElement.style.touchAction='none';renderer.domElement.style.pointerEvents='auto';
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,0);controls.enabled=true;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.8;controls.zoomSpeed=.9;controls.panSpeed=.7;controls.maxPolarAngle=Math.PI/2.18;controls.minDistance=12;controls.maxDistance=36;controls.autoRotate=false;controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;const overviewMode=new URLSearchParams(location.search).get('mode')==='overview';renderer.domElement.style.touchAction='none';renderer.domElement.style.pointerEvents='auto';
 const hemisphere=new THREE.HemisphereLight(0xeaf8ff,0x657d4d,2);scene.add(hemisphere);
 const sun=new THREE.DirectionalLight(0xfff2cf,3.1);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;scene.add(sun);
 const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
@@ -438,116 +438,8 @@ function applyLiveWeather(data){
  updateDayNight();
 }
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
-// Camera input: native touch events on iOS, pointer events for mouse/pen.
-controls.enabled=false;
-const canvas=renderer.domElement;
-canvas.style.touchAction='none';
-canvas.style.pointerEvents='auto';
-const cameraSpherical=new THREE.Spherical();
-const activePointers=new Map();
-let gestureStart=null;
-let touchGesture=null;
-function syncCamera(){
- cameraSpherical.radius=THREE.MathUtils.clamp(cameraSpherical.radius,controls.minDistance,controls.maxDistance);
- cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
- camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
- camera.lookAt(controls.target);
-}
-function panCamera(dx,dy){
- const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();
- const right=new THREE.Vector3(forward.z,0,-forward.x).normalize();
- const scale=cameraSpherical.radius*.0018;
- const shift=right.multiplyScalar(-dx*scale).add(forward.multiplyScalar(dy*scale));
- camera.position.add(shift);controls.target.add(shift);
-}
-function pickFarmZone(clientX,clientY){
- const r=canvas.getBoundingClientRect();
- pointer.x=((clientX-r.left)/r.width)*2-1;
- pointer.y=-((clientY-r.top)/r.height)*2+1;
- raycaster.setFromCamera(pointer,camera);
- const hits=raycaster.intersectObjects(scene.children,true);
- if(!hits.length)return;
- const p=hits[0].point;
- const z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
- document.querySelector('#zone').textContent=z.name;
- controls.target.set(z.x,0,z.z);
- cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
- syncCamera();
- if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
-}
-function touchPoints(touches){return Array.from(touches).map(t=>({x:t.clientX,y:t.clientY}));}
-function touchCentroid(points){return{x:points.reduce((s,p)=>s+p.x,0)/points.length,y:points.reduce((s,p)=>s+p.y,0)/points.length};}
-function touchDistance(points){return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);}
-function onTouchStart(e){
- e.preventDefault();
- const points=touchPoints(e.touches);
- if(points.length===1){
-  cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
-  touchGesture={count:1,last:points[0],start:points[0],moved:false};
- }else if(points.length>=2){
-  touchGesture={count:points.length,centroid:touchCentroid(points),distance:touchDistance(points),radius:cameraSpherical.radius,moved:true};
- }
-}
-function onTouchMove(e){
- if(!touchGesture)return;
- e.preventDefault();
- const points=touchPoints(e.touches);
- if(points.length===1&&touchGesture.count===1){
-  const p=points[0],dx=p.x-touchGesture.last.x,dy=p.y-touchGesture.last.y;
-  if(Math.hypot(p.x-touchGesture.start.x,p.y-touchGesture.start.y)>4)touchGesture.moved=true;
-  cameraSpherical.theta-=dx*.008;cameraSpherical.phi-=dy*.006;
-  touchGesture.last=p;syncCamera();
- }else if(points.length>=2){
-  if(touchGesture.count!==points.length){
-   touchGesture={count:points.length,centroid:touchCentroid(points),distance:touchDistance(points),radius:cameraSpherical.radius,moved:true};
-   return;
-  }
-  const center=touchCentroid(points),distance=touchDistance(points);
-  panCamera(center.x-touchGesture.centroid.x,center.y-touchGesture.centroid.y);
-  if(distance>0&&touchGesture.distance>0)cameraSpherical.radius=touchGesture.radius*touchGesture.distance/distance;
-  touchGesture.centroid=center;syncCamera();
- }
-}
-function onTouchEnd(e){
- if(touchGesture&&touchGesture.count===1&&!touchGesture.moved&&e.changedTouches.length){
-  const t=e.changedTouches[0];pickFarmZone(t.clientX,t.clientY);
- }
- if(e.touches.length===0)touchGesture=null;
- else{
-  const points=touchPoints(e.touches);
-  touchGesture={count:points.length,centroid:touchCentroid(points),distance:touchDistance(points),radius:cameraSpherical.radius,moved:true,last:points[0],start:points[0]};
- }
-}
-canvas.addEventListener('touchstart',onTouchStart,{passive:false});
-canvas.addEventListener('touchmove',onTouchMove,{passive:false});
-canvas.addEventListener('touchend',onTouchEnd,{passive:false});
-canvas.addEventListener('touchcancel',()=>{touchGesture=null;},{passive:false});
-// Mouse/pen fallback; touch is handled above to avoid duplicate iOS events.
-canvas.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch')return;
- e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){}
- activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- gestureStart={x:e.clientX,y:e.clientY,moved:false};
- cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
-},{passive:false});
-canvas.addEventListener('pointermove',e=>{
- if(e.pointerType==='touch'||!activePointers.has(e.pointerId))return;
- e.preventDefault();
- const previous=activePointers.get(e.pointerId);
- activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
- if(Math.hypot(e.clientX-gestureStart.x,e.clientY-gestureStart.y)>4)gestureStart.moved=true;
- cameraSpherical.theta-=dx*.008;cameraSpherical.phi-=dy*.006;syncCamera();
-},{passive:false});
-function finishPointer(e){
- if(e.pointerType==='touch'||!activePointers.has(e.pointerId))return;
- const wasTap=gestureStart&&!gestureStart.moved;
- activePointers.delete(e.pointerId);
- if(wasTap)pickFarmZone(e.clientX,e.clientY);
- gestureStart=null;
-}
-canvas.addEventListener('pointerup',finishPointer);
-canvas.addEventListener('pointercancel',finishPointer);
+// Use Three.js OrbitControls native pointer handling for reliable iOS touch gestures.
+// One finger rotates; two fingers dolly/zoom and pan. No visible camera UI.
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
 cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow*.72+weatherBlend.fog,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.78*weatherBlend.drizzle+.97*(weatherBlend.rain+weatherBlend.snow+weatherBlend.fog)})});
