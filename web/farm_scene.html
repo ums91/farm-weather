@@ -438,25 +438,31 @@ function applyLiveWeather(data){
  updateDayNight();
 }
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
-// Handle camera gestures directly on the canvas. This avoids depending on
-// OrbitControls pointer listeners inside nested iOS/Flutter iframes.
+// Camera input: native touch events on iOS, pointer events for mouse/pen.
 controls.enabled=false;
-renderer.domElement.style.touchAction='none';
+const canvas=renderer.domElement;
+canvas.style.touchAction='none';
+canvas.style.pointerEvents='auto';
 const cameraSpherical=new THREE.Spherical();
+const activePointers=new Map();
+let gestureStart=null;
+let touchGesture=null;
 function syncCamera(){
  cameraSpherical.radius=THREE.MathUtils.clamp(cameraSpherical.radius,controls.minDistance,controls.maxDistance);
  cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
  camera.lookAt(controls.target);
 }
-const activePointers=new Map();
-let gestureStart=null;
-function pointerDistance(){
- const points=[...activePointers.values()];
- return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+function panCamera(dx,dy){
+ const offset=new THREE.Vector3().subVectors(camera.position,controls.target);
+ const right=new THREE.Vector3().crossVectors(camera.up,offset).normalize();
+ const forward=new THREE.Vector3().crossVectors(offset,right).normalize();
+ const scale=cameraSpherical.radius*.0018;
+ const shift=right.multiplyScalar(-dx*scale).add(forward.multiplyScalar(dy*scale));
+ camera.position.add(shift);controls.target.add(shift);
 }
 function pickFarmZone(clientX,clientY){
- const r=renderer.domElement.getBoundingClientRect();
+ const r=canvas.getBoundingClientRect();
  pointer.x=((clientX-r.left)/r.width)*2-1;
  pointer.y=-((clientY-r.top)/r.height)*2+1;
  raycaster.setFromCamera(pointer,camera);
@@ -466,48 +472,83 @@ function pickFarmZone(clientX,clientY){
  const z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
  document.querySelector('#zone').textContent=z.name;
  controls.target.set(z.x,0,z.z);
+ cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
+ syncCamera();
  if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
 }
-renderer.domElement.addEventListener('pointerdown',e=>{
+function touchPoints(touches){return Array.from(touches).map(t=>({x:t.clientX,y:t.clientY}));}
+function touchCentroid(points){return{x:points.reduce((s,p)=>s+p.x,0)/points.length,y:points.reduce((s,p)=>s+p.y,0)/points.length};}
+function touchDistance(points){return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);}
+function onTouchStart(e){
  e.preventDefault();
- try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
- activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(activePointers.size===1){
-  gestureStart={x:e.clientX,y:e.clientY,moved:false};
+ const points=touchPoints(e.touches);
+ if(points.length===1){
   cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
- }else if(activePointers.size===2){
-  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,moved:true};
+  touchGesture={count:1,last:points[0],start:points[0],moved:false};
+ }else if(points.length>=2){
+  touchGesture={count:points.length,centroid:touchCentroid(points),distance:touchDistance(points),radius:cameraSpherical.radius,moved:true};
  }
+}
+function onTouchMove(e){
+ if(!touchGesture)return;
+ e.preventDefault();
+ const points=touchPoints(e.touches);
+ if(points.length===1&&touchGesture.count===1){
+  const p=points[0],dx=p.x-touchGesture.last.x,dy=p.y-touchGesture.last.y;
+  if(Math.hypot(p.x-touchGesture.start.x,p.y-touchGesture.start.y)>4)touchGesture.moved=true;
+  cameraSpherical.theta-=dx*.008;cameraSpherical.phi-=dy*.006;
+  touchGesture.last=p;syncCamera();
+ }else if(points.length>=2){
+  if(touchGesture.count!==points.length){
+   touchGesture={count:points.length,centroid:touchCentroid(points),distance:touchDistance(points),radius:cameraSpherical.radius,moved:true};
+   return;
+  }
+  const center=touchCentroid(points),distance=touchDistance(points);
+  panCamera(center.x-touchGesture.centroid.x,center.y-touchGesture.centroid.y);
+  if(distance>0&&touchGesture.distance>0)cameraSpherical.radius=touchGesture.radius*touchGesture.distance/distance;
+  touchGesture.centroid=center;syncCamera();
+ }
+}
+function onTouchEnd(e){
+ if(touchGesture&&touchGesture.count===1&&!touchGesture.moved&&e.changedTouches.length){
+  const t=e.changedTouches[0];pickFarmZone(t.clientX,t.clientY);
+ }
+ if(e.touches.length===0)touchGesture=null;
+ else{
+  const points=touchPoints(e.touches);
+  touchGesture={count:points.length,centroid:touchCentroid(points),distance:touchDistance(points),radius:cameraSpherical.radius,moved:true,last:points[0],start:points[0]};
+ }
+}
+canvas.addEventListener('touchstart',onTouchStart,{passive:false});
+canvas.addEventListener('touchmove',onTouchMove,{passive:false});
+canvas.addEventListener('touchend',onTouchEnd,{passive:false});
+canvas.addEventListener('touchcancel',()=>{touchGesture=null;},{passive:false});
+// Mouse/pen fallback; touch is handled above to avoid duplicate iOS events.
+canvas.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch')return;
+ e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+ activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ gestureStart={x:e.clientX,y:e.clientY,moved:false};
+ cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
 },{passive:false});
-renderer.domElement.addEventListener('pointermove',e=>{
- if(!activePointers.has(e.pointerId))return;
+canvas.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'||!activePointers.has(e.pointerId))return;
  e.preventDefault();
  const previous=activePointers.get(e.pointerId);
  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(activePointers.size===1&&gestureStart){
-  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
-  if(Math.hypot(e.clientX-gestureStart.x,e.clientY-gestureStart.y)>4)gestureStart.moved=true;
-  cameraSpherical.theta-=dx*.008;
-  cameraSpherical.phi-=dy*.006;
-  syncCamera();
- }else if(activePointers.size>=2&&gestureStart){
-  const distance=pointerDistance();
-  if(distance>0&&gestureStart.distance>0)cameraSpherical.radius=gestureStart.radius*gestureStart.distance/distance;
-  syncCamera();
- }
+ const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
+ if(Math.hypot(e.clientX-gestureStart.x,e.clientY-gestureStart.y)>4)gestureStart.moved=true;
+ cameraSpherical.theta-=dx*.008;cameraSpherical.phi-=dy*.006;syncCamera();
 },{passive:false});
 function finishPointer(e){
- const wasTap=activePointers.size===1&&gestureStart&&!gestureStart.moved;
+ if(e.pointerType==='touch'||!activePointers.has(e.pointerId))return;
+ const wasTap=gestureStart&&!gestureStart.moved;
  activePointers.delete(e.pointerId);
  if(wasTap)pickFarmZone(e.clientX,e.clientY);
- if(activePointers.size===0)gestureStart=null;
- else if(activePointers.size===1){
-  const remaining=[...activePointers.values()][0];
-  gestureStart={x:remaining.x,y:remaining.y,moved:true};
- }
+ gestureStart=null;
 }
-renderer.domElement.addEventListener('pointerup',finishPointer);
-renderer.domElement.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);if(activePointers.size===0)gestureStart=null;});
+canvas.addEventListener('pointerup',finishPointer);
+canvas.addEventListener('pointercancel',finishPointer);
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
 cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow*.72+weatherBlend.fog,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.78*weatherBlend.drizzle+.97*(weatherBlend.rain+weatherBlend.snow+weatherBlend.fog)})});
