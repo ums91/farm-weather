@@ -57,7 +57,7 @@ class FarmOrder {
 }
 
 List<FarmOrder> _generateFarmOrders(int cycle) {
-  const products = ['Tomatoes', 'Eggs', 'Corn', 'Cow Milk', 'Wheat', 'Goat Milk', 'Potatoes', 'Wool', 'Lettuce', 'Carrots', 'Radishes', 'Spinach', 'Spring Onions', 'Green Beans', 'Cucumbers', 'Peas', 'Pumpkins', 'Strawberries', 'Sunflowers', 'Blueberries', 'Chicken Meat', 'Sheep Meat', 'Goat Meat', 'Cow Meat'];
+  const products = ['Tomatoes', 'Eggs', 'Corn', 'Cow Milk', 'Wheat', 'Goat Milk', 'Potatoes', 'Wool', 'Lettuce', 'Carrots', 'Radishes', 'Spinach', 'Spring Onions', 'Green Beans', 'Cucumbers', 'Peas', 'Chicken Meat', 'Sheep Meat', 'Goat Meat', 'Cow Meat'];
   const livestock = {'Eggs', 'Cow Milk', 'Goat Milk', 'Wool', 'Chicken Meat', 'Sheep Meat', 'Goat Meat', 'Cow Meat'};
   return List.generate(3, (index) {
     final product = products[(cycle * 3 + index) % products.length];
