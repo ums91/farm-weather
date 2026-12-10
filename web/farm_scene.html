@@ -33,7 +33,7 @@ import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/exampl
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9d8c0);scene.fog=new THREE.Fog(0xb9d8c0,24,48);
 const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.1,120);camera.position.set(15,22,23);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,0);controls.enabled=true;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.8;controls.zoomSpeed=.9;controls.panSpeed=.7;controls.maxPolarAngle=Math.PI/2.18;controls.minDistance=12;controls.maxDistance=36;controls.autoRotate=false;const overviewMode=new URLSearchParams(location.search).get('mode')==='overview';renderer.domElement.style.touchAction=overviewMode?'pan-y':'none';renderer.domElement.style.pointerEvents='auto';
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,0);controls.enabled=true;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.8;controls.zoomSpeed=.9;controls.panSpeed=.7;controls.maxPolarAngle=Math.PI/2.18;controls.minDistance=12;controls.maxDistance=36;controls.autoRotate=false;const overviewMode=new URLSearchParams(location.search).get('mode')==='overview';renderer.domElement.style.touchAction='none';renderer.domElement.style.pointerEvents='auto';
 const hemisphere=new THREE.HemisphereLight(0xeaf8ff,0x657d4d,2);scene.add(hemisphere);
 const sun=new THREE.DirectionalLight(0xfff2cf,3.1);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;scene.add(sun);
 const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
@@ -455,8 +455,8 @@ function applyTouchCamera(){
  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(touchSpherical));
  camera.lookAt(controls.target);
 }
-// Touch arbitration for both views: vertical one-finger movement remains a page
-// scroll in the compact overview; horizontal drags orbit and two-finger gestures zoom.
+// Full camera control in both overview and expanded views. Page scrolling is
+// intentionally handled outside the interactive 3D canvas.
 let touchAxis=null;
 renderer.domElement.addEventListener('touchstart',e=>{
  if(!e.touches||!e.touches.length)return;
@@ -475,7 +475,7 @@ renderer.domElement.addEventListener('touchmove',e=>{
  }else if(points.length===1&&touchLast&&touchLast.length){
   const dx=points[0].x-touchLast[0].x,dy=points[0].y-touchLast[0].y;
   if(!touchAxis&&Math.hypot(points[0].x-touchStart[0].x,points[0].y-touchStart[0].y)>7){
-   touchAxis=overviewMode?(Math.abs(dx)>Math.abs(dy)*1.12?'orbit':'scroll'):'orbit';
+   touchAxis='orbit';
   }
   if(touchAxis==='orbit'){
    if(e.cancelable)e.preventDefault();
