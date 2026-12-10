@@ -443,16 +443,19 @@ function applyLiveWeather(data){
  updateDayNight();
 }
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
-// Use Three.js OrbitControls' native Pointer Events implementation for touch.
-// One finger rotates; two fingers dolly/pan. Avoid a competing touch handler that
-// disables OrbitControls while the iframe is receiving iOS touch input.
-controls.touches.ONE=THREE.TOUCH.ROTATE;
-controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
+// Handle camera gestures directly on the canvas. This avoids depending on
+// OrbitControls pointer listeners inside nested iOS/Flutter iframes.
+controls.enabled=false;
 renderer.domElement.style.touchAction='none';
 const cameraSpherical=new THREE.Spherical();
+function syncCamera(){
+ cameraSpherical.radius=THREE.MathUtils.clamp(cameraSpherical.radius,controls.minDistance,controls.maxDistance);
+ cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
+ camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
+ camera.lookAt(controls.target);
+}
 function applyCameraAction(action){
- const offset=camera.position.clone().sub(controls.target);
- cameraSpherical.setFromVector3(offset);
+ cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
  const turn=Math.PI/12;
  if(action==='left')cameraSpherical.theta+=turn;
  else if(action==='right')cameraSpherical.theta-=turn;
@@ -460,12 +463,8 @@ function applyCameraAction(action){
  else if(action==='down')cameraSpherical.phi+=turn*.65;
  else if(action==='in')cameraSpherical.radius*=.82;
  else if(action==='out')cameraSpherical.radius*=1.22;
- else if(action==='reset'){cameraSpherical.set(29,Math.atan2(Math.hypot(15,23),22),Math.atan2(15,23));}
- cameraSpherical.radius=THREE.MathUtils.clamp(cameraSpherical.radius,controls.minDistance,controls.maxDistance);
- cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
- camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
- camera.lookAt(controls.target);
- controls.update();
+ else if(action==='reset'){controls.target.set(0,.2,0);cameraSpherical.set(29,Math.atan2(Math.hypot(15,23),22),Math.atan2(15,23));}
+ syncCamera();
 }
 document.querySelectorAll('#camera-controls button').forEach(button=>{
  const stop=e=>{e.preventDefault();e.stopPropagation();};
@@ -473,7 +472,65 @@ document.querySelectorAll('#camera-controls button').forEach(button=>{
  button.addEventListener('pointerup',e=>e.stopPropagation());
  button.addEventListener('click',e=>{stop(e);applyCameraAction(button.dataset.camera);});
 });
-let orbitPointerStart=null;renderer.domElement.addEventListener('pointerdown',e=>{orbitPointerStart={id:e.pointerId,x:e.clientX,y:e.clientY};});renderer.domElement.addEventListener('pointercancel',()=>{orbitPointerStart=null;});renderer.domElement.addEventListener('pointerup',e=>{const start=orbitPointerStart;orbitPointerStart=null;if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>7)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;let p=hits[0].point;let z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');});
+const activePointers=new Map();
+let gestureStart=null;
+function pointerDistance(){
+ const points=[...activePointers.values()];
+ return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+}
+function pickFarmZone(clientX,clientY){
+ const r=renderer.domElement.getBoundingClientRect();
+ pointer.x=((clientX-r.left)/r.width)*2-1;
+ pointer.y=-((clientY-r.top)/r.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(scene.children,true);
+ if(!hits.length)return;
+ const p=hits[0].point;
+ const z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
+ document.querySelector('#zone').textContent=z.name;
+ controls.target.set(z.x,0,z.z);
+ if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
+}
+renderer.domElement.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
+ activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activePointers.size===1){
+  gestureStart={x:e.clientX,y:e.clientY,moved:false};
+  cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
+ }else if(activePointers.size===2){
+  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,moved:true};
+ }
+},{passive:false});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!activePointers.has(e.pointerId))return;
+ e.preventDefault();
+ const previous=activePointers.get(e.pointerId);
+ activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activePointers.size===1&&gestureStart){
+  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
+  if(Math.hypot(e.clientX-gestureStart.x,e.clientY-gestureStart.y)>4)gestureStart.moved=true;
+  cameraSpherical.theta-=dx*.008;
+  cameraSpherical.phi-=dy*.006;
+  syncCamera();
+ }else if(activePointers.size>=2&&gestureStart){
+  const distance=pointerDistance();
+  if(distance>0&&gestureStart.distance>0)cameraSpherical.radius=gestureStart.radius*gestureStart.distance/distance;
+  syncCamera();
+ }
+},{passive:false});
+function finishPointer(e){
+ const wasTap=activePointers.size===1&&gestureStart&&!gestureStart.moved;
+ activePointers.delete(e.pointerId);
+ if(wasTap)pickFarmZone(e.clientX,e.clientY);
+ if(activePointers.size===0)gestureStart=null;
+ else if(activePointers.size===1){
+  const remaining=[...activePointers.values()][0];
+  gestureStart={x:remaining.x,y:remaining.y,moved:true};
+ }
+}
+renderer.domElement.addEventListener('pointerup',finishPointer);
+renderer.domElement.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);if(activePointers.size===0)gestureStart=null;});
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
 cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow*.72+weatherBlend.fog,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.78*weatherBlend.drizzle+.97*(weatherBlend.rain+weatherBlend.snow+weatherBlend.fog)})});
