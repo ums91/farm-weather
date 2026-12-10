@@ -654,7 +654,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final progress = farm!.livestockProductProgress(product);
     final ratePerDay = farm!.livestockProductionRatePerFarmHour(product) * 24;
     final eta = farm!.livestockHoursToNextUnit(product);
-    final unit = product == 'Eggs' ? 'eggs' : product == 'Wool' ? 'kg' : 'L';
+    final unit = product == 'Eggs' ? 'eggs' : product == 'Wool' || product.endsWith('Meat') ? 'kg' : 'L';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1078,7 +1078,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ]),
         );
       }),
-      const Text('Complete all three requests to unlock the next round of orders.', style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
+      const Text('Fresh requests arrive every day. Complete all three to earn an extra round before tomorrow’s refresh.', style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
     ]));
   }
 
@@ -2002,6 +2002,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const Text('Production continues with farm time. One real minute advances one farm hour; progress and estimated time update automatically.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
       const SizedBox(height: 7),
       ...['Eggs', 'Cow Milk', 'Goat Milk', 'Wool'].map(_livestockProductTile),
+      ...farm!.livestockInventory.keys.where((product) => product.endsWith('Meat')).map(_livestockProductTile),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
@@ -2409,7 +2410,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize: 13,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize: 11.5)),trailing:const Icon(Icons.check_circle,color:green)),
     ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize: 13,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize: 11.5)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
     ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize: 13,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize: 11.5)),onTap:_resetFarm),
-    const SizedBox(height:15),_section('Achievements & bonus coins'),
+    const SizedBox(height:15),_section('Achievements, ribbons & bonus coins'),
     const SizedBox(height:8),
     _cardBox(child: Column(children: FarmSimulation.achievementCatalog.map((achievement) {
       final claimed = farm!.isAchievementUnlocked(achievement.id);
