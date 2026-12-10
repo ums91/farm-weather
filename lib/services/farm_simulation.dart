@@ -11,12 +11,13 @@ class FarmCrop {
 }
 
 class FarmAnimal {
-  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75, this.hydration = 75, this.energy = 100});
+  FarmAnimal({required this.name, required this.type, required this.breed, this.health = 100, this.hunger = 75, this.hydration = 75, this.energy = 100, this.ageFarmDays = 0});
   String name, type, breed;
-  double health, hunger, hydration, energy;
+  double health, hunger, hydration, energy, ageFarmDays;
+  int get maturityDays => type == 'Chicken' ? 120 : type == 'Cow' ? 365 : 240;
   String routineState(double farmHour) => farmHour >= 20 || farmHour < 6 ? 'Sleeping' : energy < 18 ? 'Resting' : 'Active';
-  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger, 'hydration': hydration, 'energy': energy};
-  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble(), hydration: (j['hydration'] as num?)?.toDouble() ?? 75, energy: (j['energy'] as num?)?.toDouble() ?? 100);
+  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'breed': breed, 'health': health, 'hunger': hunger, 'hydration': hydration, 'energy': energy, 'ageFarmDays': ageFarmDays};
+  factory FarmAnimal.fromJson(Map<String, dynamic> j) => FarmAnimal(name: j['name'], type: j['type'], breed: j['breed'], health: (j['health'] as num).toDouble(), hunger: (j['hunger'] as num).toDouble(), hydration: (j['hydration'] as num?)?.toDouble() ?? 75, energy: (j['energy'] as num?)?.toDouble() ?? 100, ageFarmDays: (j['ageFarmDays'] as num?)?.toDouble() ?? 0);
 }
 
 String _randomFarmName() {
