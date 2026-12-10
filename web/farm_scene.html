@@ -13,6 +13,11 @@
 #weather-meta{position:absolute;right:9px;top:34px;max-width:72%;padding:4px 7px;border:1px solid #ffffff60;border-radius:10px;background:#ffffffa8;color:#294b3a;font-size:7px;font-weight:800;letter-spacing:.12px;text-align:right;backdrop-filter:blur(5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #weather-meta.stale{color:#875b35;background:#fff0d9d9}
 #zone{position:absolute;right:9px;bottom:9px;background:#ffffffb8;border:1px solid #ffffff70;border-radius:14px;padding:5px 8px;font-size:8px;font-weight:900;backdrop-filter:blur(5px)}
+#camera-controls{position:absolute;left:9px;bottom:9px;display:flex;align-items:center;gap:5px;pointer-events:auto;z-index:5}
+#camera-controls button{width:31px;height:31px;border:1px solid #ffffffa8;border-radius:11px;background:#ffffffdf;color:#214532;font-size:16px;font-weight:900;box-shadow:0 2px 8px #173a2520;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#camera-controls button:active{background:#214f37;color:#fff;transform:scale(.96)}
+#camera-controls .reset{width:auto;padding:0 9px;font-size:10px}
+@media(max-width:390px){#camera-controls{gap:3px;left:6px;bottom:7px}#camera-controls button{width:29px;height:29px}}
 #daytime{position:absolute;left:9px;top:35px!important;background:#ffffffa8!important;border:1px solid #ffffff60;border-radius:14px;padding:4px 7px;font-size:8px!important;font-weight:800;backdrop-filter:blur(5px);box-shadow:none!important}
 @media(max-height:390px){.pill,#daytime,#zone{display:none}}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#b9d8c0,#7fae7e);color:#214532;font-weight:900;font-size:13px;z-index:2;transition:opacity .4s}
@@ -23,7 +28,7 @@
 <div id="loading">Growing your 3D farm…</div>
 <div id="hud"><div class="pill">GREEN VALLEY FARM · 12.5 ha</div>
 <div id="weather" style="pointer-events:none"><button class="active" id="weather-label">CONNECTING WEATHER…</button></div><div id="weather-meta">Waiting for farm weather data</div>
-<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div></div>
+<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div><div id="camera-controls" aria-label="Farm camera controls"><button type="button" data-camera="left" aria-label="Rotate left">↶</button><button type="button" data-camera="up" aria-label="Tilt up">↑</button><button type="button" data-camera="down" aria-label="Tilt down">↓</button><button type="button" data-camera="right" aria-label="Rotate right">↷</button><button type="button" data-camera="out" aria-label="Zoom out">−</button><button type="button" data-camera="in" aria-label="Zoom in">+</button><button type="button" class="reset" data-camera="reset">Reset</button></div></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
@@ -438,66 +443,36 @@ function applyLiveWeather(data){
  updateDayNight();
 }
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
-// Explicit mobile touch fallback: iOS Safari/embedded Flutter iframes can deliver touch
-// gestures inconsistently to PointerEvents-based OrbitControls.
-let touchGestureActive=false,touchStart=null,touchLast=null,touchDistance=0;
-const touchPoint=t=>({x:t.clientX,y:t.clientY});
-const touchGap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const touchSpherical=new THREE.Spherical();
-function syncTouchCamera(){
+// Use Three.js OrbitControls' native Pointer Events implementation for touch.
+// One finger rotates; two fingers dolly/pan. Avoid a competing touch handler that
+// disables OrbitControls while the iframe is receiving iOS touch input.
+controls.touches.ONE=THREE.TOUCH.ROTATE;
+controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
+renderer.domElement.style.touchAction='none';
+const cameraSpherical=new THREE.Spherical();
+function applyCameraAction(action){
  const offset=camera.position.clone().sub(controls.target);
- touchSpherical.setFromVector3(offset);
- touchSpherical.makeSafe();
-}
-function applyTouchCamera(){
- touchSpherical.radius=THREE.MathUtils.clamp(touchSpherical.radius,controls.minDistance,controls.maxDistance);
- touchSpherical.phi=THREE.MathUtils.clamp(touchSpherical.phi,.12,controls.maxPolarAngle);
- camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(touchSpherical));
+ cameraSpherical.setFromVector3(offset);
+ const turn=Math.PI/12;
+ if(action==='left')cameraSpherical.theta+=turn;
+ else if(action==='right')cameraSpherical.theta-=turn;
+ else if(action==='up')cameraSpherical.phi-=turn*.65;
+ else if(action==='down')cameraSpherical.phi+=turn*.65;
+ else if(action==='in')cameraSpherical.radius*=.82;
+ else if(action==='out')cameraSpherical.radius*=1.22;
+ else if(action==='reset'){cameraSpherical.set(29,Math.atan2(Math.hypot(15,23),22),Math.atan2(15,23));}
+ cameraSpherical.radius=THREE.MathUtils.clamp(cameraSpherical.radius,controls.minDistance,controls.maxDistance);
+ cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
+ camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
  camera.lookAt(controls.target);
+ controls.update();
 }
-// Full camera control in both overview and expanded views. Page scrolling is
-// intentionally handled outside the interactive 3D canvas.
-let touchAxis=null;
-renderer.domElement.addEventListener('touchstart',e=>{
- if(!e.touches||!e.touches.length)return;
- touchGestureActive=true;controls.enabled=false;syncTouchCamera();
- touchStart=Array.from(e.touches).map(touchPoint);touchLast=touchStart;touchAxis=null;
- touchDistance=touchStart.length>1?touchGap(touchStart[0],touchStart[1]):0;
-},{passive:true});
-renderer.domElement.addEventListener('touchmove',e=>{
- if(!touchGestureActive||!e.touches||!e.touches.length)return;
- const points=Array.from(e.touches).map(touchPoint);
- if(points.length>=2){
-  if(e.cancelable)e.preventDefault();
-  const gap=touchGap(points[0],points[1]);
-  if(touchDistance>0&&gap>0){touchSpherical.radius*=touchDistance/gap;applyTouchCamera();}
-  touchDistance=gap;touchAxis='pinch';
- }else if(points.length===1&&touchLast&&touchLast.length){
-  const dx=points[0].x-touchLast[0].x,dy=points[0].y-touchLast[0].y;
-  if(!touchAxis&&Math.hypot(points[0].x-touchStart[0].x,points[0].y-touchStart[0].y)>7){
-   touchAxis='orbit';
-  }
-  if(touchAxis==='orbit'){
-   if(e.cancelable)e.preventDefault();
-   const rect=renderer.domElement.getBoundingClientRect();
-   touchSpherical.theta-=dx/Math.max(1,rect.width)*Math.PI*2;
-   touchSpherical.phi-=dy/Math.max(1,rect.height)*Math.PI;
-   applyTouchCamera();
-  }
-  touchDistance=0;
- }
- touchLast=points;
-},{passive:false});
-const finishTouch=()=>{
- if(!touchGestureActive)return;
- touchGestureActive=false;touchStart=null;touchLast=null;touchDistance=0;touchAxis=null;
- controls.enabled=true;controls.update();
-};
-renderer.domElement.addEventListener('touchend',e=>{
- if(!e.touches||e.touches.length===0)finishTouch();
- else{touchLast=Array.from(e.touches).map(touchPoint);touchStart=touchLast;touchAxis=null;touchDistance=touchLast.length>1?touchGap(touchLast[0],touchLast[1]):0;}
-},{passive:true});
-renderer.domElement.addEventListener('touchcancel',finishTouch,{passive:true});
+document.querySelectorAll('#camera-controls button').forEach(button=>{
+ const stop=e=>{e.preventDefault();e.stopPropagation();};
+ button.addEventListener('pointerdown',stop);
+ button.addEventListener('pointerup',e=>e.stopPropagation());
+ button.addEventListener('click',e=>{stop(e);applyCameraAction(button.dataset.camera);});
+});
 let orbitPointerStart=null;renderer.domElement.addEventListener('pointerdown',e=>{orbitPointerStart={id:e.pointerId,x:e.clientX,y:e.clientY};});renderer.domElement.addEventListener('pointercancel',()=>{orbitPointerStart=null;});renderer.domElement.addEventListener('pointerup',e=>{const start=orbitPointerStart;orbitPointerStart=null;if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>7)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;let p=hits[0].point;let z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');});
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
