@@ -438,8 +438,73 @@ function applyLiveWeather(data){
  updateDayNight();
 }
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
-// Use Three.js OrbitControls native pointer handling for reliable iOS touch gestures.
-// One finger rotates; two fingers dolly/zoom and pan. No visible camera UI.
+// Explicit touch fallback for iOS inside Flutter's nested iframe.
+let touchGestureActive=false,touchLast=[],touchDistance=0,touchCentroid={x:0,y:0};
+const touchPoint=t=>({x:t.clientX,y:t.clientY});
+const touchGap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const touchSpherical=new THREE.Spherical();
+function syncTouchCamera(){touchSpherical.setFromVector3(camera.position.clone().sub(controls.target));touchSpherical.makeSafe();}
+function applyTouchCamera(){
+ touchSpherical.radius=THREE.MathUtils.clamp(touchSpherical.radius,controls.minDistance,controls.maxDistance);
+ touchSpherical.phi=THREE.MathUtils.clamp(touchSpherical.phi,.12,controls.maxPolarAngle);
+ camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(touchSpherical));
+ camera.lookAt(controls.target);
+}
+function panTouchCamera(dx,dy){
+ const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();
+ const right=new THREE.Vector3(forward.z,0,-forward.x).normalize();
+ const scale=touchSpherical.radius*.0018;
+ const shift=right.multiplyScalar(-dx*scale).add(forward.multiplyScalar(dy*scale));
+ camera.position.add(shift);controls.target.add(shift);
+}
+function touchCenter(points){return{x:points.reduce((v,p)=>v+p.x,0)/points.length,y:points.reduce((v,p)=>v+p.y,0)/points.length};}
+renderer.domElement.addEventListener('touchstart',e=>{
+ if(!e.touches||!e.touches.length)return;
+ e.preventDefault();touchGestureActive=true;controls.enabled=false;syncTouchCamera();
+ touchLast=Array.from(e.touches).map(touchPoint);touchCentroid=touchCenter(touchLast);
+ touchDistance=touchLast.length>1?touchGap(touchLast[0],touchLast[1]):0;
+},{passive:false});
+renderer.domElement.addEventListener('touchmove',e=>{
+ if(!touchGestureActive||!e.touches||!e.touches.length)return;
+ e.preventDefault();
+ const points=Array.from(e.touches).map(touchPoint);
+ if(points.length===1&&touchLast.length){
+  const dx=points[0].x-touchLast[0].x,dy=points[0].y-touchLast[0].y;
+  const rect=renderer.domElement.getBoundingClientRect();
+  touchSpherical.theta-=dx/Math.max(1,rect.width)*Math.PI*2;
+  touchSpherical.phi-=dy/Math.max(1,rect.height)*Math.PI;
+  applyTouchCamera();
+ }else if(points.length>=2){
+  const center=touchCenter(points),gap=touchGap(points[0],points[1]);
+  panTouchCamera(center.x-touchCentroid.x,center.y-touchCentroid.y);
+  if(touchDistance>0&&gap>0){touchSpherical.radius*=touchDistance/gap;applyTouchCamera();}
+  touchCentroid=center;touchDistance=gap;
+ }
+ touchLast=points;
+},{passive:false});
+function finishTouch(){
+ if(!touchGestureActive)return;
+ touchGestureActive=false;touchLast=[];touchDistance=0;controls.enabled=true;controls.update();
+}
+renderer.domElement.addEventListener('touchend',e=>{
+ if(e.cancelable)e.preventDefault();
+ if(!e.touches||e.touches.length===0)finishTouch();
+ else{touchLast=Array.from(e.touches).map(touchPoint);touchCentroid=touchCenter(touchLast);touchDistance=touchLast.length>1?touchGap(touchLast[0],touchLast[1]):0;syncTouchCamera();}
+},{passive:false});
+renderer.domElement.addEventListener('touchcancel',finishTouch,{passive:false});
+let orbitPointerStart=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;orbitPointerStart={id:e.pointerId,x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener('pointercancel',()=>{orbitPointerStart=null;});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(e.pointerType==='touch')return;
+ const start=orbitPointerStart;orbitPointerStart=null;
+ if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>7)return;
+ const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;
+ const p=hits[0].point,z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
+ document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);
+ if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
+});
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
 cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow*.72+weatherBlend.fog,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.78*weatherBlend.drizzle+.97*(weatherBlend.rain+weatherBlend.snow+weatherBlend.fog)})});
