@@ -455,44 +455,49 @@ function applyTouchCamera(){
  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(touchSpherical));
  camera.lookAt(controls.target);
 }
+// Touch arbitration for both views: vertical one-finger movement remains a page
+// scroll in the compact overview; horizontal drags orbit and two-finger gestures zoom.
+let touchAxis=null;
 renderer.domElement.addEventListener('touchstart',e=>{
- if(overviewMode)return;
  if(!e.touches||!e.touches.length)return;
- e.preventDefault();
  touchGestureActive=true;controls.enabled=false;syncTouchCamera();
- touchStart=Array.from(e.touches).map(touchPoint);touchLast=touchStart;
+ touchStart=Array.from(e.touches).map(touchPoint);touchLast=touchStart;touchAxis=null;
  touchDistance=touchStart.length>1?touchGap(touchStart[0],touchStart[1]):0;
-},{passive:false});
+},{passive:true});
 renderer.domElement.addEventListener('touchmove',e=>{
- if(overviewMode)return;
  if(!touchGestureActive||!e.touches||!e.touches.length)return;
- e.preventDefault();
  const points=Array.from(e.touches).map(touchPoint);
- if(points.length===1&&touchLast&&touchLast.length){
-  const dx=points[0].x-touchLast[0].x,dy=points[0].y-touchLast[0].y;
-  const rect=renderer.domElement.getBoundingClientRect();
-  touchSpherical.theta-=dx/Math.max(1,rect.width)*Math.PI*2;
-  touchSpherical.phi-=dy/Math.max(1,rect.height)*Math.PI;
-  applyTouchCamera();
- }else if(points.length>=2){
+ if(points.length>=2){
+  if(e.cancelable)e.preventDefault();
   const gap=touchGap(points[0],points[1]);
   if(touchDistance>0&&gap>0){touchSpherical.radius*=touchDistance/gap;applyTouchCamera();}
-  touchDistance=gap;
+  touchDistance=gap;touchAxis='pinch';
+ }else if(points.length===1&&touchLast&&touchLast.length){
+  const dx=points[0].x-touchLast[0].x,dy=points[0].y-touchLast[0].y;
+  if(!touchAxis&&Math.hypot(points[0].x-touchStart[0].x,points[0].y-touchStart[0].y)>7){
+   touchAxis=overviewMode?(Math.abs(dx)>Math.abs(dy)*1.12?'orbit':'scroll'):'orbit';
+  }
+  if(touchAxis==='orbit'){
+   if(e.cancelable)e.preventDefault();
+   const rect=renderer.domElement.getBoundingClientRect();
+   touchSpherical.theta-=dx/Math.max(1,rect.width)*Math.PI*2;
+   touchSpherical.phi-=dy/Math.max(1,rect.height)*Math.PI;
+   applyTouchCamera();
+  }
+  touchDistance=0;
  }
  touchLast=points;
 },{passive:false});
 const finishTouch=()=>{
  if(!touchGestureActive)return;
- touchGestureActive=false;touchStart=null;touchLast=null;touchDistance=0;
+ touchGestureActive=false;touchStart=null;touchLast=null;touchDistance=0;touchAxis=null;
  controls.enabled=true;controls.update();
 };
 renderer.domElement.addEventListener('touchend',e=>{
- if(overviewMode)return;
- if(e.cancelable)e.preventDefault();
  if(!e.touches||e.touches.length===0)finishTouch();
- else{touchLast=Array.from(e.touches).map(touchPoint);touchDistance=touchLast.length>1?touchGap(touchLast[0],touchLast[1]):0;}
-},{passive:false});
-renderer.domElement.addEventListener('touchcancel',()=>{if(!overviewMode)finishTouch();},{passive:false});
+ else{touchLast=Array.from(e.touches).map(touchPoint);touchStart=touchLast;touchAxis=null;touchDistance=touchLast.length>1?touchGap(touchLast[0],touchLast[1]):0;}
+},{passive:true});
+renderer.domElement.addEventListener('touchcancel',finishTouch,{passive:true});
 let orbitPointerStart=null;renderer.domElement.addEventListener('pointerdown',e=>{orbitPointerStart={id:e.pointerId,x:e.clientX,y:e.clientY};});renderer.domElement.addEventListener('pointercancel',()=>{orbitPointerStart=null;});renderer.domElement.addEventListener('pointerup',e=>{const start=orbitPointerStart;orbitPointerStart=null;if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>7)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;let p=hits[0].point;let z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');});
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
