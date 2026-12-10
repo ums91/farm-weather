@@ -487,7 +487,7 @@ class FarmSimulation {
     if (crop.progress < 100) throw Exception('This crop is not ready to harvest yet.');
     if (!crops.contains(crop)) throw Exception('This crop is no longer in your fields.');
     final name = crop.name.toLowerCase();
-    final baseYield = name.contains('tomato') ? 24.0 : name.contains('corn') || name.contains('maize') ? 32.0 : name.contains('wheat') ? 28.0 : name.contains('potato') ? 30.0 : name.contains('lettuce') ? 16.0 : name.contains('radish') ? 18.0 : name.contains('spinach') ? 14.0 : name.contains('spring onion') ? 12.0 : name.contains('green bean') ? 20.0 : name.contains('cucumber') ? 26.0 : name.contains('pea') ? 18.0 : 20.0;
+    final baseYield = name.contains('tomato') ? 24.0 : name.contains('corn') || name.contains('maize') ? 32.0 : name.contains('wheat') || name.contains('barley') ? 28.0 : name.contains('potato') ? 30.0 : name.contains('lettuce') ? 16.0 : name.contains('radish') ? 18.0 : name.contains('spinach') ? 14.0 : name.contains('spring onion') ? 12.0 : name.contains('green bean') ? 20.0 : name.contains('cucumber') ? 26.0 : name.contains('pea') ? 18.0 : name.contains('pumpkin') ? 42.0 : name.contains('strawberr') ? 20.0 : name.contains('sunflower') ? 24.0 : name.contains('blueberr') ? 22.0 : name.contains('cauliflower') ? 30.0 : name.contains('broccoli') ? 25.0 : name.contains('pepper') ? 24.0 : name.contains('eggplant') ? 28.0 : name.contains('garlic') ? 16.0 : name.contains('apple') ? 38.0 : name.contains('cherr') ? 32.0 : 20.0;
     final condition = (.75 + crop.moisture.clamp(0, 100) / 400).clamp(.75, 1.0);
     final quantity = (baseYield * condition * (crop.progress / 100)).toDouble();
     const rewardXp = 50;
@@ -504,7 +504,7 @@ class FarmSimulation {
     final available = inventory[crop] ?? 0;
     if (quantityKg <= 0 || quantityKg > available) throw Exception('Invalid quantity. Available: ${available.toStringAsFixed(1)} kg.');
     final name = crop.toLowerCase();
-    final unitPrice = name.contains('tomato') ? 8 : name.contains('corn') ? 5 : name.contains('wheat') ? 4 : name.contains('potato') ? 5 : name.contains('radish') ? 7 : name.contains('spinach') ? 7 : name.contains('spring onion') ? 8 : name.contains('green bean') ? 7 : name.contains('cucumber') ? 6 : name.contains('pea') ? 7 : 6;
+    final unitPrice = name.contains('tomato') ? 8 : name.contains('corn') ? 5 : name.contains('wheat') || name.contains('barley') ? 4 : name.contains('potato') ? 5 : name.contains('radish') ? 7 : name.contains('spinach') ? 7 : name.contains('spring onion') ? 8 : name.contains('green bean') ? 7 : name.contains('cucumber') ? 6 : name.contains('pea') ? 7 : name.contains('pumpkin') ? 9 : name.contains('strawberr') ? 18 : name.contains('sunflower') ? 8 : name.contains('blueberr') ? 20 : name.contains('cauliflower') ? 9 : name.contains('broccoli') ? 9 : name.contains('pepper') ? 12 : name.contains('eggplant') ? 11 : name.contains('garlic') ? 14 : name.contains('apple') ? 10 : name.contains('cherr') ? 13 : 6;
     final earned = (quantityKg * unitPrice).round();
     inventory[crop] = (available - quantityKg).clamp(0, double.infinity).toDouble();
     if (inventory[crop]! < .01) inventory.remove(crop);
