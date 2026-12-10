@@ -4,13 +4,20 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Green Valley 3D Farm</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d8c0;font-family:Inter,system-ui,sans-serif}canvas{display:block}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d8c0;font-family:Inter,system-ui,sans-serif}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 #hud{position:absolute;inset:0;pointer-events:none;color:#214532}
 .pill{position:absolute;top:9px;left:9px;background:#ffffffb8;border:1px solid #ffffff70;border-radius:16px;padding:5px 8px;font-size:8px;font-weight:900;letter-spacing:.35px;box-shadow:0 2px 8px #173a2510;backdrop-filter:blur(5px)}
 #weather{position:absolute;right:9px;top:9px;display:flex;gap:4px;pointer-events:none}
 #weather button{border:1px solid #ffffff70;background:#ffffffb8;color:#214532;border-radius:16px;padding:5px 8px;font-size:8px;font-weight:900;backdrop-filter:blur(5px)}
 #weather button.active{background:#214f37df;color:white}
+#weather-meta{position:absolute;right:9px;top:34px;max-width:72%;padding:4px 7px;border:1px solid #ffffff60;border-radius:10px;background:#ffffffa8;color:#294b3a;font-size:7px;font-weight:800;letter-spacing:.12px;text-align:right;backdrop-filter:blur(5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#weather-meta.stale{color:#875b35;background:#fff0d9d9}
 #zone{position:absolute;right:9px;bottom:9px;background:#ffffffb8;border:1px solid #ffffff70;border-radius:14px;padding:5px 8px;font-size:8px;font-weight:900;backdrop-filter:blur(5px)}
+#camera-controls{position:absolute;left:9px;bottom:9px;display:flex;align-items:center;gap:5px;pointer-events:auto;z-index:5}
+#camera-controls button{width:31px;height:31px;border:1px solid #ffffffa8;border-radius:11px;background:#ffffffdf;color:#214532;font-size:16px;font-weight:900;box-shadow:0 2px 8px #173a2520;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#camera-controls button:active{background:#214f37;color:#fff;transform:scale(.96)}
+#camera-controls .reset{width:auto;padding:0 9px;font-size:10px}
+@media(max-width:390px){#camera-controls{gap:3px;left:6px;bottom:7px}#camera-controls button{width:29px;height:29px}}
 #daytime{position:absolute;left:9px;top:35px!important;background:#ffffffa8!important;border:1px solid #ffffff60;border-radius:14px;padding:4px 7px;font-size:8px!important;font-weight:800;backdrop-filter:blur(5px);box-shadow:none!important}
 @media(max-height:390px){.pill,#daytime,#zone{display:none}}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#b9d8c0,#7fae7e);color:#214532;font-weight:900;font-size:13px;z-index:2;transition:opacity .4s}
@@ -20,8 +27,8 @@
 <body>
 <div id="loading">Growing your 3D farm…</div>
 <div id="hud"><div class="pill">GREEN VALLEY FARM · 12.5 ha</div>
-<div id="weather" style="pointer-events:none"><button class="active" id="weather-label">LIVE WEATHER</button></div>
-<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div></div>
+<div id="weather" style="pointer-events:none"><button class="active" id="weather-label">CONNECTING WEATHER…</button></div><div id="weather-meta">Waiting for farm weather data</div>
+<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div><div id="camera-controls" aria-label="Farm camera controls"><button type="button" data-camera="left" aria-label="Rotate left">↶</button><button type="button" data-camera="up" aria-label="Tilt up">↑</button><button type="button" data-camera="down" aria-label="Tilt down">↓</button><button type="button" data-camera="right" aria-label="Rotate right">↷</button><button type="button" data-camera="out" aria-label="Zoom out">−</button><button type="button" data-camera="in" aria-label="Zoom in">+</button><button type="button" class="reset" data-camera="reset">Reset</button></div></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
@@ -31,7 +38,7 @@ import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/exampl
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9d8c0);scene.fog=new THREE.Fog(0xb9d8c0,24,48);
 const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.1,120);camera.position.set(15,22,23);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2.18;controls.minDistance=12;controls.maxDistance=36;controls.autoRotate=false;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,0);controls.enabled=true;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.8;controls.zoomSpeed=.9;controls.panSpeed=.7;controls.maxPolarAngle=Math.PI/2.18;controls.minDistance=12;controls.maxDistance=36;controls.autoRotate=false;const overviewMode=new URLSearchParams(location.search).get('mode')==='overview';renderer.domElement.style.touchAction='none';renderer.domElement.style.pointerEvents='auto';
 const hemisphere=new THREE.HemisphereLight(0xeaf8ff,0x657d4d,2);scene.add(hemisphere);
 const sun=new THREE.DirectionalLight(0xfff2cf,3.1);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;scene.add(sun);
 const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
@@ -43,7 +50,28 @@ function sphere(parent,x,y,z,sx,sy,sz,m,seg=8){const o=new THREE.Mesh(new THREE.
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(42,42),green);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
 const meadow=new THREE.Group();scene.add(meadow);
 for(let i=0;i<20;i++){const hill=sphere(meadow,-18+i*2,-.2,-16,3,.8,2.6,mat(i%2?0x86b77c:0x93c187));}
+
 const path=box(scene,0,.005,1,2.2,.025,31,mat(0xd8c39b));path.rotation.y=.12;
+// A connected gravel-and-stone path network links the entrance, buildings, fields and utilities.
+const trackSurface=mat(0xc7b18c),trackEdge=mat(0x8b9276),trackStoneMats=[mat(0xaaa18d),mat(0xb9ad96),mat(0x938e7c)];
+function farmWalkway(ax,az,bx,bz,width=1.12,seed=0){
+ const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),mx=(ax+bx)/2,mz=(az+bz)/2;
+ const surface=box(scene,mx,.012,mz,width,.035,length,trackSurface);surface.rotation.y=angle;surface.receiveShadow=true;
+ for(const side of [-1,1]){const edge=box(scene,mx+Math.cos(angle)*side*(width*.52),.055,mz-Math.sin(angle)*side*(width*.52),.105,.075,length,trackEdge);edge.rotation.y=angle;edge.castShadow=false;}
+ for(let i=0;i<Math.floor(length*2.1);i++){
+  const along=-length*.47+(i/(Math.max(1,Math.floor(length*2.1)-1)))*length*.94;
+  for(const side of [-1,1]){
+   const jitter=Math.sin((i+1)*(seed+2)*7.13)*.09,offset=side*(width*.5+.09)+jitter;
+   const px=mx+Math.cos(angle)*offset+Math.sin(angle)*along,pz=mz-Math.sin(angle)*offset+Math.cos(angle)*along;
+   const stone=sphere(scene,px,.055,pz,.075+(i%3)*.012,.035,.055,trackStoneMats[(i+seed)%trackStoneMats.length],6);stone.rotation.y=(i+seed)*.7;stone.castShadow=false;
+  }
+ }
+}
+farmWalkway(0,-5,-5,-5,1.12,1);farmWalkway(0,-5,6,-5,1.12,2);
+farmWalkway(0,5,-5,5,1.08,3);farmWalkway(0,5,5,5,1.08,4);
+farmWalkway(0,2,-8,2,1.02,5);farmWalkway(0,2,9,2,1.02,6);
+farmWalkway(0,9,0,11,1.02,7);farmWalkway(-1,-7,-.6,-9.1,.92,8);
+
 
 // A small farm pond with a raised natural bank, shoreline stones, reeds and animated rings.
 const farmPond=new THREE.Group();farmPond.position.set(-.6,.015,-10.7);scene.add(farmPond);
@@ -66,7 +94,7 @@ const moon=new THREE.Mesh(new THREE.SphereGeometry(.78,20,16),new THREE.MeshBasi
 const starPositions=new Float32Array(240*3);for(let i=0;i<240;i++){const angle=Math.random()*Math.PI*2,r=18+Math.random()*8;starPositions[i*3]=Math.cos(angle)*r;starPositions[i*3+1]=8+Math.random()*10;starPositions[i*3+2]=Math.sin(angle)*r}const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.BufferAttribute(starPositions,3));const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:.09,transparent:true,opacity:0}));scene.add(stars);
 const skyPalette={night:new THREE.Color(0x101d32),dawn:new THREE.Color(0xe9a77f),day:new THREE.Color(0xb9d8c0),dusk:new THREE.Color(0xd88b68)};
 function smoothMix(a,b,t){return a.clone().lerp(b,THREE.MathUtils.clamp(t,0,1))}
-function updateDayNight(){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const hour=Number(parts.find(p=>p.type==='hour').value),minute=Number(parts.find(p=>p.type==='minute').value),h=hour+minute/60;const daylight=THREE.MathUtils.smoothstep(h,5.2,7.1)*(1-THREE.MathUtils.smoothstep(h,17.2,19.1));let sky;if(h<5.2||h>=19.1)sky=skyPalette.night.clone();else if(h<7.1)sky=smoothMix(skyPalette.dawn,skyPalette.day,(h-5.2)/1.9);else if(h<17.2)sky=skyPalette.day.clone();else sky=smoothMix(skyPalette.day,skyPalette.dusk,(h-17.2)/1.9);sky.lerp(new THREE.Color(0x8fa6ad),weatherBlend.cloud*.32);sky.lerp(new THREE.Color(0x526b78),weatherBlend.rain*.58);sky.lerp(new THREE.Color(0xb9cbd5),weatherBlend.snow*.42);scene.background.copy(sky);scene.fog.color.copy(sky);const weatherFactor=1-weatherBlend.rain*.58-weatherBlend.cloud*.32-weatherBlend.snow*.42;sun.intensity=(.08+daylight*3.02)*weatherFactor;hemisphere.intensity=.22+daylight*(1.78*weatherBlend.sun+1.1*(weatherBlend.cloud+weatherBlend.rain+weatherBlend.snow));sun.position.set(Math.cos((h-12)/12*Math.PI)*15,Math.max(1,Math.sin((h-6)/12*Math.PI)*19),9);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();const night=1-daylight;windowGlass.emissiveIntensity=night*.95;houseLights.forEach(light=>light.intensity=night*1.25);pathLamps.forEach(({bulb,light})=>{bulb.material.emissiveIntensity=night*1.8;light.intensity=night*1.5});stars.material.opacity=THREE.MathUtils.smoothstep(night,.45,.9);stars.visible=stars.material.opacity>.01;moon.position.set(Math.cos((h-12)/24*Math.PI*2)*18,Math.max(2,Math.sin((h-6)/24*Math.PI*2)*12+7),-14);moon.visible=night>.6;document.querySelector('#daytime').textContent=(night>.62?'☾ NIGHT':daylight<.35?'🌅 TWILIGHT':'☀ DAY')+' · '+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');document.querySelector('#daytime').style.color=night>.62?'#e8edf5':'#214532';document.querySelector('#daytime').style.background=night>.62?'#1c2b43eF':'#ffffffdf'}
+function updateDayNight(){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:liveTimezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const hour=Number(parts.find(p=>p.type==='hour').value),minute=Number(parts.find(p=>p.type==='minute').value),h=hour+minute/60;const clockDaylight=THREE.MathUtils.smoothstep(h,5.2,7.1)*(1-THREE.MathUtils.smoothstep(h,17.2,19.1));const daylight=weatherDataReady&&!liveIsDay?0:clockDaylight;let sky;if(h<5.2||h>=19.1)sky=skyPalette.night.clone();else if(h<7.1)sky=smoothMix(skyPalette.dawn,skyPalette.day,(h-5.2)/1.9);else if(h<17.2)sky=skyPalette.day.clone();else sky=smoothMix(skyPalette.day,skyPalette.dusk,(h-17.2)/1.9);sky.lerp(new THREE.Color(0x8fa6ad),weatherBlend.cloud*.32);sky.lerp(new THREE.Color(0x526b78),weatherBlend.rain*.58);sky.lerp(new THREE.Color(0xb9cbd5),weatherBlend.snow*.42);scene.background.copy(sky);scene.fog.color.copy(sky);scene.fog.near=THREE.MathUtils.lerp(24,5,weatherBlend.fog);scene.fog.far=THREE.MathUtils.lerp(48,23,weatherBlend.fog);const weatherFactor=1-weatherBlend.rain*.58-weatherBlend.drizzle*.18-weatherBlend.cloud*.32-weatherBlend.snow*.42-weatherBlend.fog*.22;sun.intensity=(.08+daylight*3.02)*weatherFactor;hemisphere.intensity=.22+daylight*(1.78*weatherBlend.sun+1.1*(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow+weatherBlend.fog));sun.position.set(Math.cos((h-12)/12*Math.PI)*15,Math.max(1,Math.sin((h-6)/12*Math.PI)*19),9);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();const night=1-daylight;windowGlass.emissiveIntensity=night*.95;houseLights.forEach(light=>light.intensity=night*1.25);pathLamps.forEach(({bulb,light})=>{bulb.material.emissiveIntensity=night*1.8;light.intensity=night*1.5});stars.material.opacity=THREE.MathUtils.smoothstep(night,.45,.9);stars.visible=stars.material.opacity>.01;moon.position.set(Math.cos((h-12)/24*Math.PI*2)*18,Math.max(2,Math.sin((h-6)/24*Math.PI*2)*12+7),-14);moon.visible=night>.6;document.querySelector('#daytime').textContent=(night>.62?'☾ NIGHT':daylight<.35?'🌅 TWILIGHT':'☀ DAY')+' · '+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');document.querySelector('#daytime').style.color=night>.62?'#e8edf5':'#214532';document.querySelector('#daytime').style.background=night>.62?'#1c2b43eF':'#ffffffdf'}
 const silo=new THREE.Group();silo.position.set(9,0,2);scene.add(silo);const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,2.2,12),mat(0xb9c6bd));cyl.position.y=1.1;cyl.castShadow=true;silo.add(cyl);const cap=new THREE.Mesh(new THREE.ConeGeometry(.88,.65,12),mat(0x71887a));cap.position.y=2.5;silo.add(cap);
 const tank=new THREE.Group();tank.position.set(-8,0,2);scene.add(tank);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.65,12),mat(0x7397a2));barrel.position.y=1.1;barrel.castShadow=true;tank.add(barrel);const lid=new THREE.Mesh(new THREE.CylinderGeometry(1.03,1.03,.12,12),mat(0x526f7c));lid.position.y=1.97;tank.add(lid);
 function field(x,z,rows,cols,cropMat){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const width=cols*.48+.4,depth=rows*.62+.4;const bed=box(g,0,.03,0,width,.08,depth,soil.clone());box(g,0,.12,-depth/2,width,.16,.12,fieldEdge);box(g,0,.12,depth/2,width,.16,.12,fieldEdge);box(g,-width/2,.12,0,.12,.16,depth,fieldEdge);box(g,width/2,.12,0,.12,.16,depth,fieldEdge);for(const [cx,cz] of [[-width/2,-depth/2],[width/2,-depth/2],[-width/2,depth/2],[width/2,depth/2]])box(g,cx,.145,cz,.16,.25,.16,wood);const furrowMat=mat(0x67472f),ridgeMat=mat(0xa77a50);for(let r=0;r<rows-1;r++){const zz=(r-(rows-2)/2)*.62;const groove=box(g,0,.076,zz,width-.08,.012,.045,furrowMat);groove.castShadow=false;groove.receiveShadow=true;}for(let r=0;r<rows;r++){const zz=(r-(rows-1)/2)*.62;const ridge=box(g,0,.078,zz,width-.1,.018,.19,ridgeMat);ridge.castShadow=false;ridge.receiveShadow=true;}for(let i=0;i<Math.min(22,rows*cols);i++){const seed=i*17.13+x*3.7+z*2.1;const px=((Math.sin(seed)*.5+.5)-.5)*(width-.16),pz=((Math.cos(seed*1.7)*.5+.5)-.5)*(depth-.14);const clod=sphere(g,px,.085,pz,.025+(i%3)*.009,.012,.018,mat(i%2?0x795337:0xb08a60),5);clod.castShadow=false;}const plants=[];for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const xx=(c-(cols-1)/2)*.48,zz=(r-(rows-1)/2)*.62;const plant=new THREE.Group();plant.position.set(xx,.23,zz);g.add(plant);plants.push(plant);}}g.userData.plants=plants;g.userData.bed=bed;g.userData.furrows=furrowMat;g.userData.ridges=ridgeMat;return g}
@@ -178,7 +206,7 @@ const cropPlots={
 function addMeadowGroundCover(){
  const protectedAreas=[
   [-5,5,1.9,2.35],[5,5,1.9,2.35],[0,11,2.35,2.05],[-10,10,1.9,2.05],[10,10,1.9,2.05],[10,0,1.65,1.75],
-  [0,1,1.55,16.5],[-5,-5,3,2.7],[6,-5,3,2.7],[-.6,-10.7,3.1,2.2],[-8,2,1.55,1.55],[9,2,1.45,1.55],[0,-1.8,4.1,1.25]
+  [0,1,1.55,16.5],[-5,-5,3,2.7],[6,-5,3,2.7],[-.6,-10.7,3.1,2.2],[-8,2,1.55,1.55],[9,2,1.45,1.55],[0,-1.8,4.1,1.25],[.5,-5,6.2,.85],[0,5,5.8,.82],[.5,2,9.2,.8],[-.3,-8.1,1.1,2.1]
  ];
  const treeSpots=[[-9,-8],[-11,1],[-8,9],[10,-9],[11,2],[9,10],[-3,-13],[4,-13]];
  const blocked=(x,z)=>{
@@ -228,16 +256,58 @@ const bowlBase=new THREE.Mesh(new THREE.CylinderGeometry(.48,.42,.24,16),mat(0x7
 const bowlWater=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.035,16),new THREE.MeshStandardMaterial({color:0x58b9d2,roughness:.22,metalness:.08}));bowlWater.position.y=.3;waterBowl.add(bowlWater);
 const waterGlow=new THREE.PointLight(0x70d9f0,0,2.5);waterGlow.position.set(2.95,.7,-1.25);scene.add(waterGlow);
 
-const fence=new THREE.Group();scene.add(fence);for(let i=0;i<7;i++){const x=-2.7+i*.9;box(fence,x,.55,-1.8,.1,1.1,.1,wood);box(fence,x,.85,-1.8,.92,.1,.1,wood);box(fence,x,.38,-1.8,.92,.1,.1,wood)}
+// A purpose-built livestock yard with shared grazing space and a dedicated poultry run.
+const paddockFloor=new THREE.Mesh(new THREE.PlaneGeometry(7.7,4.65),mat(0x78945a));
+paddockFloor.rotation.x=-Math.PI/2;paddockFloor.position.set(.25,-.045,-3.12);paddockFloor.receiveShadow=true;scene.add(paddockFloor);
+const beddingMat=mat(0xb49a68),darkBedding=mat(0x8d754e),paddockGrass=mat(0x527d43);
+for(let i=0;i<36;i++){
+ const x=-3.05+(i%9)*.82,z=-5.05+Math.floor(i/9)*.58;
+ const tuft=sphere(scene,x,.018,z,.12+(i%3)*.025,.018,.055,i%4===0?darkBedding:beddingMat,6);tuft.rotation.y=(i*1.7)%Math.PI;tuft.castShadow=false;
+}
+const paddockFence= new THREE.Group();scene.add(paddockFence);
+const fencePostMat=mat(0x79573b),fenceRailMat=mat(0xb18a5e);
+function fenceRun(ax,az,bx,bz,spacing=.85){
+ const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(length/spacing));
+ for(let i=0;i<=steps;i++){const f=i/steps,x=ax+dx*f,z=az+dz*f;box(paddockFence,x,.56,z,.13,1.12,.13,fencePostMat)}
+ for(const y of [.38,.83]){const rail=box(paddockFence,(ax+bx)/2,y,(az+bz)/2,.105,.105,length,fenceRailMat);rail.rotation.y=Math.atan2(dx,dz)}
+}
+fenceRun(-3.45,-5.35,-3.45,-.85);fenceRun(4.0,-5.35,4.0,-.85);
+fenceRun(-3.45,-5.35,1.8,-5.35);fenceRun(2.0,-5.35,4.0,-5.35);
+fenceRun(-3.45,-.85,4.0,-.85);
+// A timber gate is left open on the main farm path.
+const gate=new THREE.Group();gate.position.set(.18,0,-.85);scene.add(gate);
+box(gate,.42,.55,0,.84,.11,.12,fenceRailMat);box(gate,.42,.22,0,.84,.11,.12,fenceRailMat);
+box(gate,.42,.39,0,.08,.66,.12,fencePostMat);const gateBrace=box(gate,.42,.39,0,.075,.72,.09,fenceRailMat);gateBrace.rotation.z=-.72;
+// Covered cattle shelter with a pitched roof and straw bedding.
+const shelter=new THREE.Group();shelter.position.set(-2.25,0,-4.35);scene.add(shelter);
+for(const x of [-1.05,1.05])for(const z of [-.68,.68])box(shelter,x,.95,z,.14,1.9,.14,fencePostMat);
+box(shelter,0,1.75,0,2.35,.16,1.7,mat(0x9c5140));
+const shelterRoof=new THREE.Mesh(new THREE.ConeGeometry(1.58,.82,4),mat(0x57483d));shelterRoof.position.set(0,2.15,0);shelterRoof.rotation.y=Math.PI/4;shelter.add(shelterRoof);
+box(shelter,0,.12,.05,1.95,.13,1.25,beddingMat);
+for(let i=0;i<3;i++){const bale=box(shelter,-.55+i*.55,.36,-.2,.48,.42,.42,mat(0xc5a15d));bale.rotation.y=(i%2)*.12}
+// Poultry coop, nesting boxes, ramp and enclosed run.
+const coop=new THREE.Group();coop.position.set(3.0,0,-2.15);scene.add(coop);
+box(coop,0,.48,0,1.45,.92,1.12,mat(0x9a6542));box(coop,0,1.02,0,1.62,.12,1.28,mat(0x4c4439));
+const coopRoof=new THREE.Mesh(new THREE.ConeGeometry(1.08,.58,4),mat(0x74483a));coopRoof.position.y=1.35;coopRoof.rotation.y=Math.PI/4;coop.add(coopRoof);
+box(coop,0,.45,.58,.55,.68,.05,mat(0x4b392d));
+const ramp=box(coop,-.35,.2,.92,.42,.08,.82,mat(0x9a7650));ramp.rotation.x=-.2;
+for(let i=0;i<3;i++){const nest=box(coop,-.42+i*.42,.48,-.6,.34,.35,.3,mat(0xc4a16d));box(coop,-.42+i*.42,.68,-.6,.36,.06,.32,mat(0x76543b))}
+const coopFence=new THREE.Group();scene.add(coopFence);
+for(let i=0;i<4;i++){const x=2.15+i*.55;box(coopFence,x,.32,-1.15,.07,.64,.07,fencePostMat);box(coopFence,x,.32,-3.05,.07,.64,.07,fencePostMat)}
+for(const z of [-1.15,-3.05]){const rail=box(coopFence,2.97,.35,z,1.72,.07,.07,fenceRailMat)}
+for(const x of [2.15,3.8])box(coopFence,x,.35,-2.1,.07,.07,1.9,fenceRailMat);
+// Hay, feed and water are kept inside the livestock yard.
+const hayStack=new THREE.Group();hayStack.position.set(-1.55,0,-1.55);scene.add(hayStack);
+for(let i=0;i<3;i++){const bale=box(hayStack,(i%2)*.52,.28+Math.floor(i/2)*.52,0,.48,.48,.62,mat(0xc6a45f));bale.rotation.y=(i%2)*.08}
+const fence=new THREE.Group();scene.add(fence);
 
-const animalModels={},animalInstances={Cow:[],Pig:[],Chicken:[],Sheep:[],Goat:[]};
+const animalModels={},animalInstances={Cow:[],Chicken:[],Sheep:[],Goat:[]};
 const animalMixers=new Set(),animalLoader=new GLTFLoader();
 const animalAssets={
- Cow:{url:'https://vinish-models.pages.dev/farm-animals/dairy-cow.glb',height:1.12},
- Goat:{url:'https://vinish-models.pages.dev/farm-animals/goat.glb',height:.88},
- Sheep:{url:'https://vinish-models.pages.dev/farm-animals/sheep.glb',height:.76},
- Pig:{url:'https://cdn.mint.gg/owned-artifacts/0151b3208e9413674e962a1360eca2446083e398bd8ceb4db22abc156a390d07',height:.78},
- Chicken:{url:'https://cdn.mint.gg/owned-artifacts/4b70685d7395397a9a9a4c813f28b95c7a01769929e6bf21a43057bb02ed800',height:.43}
+ Cow:{url:'https://vinish-models.pages.dev/farm-animals/dairy-cow.glb',fallbackUrl:'assets/3d/models/cow.glb?v=animal-yard-v5',height:1.12},
+ Goat:{url:'https://vinish-models.pages.dev/farm-animals/goat.glb',fallbackUrl:'assets/3d/models/goat.glb?v=animal-yard-v5',height:.88},
+ Sheep:{url:'https://vinish-models.pages.dev/farm-animals/sheep.glb',fallbackUrl:'assets/3d/models/sheep.glb?v=animal-yard-v5',height:.76},
+ Chicken:{url:'https://cdn.mint.gg/owned-artifacts/4b70685d7395397a9a9a4c813f28b95c7a01769929e6bf21a43057bb02ed800',fallbackUrl:'assets/3d/models/chicken.glb?v=animal-yard-v5',height:.43}
 };
 let latestFarmSnapshot=null;
 function normalizeAnimal(model,targetHeight){
@@ -251,12 +321,14 @@ function normalizeAnimal(model,targetHeight){
  return model;
 }
 function loadAnimalAsset(type,asset){
- animalLoader.load(asset.url,gltf=>{
+ const finishLoad=gltf=>{
   const model=normalizeAnimal(gltf.scene,asset.height);
   const assetRoot=new THREE.Group();assetRoot.add(model);
   animalModels[type]=assetRoot;assetRoot.userData.animations=gltf.animations||[];
   if(latestFarmSnapshot)applyFarmState(latestFarmSnapshot);
- },undefined,error=>{console.error('Unable to load '+type+' 3D model',error)});
+ };
+ const fallback=()=>{if(asset.fallbackUrl){console.warn('Using bundled '+type+' livestock model');animalLoader.load(asset.fallbackUrl,finishLoad,undefined,error=>console.error('Unable to load bundled '+type+' model',error))}};
+ animalLoader.load(asset.url,finishLoad,undefined,error=>{console.warn('Primary '+type+' model unavailable; loading bundled fallback',error);fallback()});
 }
 Object.entries(animalAssets).forEach(([type,asset])=>loadAnimalAsset(type,asset));
 function makeAnimalInstance(type){
@@ -265,16 +337,18 @@ function makeAnimalInstance(type){
  scene.add(instance);
  const clips=template.userData.animations||[],mixer=clips.length?new THREE.AnimationMixer(instance):null,actions={};
  if(mixer){clips.forEach(clip=>{actions[clip.name.toLowerCase()]=mixer.clipAction(clip)});animalMixers.add(mixer)}
- const rig={head:[],neck:[],tail:[],legs:[],wings:[],ears:[]};
+ const rig={head:[],neck:[],tail:[],legs:[],wings:[],ears:[],eyes:[]};
  instance.traverse(node=>{
-  if(!node.isBone&&!node.isObject3D)return;
   const name=(node.name||'').toLowerCase();
-  if(/head|jaw|beak|snout/.test(name))rig.head.push(node);
-  else if(/neck/.test(name))rig.neck.push(node);
-  else if(/tail/.test(name))rig.tail.push(node);
-  else if(/wing/.test(name))rig.wings.push(node);
-  else if(/ear/.test(name))rig.ears.push(node);
-  else if(/leg|foot|hoof/.test(name))rig.legs.push(node);
+  if(node.isBone){
+   if(/head|jaw|beak|snout/.test(name))rig.head.push(node);
+   else if(/neck/.test(name))rig.neck.push(node);
+   else if(/tail/.test(name))rig.tail.push(node);
+   else if(/wing/.test(name))rig.wings.push(node);
+   else if(/ear/.test(name))rig.ears.push(node);
+   else if(/leg|foot|hoof/.test(name))rig.legs.push(node);
+  }
+  if(node.isMesh&&/eye/.test(name)){node.userData.baseScaleY=node.scale.y;rig.eyes.push(node)}
  });
  for(const group of Object.values(rig))group.forEach(node=>{node.userData.baseRotationX=node.rotation.x;node.userData.baseRotationY=node.rotation.y;node.userData.baseRotationZ=node.rotation.z});
  instance.userData.rig=rig;instance.userData.type=type;
@@ -301,7 +375,7 @@ function average(list,key){return list.length?list.reduce((n,a)=>n+(Number(a[key
 function tintHealth(group,health){group.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;if(!o.userData.baseColor)o.userData.baseColor=o.material.color.clone();o.material.color.copy(o.userData.baseColor).lerp(new THREE.Color(0x927c61),1-Math.max(0,Math.min(100,health))/100*.72)})}
 function applyFarmState(data){if(!data||!Array.isArray(data.crops)||!Array.isArray(data.animals))return;latestFarmSnapshot=data;
 const assigned={};for(const key of Object.keys(cropPlots))assigned[key]=[];const fieldAliases={'Tomato Field':'Greenhouse','Vegetable Field':'East Field','Corn Field':'North Field'};data.crops.forEach(c=>{const fieldName=String(c.field||'').trim();const canonical=fieldAliases[fieldName]||fieldName;const key=Object.prototype.hasOwnProperty.call(cropPlots,canonical)?canonical:'East Field';assigned[key].push(c)});for(const [fieldName,plot] of Object.entries(cropPlots)){const group=assigned[fieldName];plot.visible=true;if(!group.length){plot.userData.plants.forEach(p=>p.visible=false);plot.userData.bed.material.color.setHex(0x9a7652);continue}const growth=Math.max(0,Math.min(1,average(group,'progress')/100)),moisture=Math.max(0,Math.min(1,average(group,'moisture')/100));const stageName=growth<.2?'Seedlings':growth<.45?'Leaf growth':growth<.7?'Flowering':growth<.85?'Fruit development':'Harvest-ready';const previous=plot.userData.lastMoisture;if(previous!==undefined&&moisture-previous>.025){irrigationRings[fieldName].userData.pulseUntil=performance.now()+2600}plot.userData.lastMoisture=moisture;const cropName=String(group[0]?.name||'');plot.userData.plants.forEach(p=>{p.visible=true;setCropPlantStage(p,cropName,growth);p.rotation.z=(1-moisture)*.035;if(p.userData.ripeCropName!==cropName&&p.userData.ripeProduce){p.remove(p.userData.ripeProduce);p.userData.ripeProduce=null}if(!p.userData.ripeProduce){addRipeProduce(p,cropName);p.userData.ripeCropName=cropName}p.userData.ripeProduce.visible=growth>=.85});plot.userData.bed.material.color.copy(new THREE.Color(0x9a7652)).lerp(new THREE.Color(0x503d2b),moisture*.72)}
-for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);model.userData.homeX=-1.35+column*1.05;model.userData.homeZ=-2.85-row*.82;model.userData.behaviourOffset=index*1.71;model.userData.nextWanderAt=model.userData.nextWanderAt||performance.now()+1800+index*1250;model.userData.nextGrazingAt=model.userData.nextGrazingAt||performance.now()+2600+index*1700;if(!model.userData.spawned){model.position.set(model.userData.homeX,0,model.userData.homeZ);model.userData.spawned=true;}const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);model.userData.baseScale=scale;model.userData.routineState=String(animal.routineState||'Active');model.userData.energy=Number(animal.energy??100);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+10500;const nextHydration=Number(animal.hydration??75);if(model.userData.hydration!==undefined&&nextHydration-model.userData.hydration>2)model.userData.waterUntil=performance.now()+9000;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger;model.userData.hydration=nextHydration;playAnimalAction(model,nextHunger<35?'graze':'idle')})}
+for(const [type,template] of Object.entries(animalModels)){const group=data.animals.filter(a=>String(a.type).toLowerCase()===type.toLowerCase());const instances=animalInstances[type];while(instances.length<group.length)instances.push(makeAnimalInstance(type));instances.forEach((model,index)=>{const animal=group[index];model.visible=!!animal;if(!animal)return;const column=index%3,row=Math.floor(index/3);const homes={Cow:{x:-2.55,z:-2.35},Sheep:{x:-.95,z:-2.45},Goat:{x:.55,z:-2.45},Chicken:{x:2.55,z:-2.15}};const home=homes[type]||homes.Cow;const spacing=type==='Chicken'?.42:.52;model.userData.homeX=home.x+(column-1)*spacing;model.userData.homeZ=home.z-row*(type==='Chicken'?.42:.62);model.userData.behaviourOffset=index*1.71;model.userData.nextWanderAt=model.userData.nextWanderAt||performance.now()+1800+index*1250;model.userData.nextGrazingAt=model.userData.nextGrazingAt||performance.now()+2600+index*1700;if(!model.userData.spawned){model.position.set(model.userData.homeX,0,model.userData.homeZ);model.userData.spawned=true;}const scale=Math.min(1.12,.82+Number(animal.health||0)/100*.18);model.scale.setScalar(scale);model.userData.baseScale=scale;model.userData.routineState=String(animal.routineState||'Active');model.userData.energy=Number(animal.energy??100);tintHealth(model,Number(animal.health)||0);const nextHunger=Number(animal.hunger)||0;if(model.userData.hunger!==undefined&&nextHunger-model.userData.hunger>4)model.userData.feedUntil=performance.now()+10500;const nextHydration=Number(animal.hydration??75);if(model.userData.hydration!==undefined&&nextHydration-model.userData.hydration>2)model.userData.waterUntil=performance.now()+9000;model.userData.health=Number(animal.health)||0;model.userData.hunger=nextHunger;model.userData.hydration=nextHydration;playAnimalAction(model,nextHunger<35?'graze':'idle')})}
 const healthy=data.animals.length?average(data.animals,'health'):0;const hungry=data.animals.length?average(data.animals,'hunger'):0;const hydrated=data.animals.length?average(data.animals,'hydration'):0;
 }
 window.addEventListener('message',event=>{if(event.source!==window.parent||typeof event.data!=='string'||!event.data.startsWith('farm-state:'))return;try{const snapshot=JSON.parse(event.data.slice(11));applyFarmState(snapshot);if(snapshot.weather)applyLiveWeather(snapshot.weather)}catch(error){console.warn('Invalid farm simulation snapshot',error)}});
@@ -331,28 +405,135 @@ for(let i=0;i<8;i++){
 const lightning=new THREE.PointLight(0xdcecff,0,34,1.6);lightning.position.set(-2,9,-10);scene.add(lightning);
 let nextLightningAt=performance.now()+9000,lightningUntil=0;
 
-let weather='sun',liveWeatherCode=0,liveWindSpeed=0,liveWindDirection=0,thunderstorm=false;
-const weatherBlend={sun:1,cloud:0,rain:0,snow:0};
-const weatherTarget={sun:1,cloud:0,rain:0,snow:0};
+let weather='sun',liveWeatherCode=0,liveWindSpeed=0,liveWindDirection=0,liveTemperature=0,liveHumidity=0,liveRainfall=0,liveLocation='',liveIsDay=true,liveTimezone='Asia/Kolkata',weatherDataReady=false,thunderstorm=false;
+const weatherBlend={sun:1,cloud:0,drizzle:0,rain:0,snow:0,fog:0};
+const weatherTarget={sun:1,cloud:0,drizzle:0,rain:0,snow:0,fog:0};
+const conditionNames={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Moderate drizzle',55:'Dense drizzle',56:'Freezing drizzle',57:'Dense freezing drizzle',61:'Light rain',63:'Moderate rain',65:'Heavy rain',66:'Freezing rain',67:'Heavy freezing rain',71:'Light snow',73:'Moderate snow',75:'Heavy snow',77:'Snow grains',80:'Light rain showers',81:'Moderate rain showers',82:'Heavy rain showers',85:'Light snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm · light hail',99:'Thunderstorm · heavy hail'};
+function windCompass(degrees){return ['N','NE','E','SE','S','SW','W','NW'][Math.round((((degrees%360)+360)%360)/45)%8]}
 function applyLiveWeather(data){
- liveWeatherCode=Number(data.weatherCode)||0;liveWindSpeed=Math.max(0,Number(data.windSpeed)||0);liveWindDirection=Number(data.windDirection)||0;
+ weatherDataReady=data.weatherAvailable!==false;
+ liveWeatherCode=Number(data.weatherCode)||0;
+ liveWindSpeed=Math.max(0,Number(data.windSpeed)||0);
+ liveWindDirection=Number(data.windDirection)||0;
+ liveTemperature=Number(data.temperature)||0;
+ liveHumidity=Number(data.humidity)||0;
+ liveLocation=String(data.location||'');
+ liveRainfall=Math.max(0,Number(data.rainfallMm)||0);
+ liveTimezone=typeof data.timezone==='string'&&data.timezone?data.timezone:'Asia/Kolkata';
+ liveIsDay=data.isDay!==false;
  thunderstorm=liveWeatherCode>=95;
- if((liveWeatherCode>=71&&liveWeatherCode<=77)||(liveWeatherCode>=85&&liveWeatherCode<=86))weather='snow';
- else if((liveWeatherCode>=51&&liveWeatherCode<=67)||(liveWeatherCode>=80&&liveWeatherCode<=82)||thunderstorm)weather='rain';
- else if((liveWeatherCode>=1&&liveWeatherCode<=3)||liveWeatherCode===45||liveWeatherCode===48)weather='cloud';
- else weather='sun';
- weatherTarget.sun=weather==='sun'?1:0;weatherTarget.cloud=weather==='cloud'?1:0;weatherTarget.rain=weather==='rain'?1:0;weatherTarget.snow=weather==='snow'?1:0;
- rain.visible=weatherBlend.rain>.01;snow.visible=weatherBlend.snow>.01;
- const labels={sun:'☀ LIVE · CLEAR',cloud:'☁ LIVE · CLOUDY',rain:thunderstorm?'⛈ LIVE · THUNDERSTORM':'🌧 LIVE · RAIN',snow:'❄ LIVE · SNOW'};
- document.querySelector('#weather-label').textContent=labels[weather];
- document.querySelectorAll('#weather button').forEach(x=>x.classList.add('active'));
+ for(const key of Object.keys(weatherTarget))weatherTarget[key]=0;
+ const code=liveWeatherCode;
+ if(code===45||code===48){weather='fog';weatherTarget.fog=.96}
+ else if(code>=71&&code<=77||code>=85&&code<=86){weather='snow';weatherTarget.snow=code===75||code===86?.92:code===73||code===85?.68:.46}
+ else if(code>=51&&code<=57){weather='drizzle';weatherTarget.drizzle=THREE.MathUtils.clamp(Math.max(.25,liveRainfall/3),.25,.58)}
+ else if(code>=61&&code<=67||code>=80&&code<=82||thunderstorm){weather='rain';const base=code===65||code===67||code===82||code===99?.95:code===63||code===81||code===96?.7:code===61||code===66||code===80?.48:.62;weatherTarget.rain=THREE.MathUtils.clamp(Math.max(base,liveRainfall/3),.35,1)}
+ else if(code>=1&&code<=3){weather='cloud';weatherTarget.cloud=code===1?.32:code===2?.62:.92;weatherTarget.sun=code===1?.72:code===2?.4:.12}
+ else{weather='sun';weatherTarget.sun=1}
+ if(!weatherDataReady){weather='unknown';document.querySelector('#weather-label').textContent='WEATHER UNAVAILABLE';document.querySelector('#weather-meta').textContent='No current observation · refresh weather in the app';document.querySelector('#weather-meta').classList.add('stale');rain.visible=false;snow.visible=false;updateDayNight();return}
+ const labels={sun:'☀ CLEAR',cloud:'☁ CLOUDY',drizzle:'🌦 DRIZZLE',rain:thunderstorm?'⛈ THUNDERSTORM':'🌧 RAIN',snow:'❄ SNOW',fog:'🌫 FOG'};
+ const condition=conditionNames[code]||labels[weather];
+ document.querySelector('#weather-label').textContent=labels[weather].split(' ')[0]+' LIVE · '+condition.toUpperCase();
+ const stamp=data.observedAtLabel||'time unavailable';
+ const rainNote=liveRainfall>0?' · '+liveRainfall.toFixed(1)+' mm precip.':'';
+ const meta=document.querySelector('#weather-meta');
+ meta.textContent=weatherDataReady?(liveLocation?liveLocation+' · ':'')+liveTemperature.toFixed(1)+'°C · RH '+liveHumidity+'% · Wind '+Math.round(liveWindSpeed)+' km/h '+windCompass(liveWindDirection)+rainNote+' · '+stamp:'Waiting for live weather data';
+ meta.classList.toggle('stale',!weatherDataReady);
+ rain.visible=weatherBlend.rain+weatherBlend.drizzle>.01;snow.visible=weatherBlend.snow>.01;
  updateDayNight();
 }
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
-renderer.domElement.addEventListener('pointerup',e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(scene.children,true);if(!hits.length)return;let p=hits[0].point;let z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);document.querySelector('#zone').textContent=z.name;controls.target.lerp(new THREE.Vector3(z.x,0,z.z),.28);if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');});
+// Handle camera gestures directly on the canvas. This avoids depending on
+// OrbitControls pointer listeners inside nested iOS/Flutter iframes.
+controls.enabled=false;
+renderer.domElement.style.touchAction='none';
+const cameraSpherical=new THREE.Spherical();
+function syncCamera(){
+ cameraSpherical.radius=THREE.MathUtils.clamp(cameraSpherical.radius,controls.minDistance,controls.maxDistance);
+ cameraSpherical.phi=THREE.MathUtils.clamp(cameraSpherical.phi,.12,controls.maxPolarAngle);
+ camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
+ camera.lookAt(controls.target);
+}
+function applyCameraAction(action){
+ cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
+ const turn=Math.PI/12;
+ if(action==='left')cameraSpherical.theta+=turn;
+ else if(action==='right')cameraSpherical.theta-=turn;
+ else if(action==='up')cameraSpherical.phi-=turn*.65;
+ else if(action==='down')cameraSpherical.phi+=turn*.65;
+ else if(action==='in')cameraSpherical.radius*=.82;
+ else if(action==='out')cameraSpherical.radius*=1.22;
+ else if(action==='reset'){controls.target.set(0,.2,0);cameraSpherical.set(29,Math.atan2(Math.hypot(15,23),22),Math.atan2(15,23));}
+ syncCamera();
+}
+document.querySelectorAll('#camera-controls button').forEach(button=>{
+ const stop=e=>{e.preventDefault();e.stopPropagation();};
+ button.addEventListener('pointerdown',stop);
+ button.addEventListener('pointerup',e=>e.stopPropagation());
+ button.addEventListener('click',e=>{stop(e);applyCameraAction(button.dataset.camera);});
+});
+const activePointers=new Map();
+let gestureStart=null;
+function pointerDistance(){
+ const points=[...activePointers.values()];
+ return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+}
+function pickFarmZone(clientX,clientY){
+ const r=renderer.domElement.getBoundingClientRect();
+ pointer.x=((clientX-r.left)/r.width)*2-1;
+ pointer.y=-((clientY-r.top)/r.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(scene.children,true);
+ if(!hits.length)return;
+ const p=hits[0].point;
+ const z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
+ document.querySelector('#zone').textContent=z.name;
+ controls.target.set(z.x,0,z.z);
+ if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
+}
+renderer.domElement.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
+ activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activePointers.size===1){
+  gestureStart={x:e.clientX,y:e.clientY,moved:false};
+  cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
+ }else if(activePointers.size===2){
+  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,moved:true};
+ }
+},{passive:false});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!activePointers.has(e.pointerId))return;
+ e.preventDefault();
+ const previous=activePointers.get(e.pointerId);
+ activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activePointers.size===1&&gestureStart){
+  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
+  if(Math.hypot(e.clientX-gestureStart.x,e.clientY-gestureStart.y)>4)gestureStart.moved=true;
+  cameraSpherical.theta-=dx*.008;
+  cameraSpherical.phi-=dy*.006;
+  syncCamera();
+ }else if(activePointers.size>=2&&gestureStart){
+  const distance=pointerDistance();
+  if(distance>0&&gestureStart.distance>0)cameraSpherical.radius=gestureStart.radius*gestureStart.distance/distance;
+  syncCamera();
+ }
+},{passive:false});
+function finishPointer(e){
+ const wasTap=activePointers.size===1&&gestureStart&&!gestureStart.moved;
+ activePointers.delete(e.pointerId);
+ if(wasTap)pickFarmZone(e.clientX,e.clientY);
+ if(activePointers.size===0)gestureStart=null;
+ else if(activePointers.size===1){
+  const remaining=[...activePointers.values()][0];
+  gestureStart={x:remaining.x,y:remaining.y,moved:true};
+ }
+}
+renderer.domElement.addEventListener('pointerup',finishPointer);
+renderer.domElement.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);if(activePointers.size===0)gestureStart=null;});
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
-const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.86*weatherBlend.snow;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);
-cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.snow*.72,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.97*(weatherBlend.rain+weatherBlend.snow)})});
+const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
+cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow*.72+weatherBlend.fog,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.78*weatherBlend.drizzle+.97*(weatherBlend.rain+weatherBlend.snow+weatherBlend.fog)})});
 if(thunderstorm&&weatherBlend.rain>.7&&performance.now()>nextLightningAt){lightningUntil=performance.now()+150;nextLightningAt=performance.now()+(thunderstorm?4200:8500)+Math.random()*9000}
 const flash=thunderstorm&&weatherBlend.rain>.7&&performance.now()<lightningUntil?Math.sin((1-(lightningUntil-performance.now())/150)*Math.PI):0;lightning.intensity=flash*8;
 const animalSpeed=1-weatherBlend.rain*.28-weatherBlend.snow*.45;
@@ -375,8 +556,11 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
   animal.userData.behaviourState='returning';animal.userData.targetX=homeX;animal.userData.targetZ=homeZ;
  }
  if(animal.userData.behaviourState==='grazing'&&now>animal.userData.grazeUntil)animal.userData.behaviourState='idle';
+  if(animal.userData.behaviourState==='browsing'&&now>animal.userData.browseUntil)animal.userData.behaviourState='idle';
+ if(animal.userData.behaviourState==='pecking'&&now>animal.userData.peckUntil)animal.userData.behaviourState='idle';
+ if(!feedRequested&&!waterRequested&&animal.userData.behaviourState==='idle'&&animal.userData.type==='Chicken'&&now>(animal.userData.nextPeckAt||0)&&!['Sleeping','Resting'].includes(animal.userData.routineState)){animal.userData.behaviourState='pecking';animal.userData.peckUntil=now+1500+Math.random()*1600;animal.userData.nextPeckAt=now+5200+Math.random()*6200;}
  if(!feedRequested&&!waterRequested&&animal.userData.behaviourState==='idle'&&now>animal.userData.nextGrazingAt&&!['Sleeping','Resting'].includes(animal.userData.routineState)){animal.userData.behaviourState='grazing';animal.userData.grazeUntil=now+2600+Math.random()*2600;animal.userData.nextGrazingAt=now+6500+Math.random()*8500;}
- if(!feedRequested&&!waterRequested&&animal.userData.behaviourState==='idle'&&now>animal.userData.nextWanderAt&&!['Sleeping','Resting'].includes(animal.userData.routineState)){animal.userData.behaviourState='wandering';animal.userData.targetX=homeX+(Math.random()-.5)*1.05;animal.userData.targetZ=homeZ+(Math.random()-.5)*.85;animal.userData.nextWanderAt=now+5200+Math.random()*6200;}
+ if(!feedRequested&&!waterRequested&&animal.userData.behaviourState==='idle'&&now>animal.userData.nextWanderAt&&!['Sleeping','Resting'].includes(animal.userData.routineState)){animal.userData.behaviourState='wandering';if(animal.userData.type==='Sheep'){const flock=animalInstances.Sheep.filter(member=>member.visible);const centerX=flock.length?flock.reduce((sum,member)=>sum+member.position.x,0)/flock.length:homeX;const centerZ=flock.length?flock.reduce((sum,member)=>sum+member.position.z,0)/flock.length:homeZ;animal.userData.targetX=homeX+(centerX-homeX)*.38+(Math.random()-.5)*.24;animal.userData.targetZ=homeZ+(centerZ-homeZ)*.38+(Math.random()-.5)*.22;}else{animal.userData.targetX=homeX+(Math.random()-.5)*.62;animal.userData.targetZ=homeZ+(Math.random()-.5)*.52;}animal.userData.nextWanderAt=now+5200+Math.random()*6200;}
  const state=animal.userData.behaviourState;
  const moving=state==='walking_to_trough'||state==='walking_to_water'||state==='returning'||state==='wandering';
  const targetX=moving?animal.userData.targetX:homeX;
@@ -390,9 +574,10 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
  const isWalking=currentState==='walking_to_trough'||currentState==='walking_to_water'||currentState==='returning'||currentState==='wandering';
  const isEating=currentState==='eating'&&feedRequested;
  const isDrinking=currentState==='drinking'&&waterRequested;
+ const isPecking=currentState==='pecking'&&animal.userData.type==='Chicken';
  const isSleeping=animal.userData.routineState==='Sleeping';
  const isResting=animal.userData.routineState==='Resting';
- const isGrazing=currentState==='grazing'||(!isWalking&&!isEating&&!isDrinking&&!isSleeping&&!isResting&&animal.userData.hunger<25&&Math.sin(t*.22+offset)>.15);
+ const isGrazing=currentState==='grazing'||(!isWalking&&!isEating&&!isDrinking&&!isPecking&&!isSleeping&&!isResting&&animal.userData.hunger<25&&Math.sin(t*.22+offset)>.15);
  const gaitPhase=t*6.2*animalSpeed+offset;
  if(isWalking&&distance>.02){
   const step=Math.min(distance,delta*(currentState==='walking_to_trough'||currentState==='walking_to_water'?1.05:.78));
@@ -405,24 +590,24 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
   animal.rotation.y=THREE.MathUtils.lerp(animal.rotation.y,Math.sin(t*.32+offset)*.08,.035);
  }
  animal.position.y=isSleeping?.002:.008+(isWalking?Math.abs(Math.sin(gaitPhase*2))*.045:isEating?Math.abs(Math.sin(t*8+offset))*.012:Math.abs(Math.sin(t*1.7+offset))*.008);
- animal.scale.y=(animal.userData.baseScale||1)*(isSleeping?.86:isResting?.94:1);
- const action=isWalking?'walk':isEating?'eat':isDrinking?'drink':isSleeping?'sleep':isResting?'rest':isGrazing?'graze':'idle';
+ const baseScale=animal.userData.baseScale||1,breath=1+Math.sin(t*1.65+offset)*.006;animal.scale.set(baseScale*breath,baseScale*(isSleeping?.86:isResting?.94:1),baseScale*breath);
+ const action=isWalking?'walk':isEating?'eat':isDrinking?'drink':isPecking?'peck':isSleeping?'sleep':isResting?'rest':(isGrazing)?'graze':'idle';
  playAnimalAction(animal,action);
  const rig=animal.userData.rig;
  if(rig){
   const peck=animal.userData.type==='Chicken';
-  rig.head.forEach((joint,j)=>{const dip=isEating?-.34:isDrinking?-.48:isGrazing?(peck?-.24:-.29):isSleeping?-.08:0;const peckMotion=peck&&(isEating||isGrazing)?Math.max(0,Math.sin(t*(isEating?7.5:4.2)+offset+j*1.7))*.16:0;const idleLook=Math.sin(t*.85+offset+j*1.3)*.035;const targetX=joint.userData.baseRotationX+dip+peckMotion+idleLook;const targetZ=joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing||isSleeping?-.1:Math.sin(t*.63+offset+j)*.025);joint.rotation.x=THREE.MathUtils.lerp(joint.rotation.x,targetX,.16);joint.rotation.z=THREE.MathUtils.lerp(joint.rotation.z,targetZ,.13)});
-  rig.neck.forEach((joint,j)=>{const neckDip=isEating?-.2:isDrinking?-.3:isGrazing?-.19:0;const target=joint.userData.baseRotationX+neckDip+Math.sin(t*(isEating||isGrazing?3.8:1.1)+offset+j)*.025;joint.rotation.x=THREE.MathUtils.lerp(joint.rotation.x,target,.12);joint.rotation.z=THREE.MathUtils.lerp(joint.rotation.z,joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing?-.07:0),.1)});
+  rig.head.forEach((joint,j)=>{const dip=isEating?-.34:isDrinking?-.48:isBrowsing?.2:(isPecking||isGrazing)?(peck?-.24:-.29):isSleeping?-.08:0;const peckMotion=peck&&(isEating||isPecking||isGrazing)?Math.max(0,Math.sin(t*(isEating?7.5:isPecking?9.5:4.2)+offset+j*1.7))*(isPecking?.24:.16):0;const idleLook=Math.sin(t*.85+offset+j*1.3)*.035;const targetX=joint.userData.baseRotationX+dip+peckMotion+idleLook;const targetZ=joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing||isSleeping?-.1:Math.sin(t*.63+offset+j)*.025);joint.rotation.x=THREE.MathUtils.lerp(joint.rotation.x,targetX,.16);joint.rotation.z=THREE.MathUtils.lerp(joint.rotation.z,targetZ,.13)});
+  rig.neck.forEach((joint,j)=>{const neckDip=isEating?-.2:isDrinking?-.3:isBrowsing?.14:isPecking?-.12:isGrazing?-.19:0;const target=joint.userData.baseRotationX+neckDip+Math.sin(t*(isEating||isGrazing?3.8:1.1)+offset+j)*.025;joint.rotation.x=THREE.MathUtils.lerp(joint.rotation.x,target,.12);joint.rotation.z=THREE.MathUtils.lerp(joint.rotation.z,joint.userData.baseRotationZ+(isEating||isDrinking||isGrazing?-.07:0),.1)});
   rig.tail.forEach((joint,j)=>{const tailSpeed=animal.userData.type==='Cow'?2.1:animal.userData.type==='Sheep'?1.6:3.1;const swish=animal.userData.type==='Chicken'?.1:.16;joint.rotation.x=THREE.MathUtils.lerp(joint.rotation.x,joint.userData.baseRotationX+Math.sin(t*tailSpeed+offset+j)*swish,.1)});
-  rig.legs.forEach((joint,j)=>{const stride=animal.userData.type==='Chicken'?.2:animal.userData.type==='Sheep'?.31:.38;joint.rotation.x=joint.userData.baseRotationX+(isWalking?Math.sin(gaitPhase+(j%2)*Math.PI)*stride:Math.sin(gaitPhase+(j%2)*Math.PI)*.018)});
+  rig.legs.forEach((joint,j)=>{const stride=animal.userData.type==='Chicken'?.17:animal.userData.type==='Sheep'?.27:.32;const legName=(joint.name||'').toLowerCase();const gaitOffset=/f_l|b_r/.test(legName)?0:Math.PI;joint.rotation.x=joint.userData.baseRotationX+(isWalking?Math.sin(gaitPhase+gaitOffset)*stride:Math.sin(gaitPhase+gaitOffset)*.012)});
   rig.wings.forEach((joint,j)=>{const flap=animal.userData.type==='Chicken'&&isWalking?Math.sin(gaitPhase+j)*.12:Math.sin(t*.9+offset+j)*.012;joint.rotation.z=THREE.MathUtils.lerp(joint.rotation.z,joint.userData.baseRotationZ+flap,.12)});
-  rig.ears.forEach((joint,j)=>{joint.rotation.z=joint.userData.baseRotationZ+Math.sin(t*1.8+offset+j*1.7)*.045});
+  rig.ears.forEach((joint,j)=>{const flick=animal.userData.earFlickUntil&&now<animal.userData.earFlickUntil?Math.sin(t*22+j)*.11:0;joint.rotation.z=joint.userData.baseRotationZ+Math.sin(t*1.8+offset+j*1.7)*.035+flick});if(!animal.userData.nextBlinkAt)animal.userData.nextBlinkAt=now+1800+Math.random()*3800;if(now>animal.userData.nextBlinkAt){animal.userData.blinkUntil=now+135;animal.userData.nextBlinkAt=now+2600+Math.random()*5200;animal.userData.earFlickUntil=now+260}rig.eyes.forEach(eye=>{eye.scale.y=eye.userData.baseScaleY*(animal.userData.blinkUntil&&now<animal.userData.blinkUntil?.08:1)});
  }
  if(!animal.userData.mixer){const bodyLean=isEating||isGrazing?-.018:isDrinking?-.025:0;animal.rotation.z=THREE.MathUtils.lerp(animal.rotation.z,Math.sin(t*1.05+offset)*.008+bodyLean,.08);animal.rotation.x=THREE.MathUtils.lerp(animal.rotation.x,Math.sin(t*.72+offset)*.006+(isWalking?Math.sin(gaitPhase*2)*.012:0),.08)}
  })}
-let feedActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil)feedActive=true;feedGlow.intensity=THREE.MathUtils.lerp(feedGlow.intensity,feedActive?1.8:0,.08);let waterActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.waterUntil&&performance.now()<animal.userData.waterUntil)waterActive=true;waterGlow.intensity=THREE.MathUtils.lerp(waterGlow.intensity,waterActive?1.5:0,.08);bowlWater.material.color.setHex(waterActive?0x8ce5f2:0x58b9d2);for(const [name,ring] of Object.entries(irrigationRings)){const active=ring.userData.pulseUntil&&performance.now()<ring.userData.pulseUntil;const remaining=active?(ring.userData.pulseUntil-performance.now())/2600:0;ring.material.opacity=active?Math.sin((1-remaining)*Math.PI)*.75:0;const size=active?.25+Math.sin((1-remaining)*Math.PI)*.9:.2;ring.scale.set(size,size,size)}for(const key of Object.keys(weatherBlend))weatherBlend[key]=THREE.MathUtils.damp(weatherBlend[key],weatherTarget[key],1.05,delta);const rainLevel=weatherBlend.rain,snowLevel=weatherBlend.snow;rain.visible=rainLevel>.008;snow.visible=snowLevel>.008;rain.material.opacity=.75*rainLevel;snow.material.opacity=.9*snowLevel;const weatherWind=THREE.MathUtils.clamp(.22+wind,0,1.55);cropWindUniforms.time.value=t;cropWindUniforms.strength.value=weatherWind;cropVertexMaterial.roughness=.82-rainLevel*.24+snowLevel*.08;
-trees.forEach((tr,i)=>{const gust=weatherWind*(.72+Math.sin(t*.31+i*1.7)*.28);tr.userData.foliage?.forEach((leaf,j)=>{const phase=t*.78+i*.83+leaf.userData.phase;leaf.rotation.z=leaf.userData.baseRotationZ+Math.sin(phase)*.035*gust;leaf.rotation.x=leaf.userData.baseRotationX+Math.cos(phase*.82)*.022*gust;leaf.rotation.y=Math.sin(phase*.57)*.018*gust})});pondRipples.forEach((ring,i)=>{const rippleSpeed=.19+rainLevel*.53;const phase=(t*rippleSpeed+ring.userData.phase)%1;const spread=.62+phase*(weather==='rain'?2.05:1.55);ring.scale.set(spread,spread,1);ring.material.opacity=Math.sin(phase*Math.PI)*(.32+rainLevel*.3-snowLevel*.14)});pondWater.material.roughness=.24+rainLevel*.18;
-for(const plot of Object.values(cropPlots)){plot.userData.plants.forEach((plant,i)=>{if(plant.userData.growthTarget!==undefined){plant.userData.growthValue=THREE.MathUtils.damp(plant.userData.growthValue,plant.userData.growthTarget,2.4,delta);const smooth=plant.userData.growthValue;const stage=smooth<.2?0:smooth<.45?1:smooth<.7?2:smooth<.85?3:4;if(plant.userData.cropStage!==stage&&plant.userData.cropName){plant.userData.cropMesh.geometry=makeCropGeometry(plant.userData.cropName,stage);plant.userData.cropStage=stage}const emergence=.035+Math.pow(smooth,.72)*.965;plant.scale.set(.5+smooth*.5,emergence,.5+smooth*.5);plant.position.y=.075+emergence*.12}const species=String(plant.userData.cropName||'').toLowerCase();const broadLeaf=species.includes('lettuce')||species.includes('spinach')||species.includes('radish');const tallCrop=species.includes('corn')||species.includes('wheat');const vineCrop=species.includes('cucumber')||species.includes('bean')||species.includes('pea');const sway=(broadLeaf?.034:tallCrop?.052:vineCrop?.043:.026)*weatherWind;const phase=t*1.35+i*.47+(species.length*.13);plant.rotation.z=Math.sin(phase)*sway;plant.rotation.x=Math.cos(phase*.83)*sway*.58;if(plant.userData.ripeProduce){const fruitGrowth=plant.userData.growthValue||0;plant.userData.ripeProduce.rotation.y=Math.sin(t*.8+i*.23)*.045;plant.userData.ripeProduce.position.y=.012+Math.sin(t*1.7+i*.4)*.012;plant.userData.ripeProduce.scale.setScalar(THREE.MathUtils.lerp(.15,1,THREE.MathUtils.smoothstep(fruitGrowth,.68,.9)))}})}for(const [pts,speed,drift] of [[rain,.22,.095*windDirection],[snow,.055,.022*windDirection]]){const a=pts.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=speed;a.array[i*3]+=windX*drift*(.25+wind);a.array[i*3+2]+=windZ*drift*(.25+wind);if(a.array[i*3+1]<0){a.array[i*3+1]=13;a.array[i*3]=(Math.random()-.5)*30;a.array[i*3+2]=(Math.random()-.5)*30}if(a.array[i*3]>15)a.array[i*3]=-15;if(a.array[i*3+2]>15)a.array[i*3+2]=-15;if(a.array[i*3+2]<-15)a.array[i*3+2]=15}a.needsUpdate=true}renderer.render(scene,camera)}
+let feedActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.feedUntil&&performance.now()<animal.userData.feedUntil)feedActive=true;feedGlow.intensity=THREE.MathUtils.lerp(feedGlow.intensity,feedActive?1.8:0,.08);let waterActive=false;for(const instances of Object.values(animalInstances))for(const animal of instances)if(animal.userData.waterUntil&&performance.now()<animal.userData.waterUntil)waterActive=true;waterGlow.intensity=THREE.MathUtils.lerp(waterGlow.intensity,waterActive?1.5:0,.08);bowlWater.material.color.setHex(waterActive?0x8ce5f2:0x58b9d2);for(const [name,ring] of Object.entries(irrigationRings)){const active=ring.userData.pulseUntil&&performance.now()<ring.userData.pulseUntil;const remaining=active?(ring.userData.pulseUntil-performance.now())/2600:0;ring.material.opacity=active?Math.sin((1-remaining)*Math.PI)*.75:0;const size=active?.25+Math.sin((1-remaining)*Math.PI)*.9:.2;ring.scale.set(size,size,size)}for(const key of Object.keys(weatherBlend))weatherBlend[key]=THREE.MathUtils.damp(weatherBlend[key],weatherTarget[key],1.05,delta);const rainLevel=weatherBlend.rain+weatherBlend.drizzle*.32,snowLevel=weatherBlend.snow;rain.visible=rainLevel>.008;snow.visible=snowLevel>.008;rain.material.opacity=.75*rainLevel;snow.material.opacity=.9*snowLevel;const weatherWind=THREE.MathUtils.clamp(.22+wind,0,1.55);cropWindUniforms.time.value=t;cropWindUniforms.strength.value=weatherWind;cropVertexMaterial.roughness=.82-rainLevel*.24+snowLevel*.08;
+trees.forEach((tr,i)=>{const gust=weatherWind*(.72+Math.sin(t*.31+i*1.7)*.28);tr.userData.foliage?.forEach((leaf,j)=>{const phase=t*.78+i*.83+leaf.userData.phase+windAngle;leaf.rotation.z=leaf.userData.baseRotationZ+Math.sin(phase)*.035*gust;leaf.rotation.x=leaf.userData.baseRotationX+Math.cos(phase*.82)*.022*gust;leaf.rotation.y=Math.sin(phase*.57)*.018*gust})});pondRipples.forEach((ring,i)=>{const rippleSpeed=.19+rainLevel*.53;const phase=(t*rippleSpeed+ring.userData.phase)%1;const spread=.62+phase*(weather==='rain'?2.05:1.55);ring.scale.set(spread,spread,1);ring.material.opacity=Math.sin(phase*Math.PI)*(.32+rainLevel*.3-snowLevel*.14)});pondWater.material.roughness=.24+rainLevel*.18;
+for(const plot of Object.values(cropPlots)){plot.userData.plants.forEach((plant,i)=>{if(plant.userData.growthTarget!==undefined){plant.userData.growthValue=THREE.MathUtils.damp(plant.userData.growthValue,plant.userData.growthTarget,2.4,delta);const smooth=plant.userData.growthValue;const stage=smooth<.2?0:smooth<.45?1:smooth<.7?2:smooth<.85?3:4;if(plant.userData.cropStage!==stage&&plant.userData.cropName){plant.userData.cropMesh.geometry=makeCropGeometry(plant.userData.cropName,stage);plant.userData.cropStage=stage}const emergence=.035+Math.pow(smooth,.72)*.965;plant.scale.set(.5+smooth*.5,emergence,.5+smooth*.5);plant.position.y=.075+emergence*.12}const species=String(plant.userData.cropName||'').toLowerCase();const broadLeaf=species.includes('lettuce')||species.includes('spinach')||species.includes('radish');const tallCrop=species.includes('corn')||species.includes('wheat');const vineCrop=species.includes('cucumber')||species.includes('bean')||species.includes('pea');const sway=(broadLeaf?.034:tallCrop?.052:vineCrop?.043:.026)*weatherWind;const phase=t*1.35+i*.47+(species.length*.13);plant.rotation.z=Math.sin(phase+windAngle)*sway;plant.rotation.x=Math.cos(phase*.83+windAngle)*sway*.58;if(plant.userData.ripeProduce){const fruitGrowth=plant.userData.growthValue||0;plant.userData.ripeProduce.rotation.y=Math.sin(t*.8+i*.23)*.045;plant.userData.ripeProduce.position.y=.012+Math.sin(t*1.7+i*.4)*.012;plant.userData.ripeProduce.scale.setScalar(THREE.MathUtils.lerp(.15,1,THREE.MathUtils.smoothstep(fruitGrowth,.68,.9)))}})}for(const [pts,speed,drift] of [[rain,.12+rainLevel*.16,.095*windDirection],[snow,.04+snowLevel*.025,.022*windDirection]]){const a=pts.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=speed;a.array[i*3]+=windX*drift*(.25+wind);a.array[i*3+2]+=windZ*drift*(.25+wind);if(a.array[i*3+1]<0){a.array[i*3+1]=13;a.array[i*3]=(Math.random()-.5)*30;a.array[i*3+2]=(Math.random()-.5)*30}if(a.array[i*3]>15)a.array[i*3]=-15;if(a.array[i*3+2]>15)a.array[i*3+2]=-15;if(a.array[i*3+2]<-15)a.array[i*3+2]=15}a.needsUpdate=true}renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),450)},700);
 </script>
 </body></html>

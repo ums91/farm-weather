@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'screens/farm_app_screen.dart';
 
@@ -24,6 +25,10 @@ class FarmWeatherApp extends StatelessWidget {
     return MaterialApp(
       title: 'Green Valley Farm',
       debugShowCheckedModeBanner: false,
+      // Let desktop browsers drag-scroll the hourly strip and zone chips with a mouse.
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus},
+      ),
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
@@ -42,7 +47,7 @@ class FarmWeatherApp extends StatelessWidget {
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
@@ -52,13 +57,13 @@ class FarmWeatherApp extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
             side: const BorderSide(color: Color(0xFFD8E1D5)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+            textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
             foregroundColor: forest,
-            textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+            textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
           ),
         ),
         dialogTheme: DialogThemeData(
@@ -66,12 +71,12 @@ class FarmWeatherApp extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           titleTextStyle: const TextStyle(color: Color(0xFF26382E), fontSize: 18, fontWeight: FontWeight.w900),
-          contentTextStyle: const TextStyle(color: Color(0xFF68766C), fontSize: 12, height: 1.5),
+          contentTextStyle: const TextStyle(color: Color(0xFF68766C), fontSize: 13.5, height: 1.5),
         ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
           backgroundColor: forest,
-          contentTextStyle: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+          contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         sliderTheme: const SliderThemeData(

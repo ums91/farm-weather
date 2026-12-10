@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/farm_weather.dart';
 import '../services/weather_service.dart';
 import '../widgets/farm_landscape.dart';
@@ -21,7 +20,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _service = WeatherService();
   final _search = TextEditingController();
   FarmWeather? _weather;
-  LocationResult? _currentLocation;
   bool _loading = false;
   String? _error;
   bool _showSearch = false;
@@ -46,42 +44,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadDefaultWeather() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedName = prefs.getString('farm_weather_location_name');
-      final savedCountry = prefs.getString('farm_weather_location_country') ?? '';
-      final savedAdmin1 = prefs.getString('farm_weather_location_admin1') ?? '';
-      final savedLatitude = prefs.getDouble('farm_weather_location_latitude');
-      final savedLongitude = prefs.getDouble('farm_weather_location_longitude');
-
-      LocationResult location;
-      if (savedName != null && savedLatitude != null && savedLongitude != null) {
-        location = LocationResult(name: savedName, country: savedCountry,
-          admin1: savedAdmin1, latitude: savedLatitude, longitude: savedLongitude);
-      } else {
-        final locations = await _service.searchLocations('Srinagar');
-        if (locations.isEmpty) throw Exception('Could not find Srinagar. Please choose a location.');
-        location = locations.firstWhere((item) => item.name.toLowerCase() == 'srinagar',
-          orElse: () => locations.first);
+      final locations = await _service.searchLocations('Srinagar');
+      if (locations.isEmpty) {
+        throw Exception('Could not find Srinagar. Please choose a location.');
       }
+      final location = locations.firstWhere(
+        (item) => item.name.toLowerCase() == 'srinagar',
+        orElse: () => locations.first,
+      );
       final result = await _service.fetchWeather(location);
       if (!mounted) return;
-      setState(() { _currentLocation = location; _weather = result; _loading = false; });
-      await _saveLocation(location);
+      setState(() {
+        _weather = result;
+        _loading = false;
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = e.toString().replaceFirst('Exception: ', ''); });
+      setState(() {
+        _loading = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
     }
-  }
-
-  Future<void> _saveLocation(LocationResult location) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('farm_weather_location_name', location.name);
-    await prefs.setString('farm_weather_location_country', location.country);
-    await prefs.setString('farm_weather_location_admin1', location.admin1);
-    await prefs.setDouble('farm_weather_location_latitude', location.latitude);
-    await prefs.setDouble('farm_weather_location_longitude', location.longitude);
   }
 
   @override
@@ -98,11 +86,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final locations = await _service.searchLocations(query);
       if (locations.isEmpty) throw Exception('No matching places found. Try a nearby town or city.');
-      final location = locations.first;
-      final result = await _service.fetchWeather(location);
+      final result = await _service.fetchWeather(locations.first);
       if (!mounted) return;
-      setState(() { _currentLocation = location; _weather = result; _loading = false; _showSearch = false; });
-      await _saveLocation(location);
+      setState(() { _weather = result; _loading = false; _showSearch = false; });
     } catch (e) {
       if (!mounted) return;
       setState(() { _loading = false; _error = e.toString().replaceFirst('Exception: ', ''); });
@@ -397,9 +383,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (_weather == null || _loading) return;
     setState(() { _loading = true; _error = null; });
     try {
-      final location = _currentLocation;
-      if (location == null) throw Exception('Farm location is unavailable. Please choose it again.');
-      final result = await _service.fetchWeather(location);
+      final locations = await _service.searchLocations(_weather!.location);
+      if (locations.isEmpty) throw Exception('Could not refresh this location.');
+      final result = await _service.fetchWeather(locations.first);
       if (!mounted) return;
       setState(() { _weather = result; _loading = false; });
     } catch (e) {
@@ -453,7 +439,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         IconButton(
           tooltip: 'Refresh weather',
           onPressed: () async {
-            await _refreshWeather();
+            final query = _weather!.location;
+            _search.text = query;
+            await _searchLocation();
           },
           icon: const Icon(Icons.refresh, color: Colors.white, size: 19),
           visualDensity: VisualDensity.compact,
