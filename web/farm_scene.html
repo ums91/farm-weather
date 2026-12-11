@@ -13,6 +13,11 @@
 #weather-meta{position:absolute;right:9px;top:34px;max-width:72%;padding:4px 7px;border:1px solid #ffffff60;border-radius:10px;background:#ffffffa8;color:#294b3a;font-size:7px;font-weight:800;letter-spacing:.12px;text-align:right;backdrop-filter:blur(5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #weather-meta.stale{color:#875b35;background:#fff0d9d9}
 #zone{position:absolute;right:9px;bottom:9px;background:#ffffffb8;border:1px solid #ffffff70;border-radius:14px;padding:5px 8px;font-size:8px;font-weight:900;backdrop-filter:blur(5px)}
+#camera-controls{position:absolute;left:9px;bottom:9px;display:flex;align-items:center;gap:5px;pointer-events:auto;z-index:5}
+#camera-controls button{width:31px;height:31px;border:1px solid #ffffffa8;border-radius:11px;background:#ffffffdf;color:#214532;font-size:16px;font-weight:900;box-shadow:0 2px 8px #173a2520;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#camera-controls button:active{background:#214f37;color:#fff;transform:scale(.96)}
+#camera-controls .reset{width:auto;padding:0 9px;font-size:10px}
+@media(max-width:390px){#camera-controls{gap:3px;left:6px;bottom:7px}#camera-controls button{width:29px;height:29px}}
 #daytime{position:absolute;left:9px;top:35px!important;background:#ffffffa8!important;border:1px solid #ffffff60;border-radius:14px;padding:4px 7px;font-size:8px!important;font-weight:800;backdrop-filter:blur(5px);box-shadow:none!important}
 @media(max-height:390px){.pill,#daytime,#zone{display:none}}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#b9d8c0,#7fae7e);color:#214532;font-weight:900;font-size:13px;z-index:2;transition:opacity .4s}
@@ -23,7 +28,7 @@
 <div id="loading">Growing your 3D farm…</div>
 <div id="hud"><div class="pill">GREEN VALLEY FARM · 12.5 ha</div>
 <div id="weather" style="pointer-events:none"><button class="active" id="weather-label">CONNECTING WEATHER…</button></div><div id="weather-meta">Waiting for farm weather data</div>
-<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div></div>
+<div id="daytime" style="position:absolute;left:12px;top:104px;background:#ffffffdf;border:1px solid #ffffffa8;border-radius:16px;padding:6px 9px;font-size:9px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 12px #173a251c">☀ DAY · 12:00</div><div id="zone">Farm overview</div><div id="camera-controls" aria-label="Farm camera controls"><button type="button" data-camera="left" aria-label="Rotate left">↶</button><button type="button" data-camera="up" aria-label="Tilt up">↑</button><button type="button" data-camera="down" aria-label="Tilt down">↓</button><button type="button" data-camera="right" aria-label="Rotate right">↷</button><button type="button" data-camera="out" aria-label="Zoom out">−</button><button type="button" data-camera="in" aria-label="Zoom in">+</button><button type="button" class="reset" data-camera="reset">Reset</button></div></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
@@ -449,6 +454,91 @@ function syncCamera(){
  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cameraSpherical));
  camera.lookAt(controls.target);
 }
+
+// ---- Zone focus: smooth camera fly-to, glowing outline and floating labels ----
+const zoneView={
+ Overview:{x:0,y:.2,z:0,radius:29,phi:Math.atan2(Math.hypot(15,23),22),theta:Math.atan2(15,23)},
+ Farmhouse:{x:-5,y:.4,z:-5,radius:12.5,phi:.88,theta:.45},
+ 'Tomato Field':{x:-5,y:.2,z:5,radius:12.5,phi:.82,theta:.3},
+ 'Vegetable Field':{x:5,y:.2,z:5,radius:12.5,phi:.82,theta:-.3},
+ 'Corn Field':{x:0,y:.2,z:11,radius:13.5,phi:.82,theta:0},
+ 'Animal Area':{x:0,y:.2,z:-2,radius:11.5,phi:.78,theta:.2},
+ 'Water Tank':{x:-8,y:.3,z:2,radius:10.5,phi:.9,theta:.7},
+ Storage:{x:6,y:.4,z:-5,radius:11,phi:.88,theta:-.5}
+};
+const zoneRadius={Farmhouse:4,'Tomato Field':4.4,'Vegetable Field':4.4,'Corn Field':5.2,'Animal Area':4.6,'Water Tank':3.2,Storage:3.4};
+const zoneLabelText={Farmhouse:'House','Tomato Field':'Tomatoes','Vegetable Field':'Vegetables','Corn Field':'Corn','Animal Area':'Animals','Water Tank':'Water',Storage:'Storage'};
+let focusTween=null,selectedZoneName='Overview';
+function focusZone(name,force){
+ if(!zoneView[name])return;
+ if(name===selectedZoneName&&!force)return;
+ selectedZoneName=name;
+ cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
+ focusTween={t0:performance.now(),dur:1150,from:{x:controls.target.x,y:controls.target.y,z:controls.target.z,radius:cameraSpherical.radius,phi:cameraSpherical.phi,theta:cameraSpherical.theta},to:zoneView[name]};
+ const label=document.querySelector('#zone');if(label)label.textContent=name==='Overview'?'Farm overview':name;
+}
+const zoneRing=new THREE.Mesh(new THREE.RingGeometry(.93,1,72),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+zoneRing.rotation.x=-Math.PI/2;zoneRing.position.y=.09;zoneRing.renderOrder=10;scene.add(zoneRing);
+const zoneGlow=new THREE.Mesh(new THREE.CircleGeometry(1,64),new THREE.MeshBasicMaterial({color:0xcff5a8,transparent:true,opacity:0,depthWrite:false}));
+zoneGlow.rotation.x=-Math.PI/2;zoneGlow.position.y=.07;zoneGlow.renderOrder=9;scene.add(zoneGlow);
+function labelTexture(text,active){
+ const c=document.createElement('canvas');c.width=320;c.height=88;const g=c.getContext('2d');
+ g.font='800 34px system-ui,-apple-system,Segoe UI,sans-serif';const w=Math.min(300,g.measureText(text).width+56);
+ g.fillStyle=active?'#174d35':'rgba(255,255,255,.94)';g.shadowColor='rgba(0,0,0,.25)';g.shadowBlur=10;g.shadowOffsetY=3;
+ g.beginPath();g.roundRect((320-w)/2,12,w,56,28);g.fill();g.shadowColor='transparent';
+ g.fillStyle=active?'#ffffff':'#174d35';g.textAlign='center';g.textBaseline='middle';g.fillText(text,160,41);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+const zoneLabels={};
+for(const z of zones){
+ const normal=labelTexture(zoneLabelText[z.name]||z.name,false),active=labelTexture(zoneLabelText[z.name]||z.name,true);
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:normal,transparent:true,depthTest:false}));
+ sprite.position.set(z.x,3.4,z.z);sprite.scale.set(3.6,.99,1);sprite.renderOrder=20;
+ sprite.userData={normal,active,z};scene.add(sprite);zoneLabels[z.name]=sprite;
+}
+function updateFocusTween(){
+ if(focusTween){
+  const k=Math.min(1,(performance.now()-focusTween.t0)/focusTween.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2,f=focusTween.from,o=focusTween.to,L=THREE.MathUtils.lerp;
+  let dth=o.theta-f.theta;while(dth>Math.PI)dth-=2*Math.PI;while(dth<-Math.PI)dth+=2*Math.PI;
+  controls.target.set(L(f.x,o.x,e),L(f.y,o.y,e),L(f.z,o.z,e));
+  cameraSpherical.radius=L(f.radius,o.radius,e);cameraSpherical.phi=L(f.phi,o.phi,e);cameraSpherical.theta=f.theta+dth*e;
+  syncCamera();
+  if(k>=1)focusTween=null;
+ }
+ const now=performance.now(),zone=zones.find(z=>z.name===selectedZoneName),show=zone?1:0,pulse=.62+.28*Math.sin(now*.004);
+ if(zone){const r=zoneRadius[zone.name]||4;zoneRing.position.x+=(zone.x-zoneRing.position.x)*.18;zoneRing.position.z+=(zone.z-zoneRing.position.z)*.18;const sc=zoneRing.scale.x+(r*(1+.015*Math.sin(now*.004))-zoneRing.scale.x)*.18;zoneRing.scale.set(sc,sc,1);zoneGlow.position.x=zoneRing.position.x;zoneGlow.position.z=zoneRing.position.z;zoneGlow.scale.set(sc,sc,1)}
+ zoneRing.material.opacity+=(show*pulse-zoneRing.material.opacity)*.12;zoneGlow.material.opacity+=(show*.16-zoneGlow.material.opacity)*.12;
+ for(const sprite of Object.values(zoneLabels)){
+  const active=sprite.userData.z.name===selectedZoneName;
+  if(sprite.material.map!==(active?sprite.userData.active:sprite.userData.normal)){sprite.material.map=active?sprite.userData.active:sprite.userData.normal;sprite.material.needsUpdate=true}
+  const unit=THREE.MathUtils.clamp(camera.position.distanceTo(controls.target)/20,.62,1.7),tw=3.6*unit*(active?1.16:1);sprite.scale.x+=(tw-sprite.scale.x)*.15;sprite.scale.y=sprite.scale.x*.275;
+  sprite.position.y=3.4+(active?.25+Math.sin(now*.003)*.12:Math.sin(now*.0015+sprite.userData.z.x)*.05);
+ }
+}
+window.addEventListener('message',event=>{
+ if(event.source!==window.parent||typeof event.data!=='string')return;
+ if(event.data.startsWith('farm-focus:'))focusZone(event.data.slice(11));
+ else if(event.data.startsWith('farm-feed:')){const now=performance.now();for(const list of Object.values(animalInstances))list.forEach(a=>{if(a.visible)a.userData.feedUntil=now+10500})}
+});
+
+function applyCameraAction(action){
+ cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
+ const turn=Math.PI/12;
+ if(action==='left')cameraSpherical.theta+=turn;
+ else if(action==='right')cameraSpherical.theta-=turn;
+ else if(action==='up')cameraSpherical.phi-=turn*.65;
+ else if(action==='down')cameraSpherical.phi+=turn*.65;
+ else if(action==='in')cameraSpherical.radius*=.82;
+ else if(action==='out')cameraSpherical.radius*=1.22;
+ else if(action==='reset'){focusZone('Overview',true);return;}
+ syncCamera();
+}
+document.querySelectorAll('#camera-controls button').forEach(button=>{
+ const stop=e=>{e.preventDefault();e.stopPropagation();};
+ button.addEventListener('pointerdown',stop);
+ button.addEventListener('pointerup',e=>e.stopPropagation());
+ button.addEventListener('click',e=>{stop(e);applyCameraAction(button.dataset.camera);});
+});
 const activePointers=new Map();
 let gestureStart=null;
 function pointerDistance(){
@@ -465,10 +555,11 @@ function pickFarmZone(clientX,clientY){
  const p=hits[0].point;
  const z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
  document.querySelector('#zone').textContent=z.name;
- controls.target.set(z.x,0,z.z);
+ focusZone(z.name,true);
  if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
 }
 renderer.domElement.addEventListener('pointerdown',e=>{
+ focusTween=null;
  e.preventDefault();
  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -476,8 +567,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   gestureStart={x:e.clientX,y:e.clientY,moved:false};
   cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
  }else if(activePointers.size===2){
-  const points=[...activePointers.values()];
-  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,midpointX:(points[0].x+points[1].x)/2,midpointY:(points[0].y+points[1].y)/2,moved:true};
+  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,moved:true};
  }
 },{passive:false});
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -492,16 +582,8 @@ renderer.domElement.addEventListener('pointermove',e=>{
   cameraSpherical.phi-=dy*.006;
   syncCamera();
  }else if(activePointers.size>=2&&gestureStart){
-  const points=[...activePointers.values()].slice(0,2);
   const distance=pointerDistance();
   if(distance>0&&gestureStart.distance>0)cameraSpherical.radius=gestureStart.radius*gestureStart.distance/distance;
-  const midpointX=(points[0].x+points[1].x)/2,midpointY=(points[0].y+points[1].y)/2;
-  const dx=midpointX-(gestureStart.midpointX??midpointX),dy=midpointY-(gestureStart.midpointY??midpointY);
-  const worldPerPixel=2*cameraSpherical.radius*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/innerHeight;
-  const screenRight=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);screenRight.y=0;screenRight.normalize();
-  const screenUp=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);screenUp.y=0;screenUp.normalize();
-  controls.target.add(screenRight.multiplyScalar(-dx*worldPerPixel)).add(screenUp.multiplyScalar(dy*worldPerPixel));
-  gestureStart.midpointX=midpointX;gestureStart.midpointY=midpointY;
   syncCamera();
  }
 },{passive:false});
@@ -517,7 +599,7 @@ function finishPointer(e){
 }
 renderer.domElement.addEventListener('pointerup',finishPointer);
 renderer.domElement.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);if(activePointers.size===0)gestureStart=null;});
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;updateFocusTween();controls.update();animalMixers.forEach(mixer=>mixer.update(delta));if(Math.floor(t*2)!==Math.floor((t-delta)*2))updateDayNight();
 const stormy=weatherBlend.rain>.45;const cloudCover=.22*weatherBlend.sun+.78*weatherBlend.cloud+.98*weatherBlend.rain+.74*weatherBlend.drizzle+.86*weatherBlend.snow+.94*weatherBlend.fog;const wind=THREE.MathUtils.clamp(liveWindSpeed/35,0,1.35);const windTo=(liveWindDirection+180)*Math.PI/180;const windX=Math.sin(windTo),windZ=Math.cos(windTo);const windDirection=THREE.MathUtils.clamp(.18+wind,0,1.5);const windAngle=Math.atan2(windX,windZ);
 cloudBanks.forEach((bank,i)=>{bank.visible=cloudCover>.3;const cloudDrift=delta*bank.userData.speed*(.35+wind*.8);bank.position.x+=cloudDrift*(windX|| (i%2?1:-1));bank.position.z+=cloudDrift*(windZ||.25);if(bank.position.x>24)bank.position.x=-24;if(bank.position.x< -24)bank.position.x=24;if(bank.position.z>22)bank.position.z=-22;if(bank.position.z< -22)bank.position.z=22;bank.position.y=bank.userData.baseY+Math.sin(t*.22+bank.userData.phase)*.12;bank.children.forEach((puff,j)=>{const base=j%3===0?cloudMaterials.shade.color:cloudMaterials.light.color;const overcast=new THREE.Color(0x9baab0).lerp(new THREE.Color(0x536575),weatherBlend.rain);puff.material.color.copy(base).lerp(overcast,THREE.MathUtils.clamp(weatherBlend.cloud+weatherBlend.rain+weatherBlend.drizzle+weatherBlend.snow*.72+weatherBlend.fog,0,1));puff.material.opacity=.58*weatherBlend.sun+.84*weatherBlend.cloud+.78*weatherBlend.drizzle+.97*(weatherBlend.rain+weatherBlend.snow+weatherBlend.fog)})});
 if(thunderstorm&&weatherBlend.rain>.7&&performance.now()>nextLightningAt){lightningUntil=performance.now()+150;nextLightningAt=performance.now()+(thunderstorm?4200:8500)+Math.random()*9000}
@@ -561,6 +643,7 @@ for(const instances of Object.values(animalInstances)){instances.forEach((animal
  const isEating=currentState==='eating'&&feedRequested;
  const isDrinking=currentState==='drinking'&&waterRequested;
  const isPecking=currentState==='pecking'&&animal.userData.type==='Chicken';
+ const isBrowsing=currentState==='browsing';
  const isSleeping=animal.userData.routineState==='Sleeping';
  const isResting=animal.userData.routineState==='Resting';
  const isGrazing=currentState==='grazing'||(!isWalking&&!isEating&&!isDrinking&&!isPecking&&!isSleeping&&!isResting&&animal.userData.hunger<25&&Math.sin(t*.22+offset)>.15);

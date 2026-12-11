@@ -39,12 +39,14 @@ const A = { g: 0, moist: 50, water: .6, wind: .2, night: 0, rain: 0, snow: 0, fo
 let t = 0, last = 0, flash = 0, callX = 0, callY = 0, callUntil = 0;
 const wob = {};
 
+let lastFeed = null;
 function applyState(o) {
   S = Object.assign({}, S, o);
+  if (typeof S.feed === 'number') { if (lastFeed !== null && S.feed !== lastFeed) feedNow = true; lastFeed = S.feed; }
   if (S.zone !== lastZone) { lastZone = S.zone; resetZone(); }
   syncAgents();
 }
-let lastZone = '';
+let lastZone = '', feedNow = false;
 function resetZone() { fx.length = 0; smoke.length = 0; spray.length = 0; A.g = S.crop ? S.crop.progress / 100 : 0; A.moist = S.crop ? S.crop.moisture : 50; A.water = S.water; }
 
 addEventListener('message', e => {
@@ -80,6 +82,7 @@ function drawFx() {
     else if (f.type === 'spark') star(f.x, f.y, 3.2 * (1 - k * .5), a, f.c || '#ffe28a');
     else if (f.type === 'z') { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#4b6a8a'; ctx.font = 'bold ' + (7 + k * 5) + 'px sans-serif'; ctx.fillText('z', f.x + Math.sin(f.t * 3) * 3, f.y); ctx.restore(); }
     else if (f.type === 'dust') { E(f.x, f.y, 2 + k * 5, 1.4 + k * 3, 'rgba(210,190,150,' + (.35 * a) + ')'); }
+    else if (f.type === 'hay') { ctx.save(); ctx.globalAlpha = a; ctx.translate(f.x, f.y); ctx.rotate(f.t * 4 + (f.r || 0)); L(-3, 0, 3, 0, '#e2c47a', 1.6); ctx.restore(); }
     else if (f.type === 'drop') { E(f.x, f.y, 1.3, 2, 'rgba(99,201,232,' + a + ')'); }
   }
 }
@@ -308,6 +311,15 @@ function syncAgents() {
     ag.d = a; ag.type = a.type; ag.i = i; return ag;
   });
 }
+function troughSlot(i) { return { x: TROUGH.x - 30 + (i % 5) * 27, y: TROUGH.y + TROUGH.h + 9 + (Math.floor(i / 5) % 3) * 10 }; }
+function feedAll() {
+  for (const ag of agents) {
+    if (asleep(ag)) continue;
+    const sl = troughSlot(ag.i);
+    ag.state = 'toFood'; ag.tx = sl.x; ag.ty = sl.y; ag.timer = 0; ag.forced = true;
+  }
+  for (let k = 0; k < 16; k++) addFx({ type: 'hay', x: TROUGH.x + 6 + Math.random() * (TROUGH.w - 12), y: TROUGH.y - 26 - Math.random() * 14, vy: 10 + Math.random() * 20, g: 90, life: .9 + Math.random() * .3, r: Math.random() * 3 });
+}
 const SPEED = { Cow: 15, Sheep: 18, Goat: 21, Chicken: 27 };
 function asleep(ag) { return S.hour >= 20 || S.hour < 6 || ag.d.energy < 18; }
 function updAgent(ag, dt) {
@@ -318,17 +330,18 @@ function updAgent(ag, dt) {
   if (moving) {
     const dx = ag.tx - ag.x, dy = ag.ty - ag.y, dist = Math.hypot(dx, dy), sp = (SPEED[ag.type] || 16) * (1 - A.rain * .2) * (ag.state === 'come' ? 1.6 : 1);
     if (dist < 2.5) {
-      if (ag.state === 'toFood') { ag.state = 'eat'; ag.timer = 3 + Math.random() * 2; ag.f = ag.x < TROUGH.x + TROUGH.w / 2 ? 1 : -1; }
+      if (ag.state === 'toFood') { ag.state = 'eat'; ag.timer = (ag.forced ? 4.5 : 3) + Math.random() * 2; ag.forced = false; ag.f = ag.x < TROUGH.x + TROUGH.w / 2 ? 1 : -1; }
       else if (ag.state === 'toWater') { ag.state = 'drink'; ag.timer = 2.5 + Math.random() * 1.5; ag.f = ag.x < BOWL.x ? 1 : -1; }
       else if (ag.state === 'come') { ag.state = 'stand'; ag.timer = 2.5; addFx({ type: 'heart', x: ag.x, y: ag.y - 30, vy: -14, life: 1.4 }); }
       else { ag.state = Math.random() < .5 ? 'graze' : 'stand'; ag.timer = 2 + Math.random() * 3; }
     } else { ag.x += dx / dist * sp * dt; ag.y += dy / dist * sp * dt; ag.f = dx >= 0 ? 1 : -1; }
   } else {
     ag.timer -= dt;
+    if (ag.state === 'eat' && ag.timer <= 0) { addFx({ type: 'heart', x: ag.x, y: ag.y - 32, vy: -14, life: 1.4 }); ag.state = 'stand'; ag.timer = 2; }
     if (performance.now() < callUntil && ag.state !== 'come') { ag.state = 'come'; ag.tx = clamp(callX + (hash(ag.i * 9) - .5) * 46, 24, 336); ag.ty = clamp(callY + (hash(ag.i * 4) - .5) * 26, 74, 184); return; }
     if (ag.timer <= 0) {
       const r = Math.random();
-      if (ag.d.hunger < 40 && r < .6) { ag.state = 'toFood'; ag.tx = TROUGH.x + 8 + (ag.i % 4) * 15; ag.ty = TROUGH.y + TROUGH.h + 10 + (ag.i % 2) * 6; }
+      if (ag.d.hunger < 40 && r < .6) { const sl = troughSlot(ag.i); ag.state = 'toFood'; ag.tx = sl.x; ag.ty = sl.y; }
       else if (ag.d.hydration < 40 && r < .6) { ag.state = 'toWater'; ag.tx = BOWL.x - 18 - (ag.i % 3) * 7; ag.ty = BOWL.y + 8; }
       else if (r < .45) { ag.state = 'walk'; ag.tx = 40 + Math.random() * 290; ag.ty = 80 + Math.random() * 100; }
       else if (r < .8) { ag.state = ag.type === 'Chicken' ? 'peck' : 'graze'; ag.timer = 2 + Math.random() * 3; }
@@ -338,6 +351,7 @@ function updAgent(ag, dt) {
   }
   const headDown = ['graze', 'eat', 'drink', 'peck'].includes(ag.state);
   ag.dip += ((headDown ? 1 : 0) - ag.dip) * Math.min(1, dt * 5);
+  if (ag.state === 'eat') ag.dip = .85 + Math.max(0, Math.sin(ag.ph * 9)) * .15;
 }
 function legs(n, xs, len, swing, col, w) {
   for (let i = 0; i < n; i++) { const a = Math.sin(swing + (i % 2) * Math.PI) * 3; L(xs[i], -len, xs[i] + a, 0, col, w); }
@@ -420,6 +434,7 @@ function drawPasture(dt) {
   // water bowl
   E(BOWL.x, BOWL.y, 22, 11, '#718c8b'); E(BOWL.x, BOWL.y - 1, 18, 8, '#4c9dba'); E(BOWL.x - 4, BOWL.y - 3, 7, 2.4, 'rgba(255,255,255,.45)');
   // animals
+  if (feedNow) { feedNow = false; feedAll(); }
   for (const ag of agents) updAgent(ag, dt);
   const order = agents.slice().sort((a, b) => a.y - b.y);
   for (const ag of order) drawAnimal(ag);
