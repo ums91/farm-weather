@@ -60,6 +60,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String cropFilter = 'All';
   String? scenePreview;
   int _stagger = 0;
+  int _feedPulse = 0;
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
   FarmSimulation? farm;
@@ -1440,6 +1441,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(height: 8),
           Farm3DView(
             height: 520,
+            selectedZone: selectedZone,
+            feedPulse: _feedPulse,
             simulationJson: _farmSceneSnapshot,
             onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
           ),
@@ -1465,6 +1468,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     child: Stack(children: [
       Farm3DView(
         height: 310,
+        selectedZone: selectedZone,
+        feedPulse: _feedPulse,
         simulationJson: _farmSceneSnapshot,
         onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
       ),
@@ -1476,33 +1481,41 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ]),
   );
 
+  /// Feeds one animal straight away: no dialog, the amount tops them up as far as the store allows.
   Future<void> _feedSingleAnimal(FarmAnimal animal) async {
-    double kg = .8;
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      title: Text('Feed ${animal.name}'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [const Icon(Icons.favorite, color: Color(0xFFB86C62), size: 17), const SizedBox(width: 6), Text('Health ${animal.health.round()}%')]),
-        const SizedBox(height: 6),
-        Row(children: [const Icon(Icons.restaurant, color: green, size: 17), const SizedBox(width: 6), Text('Feeding level ${animal.hunger.round()}%')]),
-        const SizedBox(height: 12),
-        Text('${kg.toStringAsFixed(1)} kg feed'),
-        Slider(value: kg, min: .2, max: 3, divisions: 28, onChanged: (v) => refresh(() => kg = v)),
-        Text('Farm feed available: ${farm!.feedKg.toStringAsFixed(1)} kg', style: const TextStyle(color: muted, fontSize: 11.5)),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Feed animal')),
-      ],
-    )));
-    if (ok == true) {
-      try {
-        setState(() => farm!.feedAnimal(animal, kg));
-        await _save();
-        _toast('${animal.name} fed · +3 XP');
-      } catch (e) { _toast(e.toString()); }
-    }
+    if (animal.hunger >= 96) { _toast('${animal.name} is already full.'); return; }
+    if (farm!.feedKg < .2) { _toast('The feed store is empty. Buy feed in the Market.'); return; }
+    final kg = math.min(((100 - animal.hunger) / 2).clamp(.2, 3.0).toDouble(), farm!.feedKg);
+    try {
+      setState(() { farm!.feedAnimal(animal, kg); _feedPulse++; });
+      await _save();
+      _toast('${animal.name} was fed · +3 XP');
+    } catch (e) { _toast(e.toString()); }
   }
 
+  /// Feeds every hungry animal at once and sends the herd to the trough.
+  Future<void> _feedAllNow() async {
+    final f = farm!;
+    if (f.animals.isEmpty) { _toast('No animals yet. Raise one first.'); return; }
+    final hungry = f.animals.where((a) => a.hunger < 96).toList();
+    if (hungry.isEmpty) { _toast('Everyone is already full.'); return; }
+    if (f.feedKg < .2) { _toast('The feed store is empty. Buy feed in the Market.'); return; }
+    final need = <String, double>{};
+    for (final type in hungry.map((a) => a.type).toSet()) {
+      final lowest = hungry.where((a) => a.type == type).map((a) => a.hunger).reduce(math.min);
+      need[type] = ((100 - lowest) / 2).clamp(.2, 6.0).toDouble();
+    }
+    final total = need.values.fold<double>(0, (a, b) => a + b);
+    final scale = total > f.feedKg ? f.feedKg / total * .999 : 1.0;
+    try {
+      setState(() {
+        for (final entry in need.entries) { f.feed(entry.key, entry.value * scale); }
+        _feedPulse++;
+      });
+      await _save();
+      _toast(scale < 1 ? 'Fed with the last of the store. Buy more feed in the Market.' : 'All animals fed · +${need.length * 3} XP');
+    } catch (e) { _toast(e.toString()); }
+  }
   Future<void> _interactWithZone() async {
     if (selectedZone == 'Tomato Field' || selectedZone == 'Vegetable Field' || selectedZone == 'Corn Field') {
       final crops = farm!.crops.where((c) =>
@@ -1635,7 +1648,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         ClipRRect(
           borderRadius: BorderRadius.circular(15),
           child: ZoneSceneView(
-            onTap: _interactWithZone,
+            onTap: zone == 'Animal Area' ? null : _interactWithZone,
             state: {
               'zone': zone,
               'crop': crop == null ? null : {'name': crop.name, 'field': crop.field, 'progress': crop.progress, 'moisture': crop.moisture},
@@ -1646,6 +1659,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
               'watering': wateringField != null && (crop?.field == wateringField || zone == 'Vegetable Field'),
               'water': (farm!.waterLitres / 10000).clamp(0.0, 1.0).toDouble(),
               'hour': farm!.farmHour,
+              'feed': _feedPulse,
             },
           ),
         ),
@@ -1699,7 +1713,23 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         const SizedBox(height:8),
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_addCrop(field:selectedZone),icon:const Icon(Icons.add),label:const Text('Replant this plot'),style:FilledButton.styleFrom(backgroundColor:forest))),
       ],
-      if(selectedZone=='Animal Area')... [const SizedBox(height:10),Row(children:[Expanded(child:FilledButton(onPressed:()=>setState(()=>tab=2),style:FilledButton.styleFrom(backgroundColor:forest),child:const Text('Open livestock'))),const SizedBox(width:8),OutlinedButton(onPressed:_addAnimal,child:const Text('Raise animal'))])],
+      if(selectedZone=='Animal Area')... [
+        const SizedBox(height:10),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: _feedAllNow,
+          style: FilledButton.styleFrom(backgroundColor: forest, padding: const EdgeInsets.symmetric(vertical: 14)),
+          icon: const Icon(Icons.restaurant_rounded, size: 18),
+          label: Text('Feed animals · ${farm!.feedKg.toStringAsFixed(1)} kg in store'),
+        )),
+        const SizedBox(height:8),
+        Row(children:[
+          Expanded(child:OutlinedButton(onPressed:()=>setState(()=>tab=2),child:const Text('Livestock'))),
+          const SizedBox(width:8),
+          Expanded(child:OutlinedButton(onPressed:_interactWithZone,child:const Text('Herd list'))),
+          const SizedBox(width:8),
+          IconButton.outlined(onPressed:_addAnimal,tooltip:'Raise animal',icon:const Icon(Icons.add)),
+        ]),
+      ],
       if(selectedZone=='Water Tank')... [
         const SizedBox(height:10),
         AnimatedBar(value: (farm!.waterLitres / 10000).clamp(0.0, 1.0).toDouble(), color: const Color(0xFF4B9AB5), height: 9, track: const Color(0xFFE5ECEB)),
@@ -2444,20 +2474,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
 
   Future<void> _waterSingleAnimal(FarmAnimal animal) async {
-    double litres = animal.type == 'Cow' ? 3 : animal.type == 'Chicken' ? .25 : 1;
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      title: Text('Give water to ${animal.name}'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Hydration ${animal.hydration.round()}%'), const SizedBox(height: 10),
-        Text('${litres.toStringAsFixed(2)} L drinking water'),
-        Slider(value: litres, min: .1, max: 5, divisions: 49, onChanged: (v) => refresh(() => litres = v)),
-        Text('Farm water reserve: ${farm!.waterLitres.round()} L', style: const TextStyle(color: muted, fontSize: 11.5)),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Give water'))],
-    )));
-    if (ok == true) { try { farm!.waterAnimal(animal, litres); await _save(); _toast('${animal.name} watered · +3 XP'); } catch (e) { _toast(e.toString()); } }
+    if (animal.hydration >= 96) { _toast('${animal.name} has plenty of water.'); return; }
+    final factor = animal.type == 'Chicken' ? 400.0 : animal.type == 'Cow' ? 22.0 : 70.0;
+    final litres = math.min(((100 - animal.hydration) / factor).clamp(.05, 6.0).toDouble(), farm!.waterLitres);
+    if (litres < .05) { _toast('The water tank is empty. Buy water in the Market.'); return; }
+    try {
+      setState(() => farm!.waterAnimal(animal, litres));
+      await _save();
+      _toast('${animal.name} watered · +3 XP');
+    } catch (e) { _toast(e.toString()); }
   }
-
   Future<void> _waterAnimals(String type) async {
     final count = farm!.animals.where((a) => a.type == type).length;
     if (count == 0) { _toast('No $type animals on your farm yet.'); return; }
@@ -2466,13 +2492,18 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Future<void> _feedAnimals(String type) async {
-    final count=farm!.animals.where((a)=>a.type==type).length;
-    if(count==0){_toast('No $type s on your farm yet. Raise one first.');return;}
-    double kg=(count*.8).clamp(.5,20).toDouble();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Feed $type s'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text('$count animals will receive feed.'),const SizedBox(height:12),Text('${kg.toStringAsFixed(1)} kg'),Slider(value:kg,min:.5,max:20,divisions:39,onChanged:(v)=>setDialog(()=>kg=v)),Text('Available: ${farm!.feedKg.toStringAsFixed(1)} kg')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Feed animals'))])));
-    if(ok==true){try{farm!.feed(type,kg);await _save();_toast('$type herd fed · +3 XP');}catch(e){_toast(e.toString());}}
+    final herd = farm!.animals.where((a) => a.type == type).toList();
+    if (herd.isEmpty) { _toast('No ${type.toLowerCase()}s on your farm yet. Raise one first.'); return; }
+    if (herd.every((a) => a.hunger >= 96)) { _toast('The ${type.toLowerCase()} herd is already full.'); return; }
+    if (farm!.feedKg < .2) { _toast('The feed store is empty. Buy feed in the Market.'); return; }
+    final lowest = herd.map((a) => a.hunger).reduce(math.min);
+    final kg = math.min(((100 - lowest) / 2).clamp(.2, 20.0).toDouble(), farm!.feedKg);
+    try {
+      setState(() { farm!.feed(type, kg); _feedPulse++; });
+      await _save();
+      _toast('$type herd fed · +3 XP');
+    } catch (e) { _toast(e.toString()); }
   }
-
   Future<void> _refillWater() async { setState(() => tab = 4); _toast('Buy water from the Farm Market using your coins.'); }
   Future<void> _restockFeed() async { setState(() => tab = 4); _toast('Buy animal feed from the Farm Market using your coins.'); }
 
