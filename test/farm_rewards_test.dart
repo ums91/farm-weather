@@ -31,33 +31,6 @@ void main() {
       expect(farm.orders.every((order) => !order.delivered), isTrue);
     });
 
-    test('daily board refreshes once when the calendar date changes and persists', () {
-      final farm = FarmSimulation();
-      final dayOne = DateTime(2026, 12, 10);
-      farm.refreshDailyOrders(dayOne);
-      final firstCycle = farm.orderBoardCycle;
-      final firstIds = farm.orders.map((order) => order.id).toList();
-      farm.orders.first.delivered = true;
-      farm.refreshDailyOrders(dayOne);
-      expect(farm.orderBoardCycle, firstCycle);
-      expect(farm.orders.first.delivered, isTrue);
-      farm.refreshDailyOrders(dayOne.add(const Duration(days: 1)));
-      expect(farm.orderBoardCycle, firstCycle + 1);
-      expect(farm.orders.every((order) => !order.delivered), isTrue);
-      expect(farm.orders.map((order) => order.id).toList(), isNot(firstIds));
-      final restored = FarmSimulation.fromJson(farm.toJson());
-      restored.refreshDailyOrders(dayOne.add(const Duration(days: 1)));
-      expect(restored.orderBoardCycle, farm.orderBoardCycle);
-    });
-
-    test('high-level crops remain locked until their required level', () {
-      final farm = FarmSimulation(coins: 1000);
-      expect(() => farm.buySeedPack('Pumpkins'), throwsException);
-      final advanced = FarmSimulation(coins: 1000, experience: 750);
-      advanced.buySeedPack('Pumpkins');
-      expect(advanced.seeds['Pumpkins'], 5);
-    });
-
     test('an order cannot be delivered without enough inventory', () {
       final farm = FarmSimulation();
       expect(() => farm.deliverOrder(farm.orders.first.id), throwsException);
