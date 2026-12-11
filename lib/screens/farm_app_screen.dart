@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -14,6 +13,7 @@ import '../widgets/pixel_farm_map.dart';
 import '../widgets/farm_3d_view_web.dart';
 import '../widgets/weather_farm_animation.dart';
 import '../widgets/farm_ui.dart';
+import '../widgets/zone_scene_view.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
 
@@ -101,7 +101,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       });
       return;
     }
-    saved.refreshDailyOrders();
     saved.lastTick ??= DateTime.now().toUtc();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
@@ -318,10 +317,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String _cropEmoji(String cropName) {
     final name = cropName.toLowerCase();
     if (name.contains('corn') || name.contains('maize')) return '🌽';
-    if (name.contains('wheat') || name.contains('barley')) return '🌾';
-    if (name.contains('sunflower')) return '🌻';
-    if (name.contains('blueberr')) return '🫐';
-    if (name.contains('cherr')) return '🍒';
+    if (name.contains('wheat')) return '🌾';
     if (name.contains('radish')) return '🌱';
     if (name.contains('cucumber')) return '🥒';
     if (name.contains('pea') || name.contains('green bean')) return '🫛';
@@ -352,7 +348,15 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         borderRadius: BorderRadius.circular(size * .31), border: Border.all(color: const Color(0xFFDCE8D5)),
         boxShadow: [BoxShadow(color: forest.withValues(alpha: .06), blurRadius: 7, offset: const Offset(0, 2))],
       ),
-      child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15)),
+      child: AnimatedBuilder(
+        animation: ambient,
+        builder: (_, child) => Transform.rotate(
+          angle: math.sin(ambient.value * math.pi * 8 + cropName.hashCode % 7) * .07,
+          alignment: Alignment.bottomCenter,
+          child: child,
+        ),
+        child: Text(_cropEmoji(cropName), style: TextStyle(fontSize: size * .57, height: 1.15)),
+      ),
     );
   }
 
@@ -373,7 +377,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       borderRadius: BorderRadius.circular(size * .25),
       border: Border.all(color: const Color(0xFFDCE8D5)),
     ),
-    child: Text(_animalThumbnailEmoji(animalName), style: TextStyle(fontSize: size * .57)),
+    child: AnimatedBuilder(
+      animation: ambient,
+      builder: (_, child) {
+        final wave = math.sin(ambient.value * math.pi * 8 + animalName.hashCode % 7);
+        return Transform.translate(offset: Offset(0, wave * 1.6), child: Transform.scale(scale: 1 + wave * .03, child: child));
+      },
+      child: Text(_animalThumbnailEmoji(animalName), style: TextStyle(fontSize: size * .57)),
+    ),
   );
 
   Widget _harvestForecastTile(FarmCrop crop) {
@@ -535,14 +546,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   void _advance() {
     if (farm == null || !mounted) return;
-    final animalCountBefore = farm!.animals.length;
     final dailyBonus = farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
-    final retiredCount = animalCountBefore - farm!.animals.length;
     final achievements = farm!.collectAchievementRewards();
     setState(() {});
     unawaited(store.save(farm!).catchError((_) {}));
     if (dailyBonus > 0) _toast('Farm day ${farm!.farmDay - 1} completed · +$dailyBonus daily bonus coins!');
-    if (retiredCount > 0) _toast('$retiredCount mature animal(s) processed for meat. Check livestock inventory and add a replacement from the Market.');
     if (achievements.isNotEmpty) _toast('Achievement unlocked: ${achievements.map((a) => a.title).join(', ')} · +${achievements.fold<int>(0, (sum, a) => sum + a.coins)} coins');
   }
 
@@ -654,7 +662,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final progress = farm!.livestockProductProgress(product);
     final ratePerDay = farm!.livestockProductionRatePerFarmHour(product) * 24;
     final eta = farm!.livestockHoursToNextUnit(product);
-    final unit = product == 'Eggs' ? 'eggs' : product == 'Wool' || product.endsWith('Meat') ? 'kg' : 'L';
+    final unit = product == 'Eggs' ? 'eggs' : product == 'Wool' ? 'kg' : 'L';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -733,7 +741,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(13), border: Border.all(color: claimed ? const Color(0xFFC9DEC8) : const Color(0xFFE9EDE4))),
           child: Row(children: [
-            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.military_tech_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 16)),
+            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 16)),
             const SizedBox(width: 7),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(achievement.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
@@ -1078,7 +1086,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ]),
         );
       }),
-      const Text('Fresh requests arrive every day. Complete all three to earn an extra round before tomorrow’s refresh.', style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
+      const Text('Complete all three requests to unlock the next round of orders.', style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
     ]));
   }
 
@@ -1624,29 +1632,23 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           if (zone != 'Overview') Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(20)), child: const Text('AREA VIEW', style: TextStyle(color: green, fontSize: 10.5, fontWeight: FontWeight.w900))),
         ]),
         const SizedBox(height: 10),
-        ClipRRect(borderRadius: BorderRadius.circular(15), child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _interactWithZone,
-          child: AnimatedBuilder(
-            animation: ambient,
-            builder: (_, __) => SizedBox(
-              width: double.infinity,
-              height: 188,
-              child: InteractiveViewer(
-                minScale: 1,
-                maxScale: 3,
-                boundaryMargin: const EdgeInsets.all(28),
-                child: SizedBox(
-                  width: 360,
-                  height: 188,
-                  child: CustomPaint(
-                    painter: _FarmZoneScenePainter(zone: zone, phase: ambient.value, cropName: crop?.name ?? '', cropProgress: crop?.progress ?? 0, animals: farm!.animals.map((a) => a.type).toList(), weatherCode: weather?.weatherCode ?? 0, isDay: weather?.isDay ?? true, watering: wateringField != null && (crop?.field == wateringField || zone == 'Vegetable Field')),
-                  ),
-                ),
-              ),
-            ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: ZoneSceneView(
+            onTap: _interactWithZone,
+            state: {
+              'zone': zone,
+              'crop': crop == null ? null : {'name': crop.name, 'field': crop.field, 'progress': crop.progress, 'moisture': crop.moisture},
+              'animals': farm!.animals.map((a) => {'type': a.type, 'name': a.name, 'health': a.health, 'hunger': a.hunger, 'hydration': a.hydration, 'energy': a.energy}).toList(),
+              'code': weather?.weatherCode ?? 0,
+              'day': weather?.isDay ?? true,
+              'wind': _windIntensity(),
+              'watering': wateringField != null && (crop?.field == wateringField || zone == 'Vegetable Field'),
+              'water': (farm!.waterLitres / 10000).clamp(0.0, 1.0).toDouble(),
+              'hour': farm!.farmHour,
+            },
           ),
-        )),
+        ),
         if (zone == 'Tomato Field' || zone == 'Vegetable Field' || zone == 'Corn Field') ...[
           const SizedBox(height: 9),
           Row(children: [
@@ -1655,7 +1657,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           ]),
           if (crop != null) ...[
             const SizedBox(height: 6),
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (crop.progress / 100).clamp(0, 1), minHeight: 6, color: green, backgroundColor: const Color(0xFFE8EDE3))),
+            SegmentedBar(value: crop.progress / 100, color: green, height: 8),
           ],
         ],
       ]),
@@ -2002,7 +2004,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       const Text('Production continues with farm time. One real minute advances one farm hour; progress and estimated time update automatically.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
       const SizedBox(height: 7),
       ...['Eggs', 'Cow Milk', 'Goat Milk', 'Wool'].map(_livestockProductTile),
-      ...farm!.livestockInventory.keys.where((product) => product.endsWith('Meat')).map(_livestockProductTile),
     ])),
     const SizedBox(height: 16),
     _section('Animal categories', trailing: TextButton.icon(onPressed: _addAnimal, icon: const Icon(Icons.add, size: 15), label: const Text('Raise animal'))),
@@ -2135,9 +2136,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
               StatPill(label: '${animal.health.round()}%', color: low ? const Color(0xFFB45D45) : green, icon: Icons.favorite_rounded),
             ]),
             const SizedBox(height: 2),
-            Text('${animal.breed} · ${animal.type} · ${animal.ageFarmDays.floor()} farm days', style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text('Matures at ${animal.maturityDays} farm days · ${math.max(0, animal.maturityDays - animal.ageFarmDays.ceil())} days remaining', style: const TextStyle(color: muted, fontSize: 10.5)),
+            Text('${animal.breed} · ${animal.type}', style: const TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 7),
             Wrap(spacing: 6, runSpacing: 6, children: [
               StatPill(label: animal.routineState(hour.toDouble()), color: const Color(0xFF6B7FA8)),
@@ -2299,11 +2298,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 16),
     _section('Seeds & crops'),
     const SizedBox(height: 7),
-    ...FarmSimulation.seedPrices.entries.map((entry) {
-      final unlockLevel = FarmSimulation.cropUnlockLevels[entry.key] ?? 1;
-      final unlocked = farm!.level >= unlockLevel;
-      return _marketItem(icon: Icons.grass,title: entry.key,subtitle: unlocked ? '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}' : 'Unlocks at farm level $unlockLevel',price: unlocked ? '${entry.value} coins' : 'LEVEL $unlockLevel',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: unlocked && farm!.coins >= entry.value);
-    }),
+    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: farm!.coins >= entry.value)),
     const SizedBox(height: 10),
     _section('Livestock'),
     const SizedBox(height: 7),
@@ -2410,12 +2405,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ListTile(leading:const Icon(Icons.schedule,color:green),title:const Text('Farm clock',style:TextStyle(fontSize: 13,fontWeight:FontWeight.w800)),subtitle:Text(DateFormat('h:mm:ss a').format(_istNow())+' IST',style:const TextStyle(fontSize: 11.5)),trailing:const Icon(Icons.check_circle,color:green)),
     ListTile(leading:const Icon(Icons.cloud,color:green),title:const Text('Weather source',style:TextStyle(fontSize: 13,fontWeight:FontWeight.w800)),subtitle:Text(weatherMessage,style:const TextStyle(fontSize: 11.5)),trailing:IconButton(onPressed:_chooseCity,icon:const Icon(Icons.edit_location_alt,color:green))),
     ListTile(leading:const Icon(Icons.restart_alt,color:green),title:const Text('Start a new farm',style:TextStyle(fontSize: 13,fontWeight:FontWeight.w800)),subtitle:const Text('Reset crops, livestock and resources',style:TextStyle(fontSize: 11.5)),onTap:_resetFarm),
-    const SizedBox(height:15),_section('Achievements, ribbons & bonus coins'),
+    const SizedBox(height:15),_section('Achievements & bonus coins'),
     const SizedBox(height:8),
     _cardBox(child: Column(children: FarmSimulation.achievementCatalog.map((achievement) {
       final claimed = farm!.isAchievementUnlocked(achievement.id);
       return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
-        Container(width: 34, height: 34, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(11)), child: Icon(claimed ? Icons.military_tech_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 18)),
+        Container(width: 34, height: 34, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(11)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 18)),
         const SizedBox(width:9),
         Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(achievement.title,style:const TextStyle(color:ink,fontSize: 11.5,fontWeight:FontWeight.w900)),Text(achievement.description,style:const TextStyle(color:muted,fontSize: 10.5))])),
         Text(claimed ? 'CLAIMED' : '+${achievement.coins}',style:TextStyle(color:claimed?green:const Color(0xFFB47A24),fontSize: 11,fontWeight:FontWeight.w900)),
@@ -2516,8 +2511,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                   itemBuilder: (context, index) {
                     final crop = allCrops[index];
                     final stock = farm!.seeds[crop] ?? 0;
-                    final unlockLevel = FarmSimulation.cropUnlockLevels[crop] ?? 1;
-                    final unlocked = farm!.level >= unlockLevel;
                     final selected = name == crop;
                     return ListTile(
                       dense: true,
@@ -2529,13 +2522,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
                         fontWeight: FontWeight.w800,
                       )),
                       subtitle: Text(
-                        '${FarmSimulation.cropGrowDays[crop] ?? 14} farm days · ${unlocked ? (stock > 0 ? '$stock seeds in storage' : 'No seeds in storage') : 'Unlocks at level $unlockLevel'}',
+                        '${FarmSimulation.cropGrowDays[crop] ?? 14} farm days · ${stock > 0 ? '$stock seeds in storage' : 'No seeds in storage'}',
                         style: const TextStyle(color: muted, fontSize: 11.5),
                       ),
-                      trailing: !unlocked ? const Icon(Icons.lock_outline, color: muted, size: 17) : stock > 0
+                      trailing: stock > 0
                         ? Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? green : muted, size: 19)
-                        : const Icon(Icons.add_shopping_cart_outlined, color: muted, size: 17),
-                      onTap: unlocked && stock > 0 ? () => setDialog(() => name = crop) : null,
+                        : const Icon(Icons.lock_outline, color: muted, size: 17),
+                      onTap: stock > 0 ? () => setDialog(() => name = crop) : null,
                     );
                   },
                 ),
@@ -3163,153 +3156,4 @@ class _FarmMapPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant _FarmMapPainter old)=>old.selected!=selected||old.phase!=phase;
-}
-
-
-class _FarmZoneScenePainter extends CustomPainter {
-  _FarmZoneScenePainter({required this.zone, required this.phase, required this.cropName, required this.cropProgress, required this.animals, required this.weatherCode, required this.isDay, this.watering = false});
-  final String zone, cropName;
-  final double phase, cropProgress;
-  final List<String> animals;
-  final int weatherCode;
-  final bool isDay, watering;
-
-  void rect(Canvas c, double x, double y, double w, double h, Color color, {double r = 8}) =>
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x,y,w,h), Radius.circular(r)), Paint()..color=color);
-  void oval(Canvas c, double x, double y, double w, double h, Color color) =>
-    c.drawOval(Rect.fromCenter(center: Offset(x,y),width:w,height:h), Paint()..color=color);
-  void line(Canvas c, double x1,double y1,double x2,double y2,Color color,double width) =>
-    c.drawLine(Offset(x1,y1),Offset(x2,y2),Paint()..color=color..strokeWidth=width..strokeCap=StrokeCap.round);
-  void label(Canvas c,String text,double x,double y,{Color color=const Color(0xFF31553A),double size=9}) {
-    final tp=TextPainter(text:TextSpan(text:text,style:TextStyle(color:color,fontSize:size,fontWeight:FontWeight.w800)),textDirection:ui.TextDirection.ltr)..layout(maxWidth:130);
-    tp.paint(c,Offset(x,y));
-  }
-  void tree(Canvas c,double x,double y,double scale) {
-    rect(c,x-2*scale,y,4*scale,13*scale,const Color(0xFF79583B),r:2);
-    oval(c,x,y-5*scale,24*scale,22*scale,const Color(0xFF43814C));
-    oval(c,x-5*scale,y-8*scale,13*scale,13*scale,const Color(0xFF5B9A58));
-    oval(c,x+6*scale,y-7*scale,13*scale,14*scale,const Color(0xFF76AA5E));
-  }
-  void cropRows(Canvas c) {
-    rect(c,0,0,360,188,const Color(0xFFB8D88F),r:0);
-    for(var i=0;i<8;i++) tree(c,12+i*49.0,35+(i%2)*5,.7);
-    rect(c,0,53,360,135,const Color(0xFF9D744E),r:0);
-    for(var row=0;row<5;row++) {
-      final y=67+row*25.0;
-      rect(c,12,y,336,16,const Color(0xFF805B40),r:7);
-      line(c,18,y+13,342,y+13,const Color(0xFFB98B61),1.5);
-      for(var col=0;col<15;col++) {
-        final x=24+col*22.0;
-        final sway=math.sin(phase*math.pi*2+row*.7+col*.5)*2;
-        final height=5+cropProgress/100*12;
-        line(c,x,y+10,x+sway,y+10-height,const Color(0xFF477A3F),2);
-        oval(c,x-3+sway,y+3-height*.6,9,5,const Color(0xFF5DAD4B));
-        oval(c,x+3+sway,y-height*.7,9,5,const Color(0xFF82C45A));
-        if(cropName.toLowerCase().contains('tomato') && cropProgress>45 && col%3==0) oval(c,x+1,y-height-2,5,5,const Color(0xFFD95A45));
-        if(cropName.toLowerCase().contains('corn') && cropProgress>35) line(c,x+1,y+3,x+2,y-height-4,const Color(0xFFB8A64A),1.5);
-      }
-    }
-  }
-  void farmhouse(Canvas c) {
-    rect(c,0,0,360,188,const Color(0xFFB7D994),r:0);
-    rect(c,15,24,330,150,const Color(0xFF8FB86D),r:12);
-    for(var i=0;i<7;i++) tree(c,25+i*51.0,45+(i%2)*90,.8);
-    final p=Path()..moveTo(180,188)..cubicTo(160,145,210,130,180,100);
-    c.drawPath(p,Paint()..color=const Color(0xFFE6D8B8)..style=PaintingStyle.stroke..strokeWidth=25..strokeCap=StrokeCap.round);
-    rect(c,105,61,150,88,const Color(0xFFEEE1C8),r:7);
-    final roof=Path()..moveTo(91,68)..lineTo(180,15)..lineTo(270,68)..close();
-    c.drawPath(roof,Paint()..color=const Color(0xFF9B5140));
-    rect(c,164,100,32,49,const Color(0xFF79543B),r:4);
-    rect(c,120,85,25,23,const Color(0xFF8BC5D3),r:3);
-    rect(c,216,85,25,23,const Color(0xFF8BC5D3),r:3);
-    rect(c,170,27,20,26,const Color(0xFF8B5140),r:3);
-    label(c,'HOME & GARDEN',132,158,color:const Color(0xFFFFFFFF),size:10);
-  }
-  void livestock(Canvas c) {
-    rect(c,0,0,360,188,const Color(0xFFB6D58D),r:0);
-    rect(c,12,14,336,160,const Color(0xFF9DC77A),r:12);
-    for(var i=0;i<9;i++) { final x=18+i*40.0; rect(c,x,12,3,164,const Color(0xFF8A704E),r:1); }
-    line(c,15,27,345,27,const Color(0xFFE9D9B7),3);
-    line(c,15,165,345,165,const Color(0xFFE9D9B7),3);
-    rect(c,25,42,72,48,const Color(0xFFB65B45),r:6);
-    rect(c,32,50,58,34,const Color(0xFFD47B5B),r:4);
-    rect(c,255,122,73,18,const Color(0xFF936A43),r:5);
-    for(var i=0;i<5;i++) line(c,263+i*12.0,126,266+i*12.0,118,const Color(0xFFE2C47A),2);
-    for(var i=0;i<animals.length && i<8;i++) {
-      final x=120+(i%4)*52.0+math.sin(phase*math.pi*2+i)*2;
-      final y=76+(i~/4)*59.0+math.cos(phase*math.pi*2+i)*1.5;
-      final type=animals[i];
-      if(type=='Chicken') {
-        oval(c,x,y,17,13,const Color(0xFFD89A4B)); oval(c,x+7,y-7,10,10,const Color(0xFFE6B85E)); oval(c,x+7,y-13,5,5,const Color(0xFFB94D3B));
-      } else if(type=='Sheep') {
-        for(var n=0;n<5;n++) oval(c,x-5+(n%3)*6,y-3+(n~/3)*6,12,12,const Color(0xFFF2EEE3));
-        oval(c,x+8,y-4,11,11,const Color(0xFF8C6B53));
-      } else {
-        oval(c,x,y,32,22,type=='Goat'?const Color(0xFFB88B5E):const Color(0xFFF0EBDD));
-        oval(c,x+17,y-9,17,16,type=='Goat'?const Color(0xFFB88B5E):const Color(0xFFF0EBDD));
-        if(type=='Cow') { oval(c,x-7,y-5,9,8,const Color(0xFF3E423B)); oval(c,x+8,y+4,7,7,const Color(0xFF3E423B)); }
-        if(type=='Goat') { line(c,x+14,y-17,x+11,y-26,const Color(0xFFE8D9BD),2); line(c,x+20,y-17,x+24,y-26,const Color(0xFFE8D9BD),2); }
-      }
-    }
-    label(c,'PASTURE & ANIMAL SHELTER',108,153,size:10);
-  }
-  void waterStorage(Canvas c,{required bool storage}) {
-    rect(c,0,0,360,188,const Color(0xFFB5D58D),r:0);
-    rect(c,14,14,332,160,const Color(0xFF94B96F),r:12);
-    if(!storage) {
-      for(var i=0;i<3;i++) {
-        final x=60+i*115.0;
-        rect(c,x,36,65,112,const Color(0xFF718C8B),r:12);
-        rect(c,x+5,43,55,98,const Color(0xFF4C9DBA),r:9);
-        oval(c,x+32,43,55,15,const Color(0xFF9BD5DE));
-        rect(c,x+20,20,25,18,const Color(0xFF718C8B),r:4);
-        for(var n=0;n<3;n++) oval(c,x+18+n*13.0,86+math.sin(phase*math.pi*2+n)*3,12,4,const Color(0xFFBCE7E8).withValues(alpha:.8));
-      }
-      label(c,'IRRIGATION WATER RESERVE',112,158,color:Colors.white,size:10);
-    } else {
-      for(var row=0;row<2;row++) for(var col=0;col<4;col++) {
-        final x=38+col*76.0,y=47+row*53.0;
-        rect(c,x,y,58,42,const Color(0xFF9A714A),r:5);
-        rect(c,x+5,y+5,48,32,const Color(0xFFB88C5B),r:3);
-        line(c,x+5,y+15,x+53,y+15,const Color(0xFF8A603F),1.2);
-        line(c,x+29,y+5,x+29,y+37,const Color(0xFF8A603F),1.2);
-      }
-      label(c,'FEED · TOOLS · HARVEST STORAGE',94,158,color:Colors.white,size:10);
-    }
-  }
-  @override
-  void paint(Canvas canvas,Size size) {
-    canvas.save(); canvas.scale(size.width/360,size.height/188);
-    if(zone=='Farmhouse') farmhouse(canvas);
-    else if(zone=='Animal Area') livestock(canvas);
-    else if(zone=='Water Tank') waterStorage(canvas,storage:false);
-    else if(zone=='Storage') waterStorage(canvas,storage:true);
-    else cropRows(canvas);
-    if(watering) {
-      final pulse=(phase*math.pi*2);
-      for(var i=0;i<9;i++) {
-        final x=28+i*38.0;
-        final y=54+math.sin(pulse+i*.7)*5;
-        final drop=Path()..moveTo(x,y-8)..quadraticBezierTo(x-5,y-1,x,y+3)..quadraticBezierTo(x+5,y-1,x,y-8)..close();
-        canvas.drawPath(drop,Paint()..color=const Color(0xFF63C9E8).withValues(alpha:.85));
-        canvas.drawCircle(Offset(x,y+8),2.5+math.sin(pulse+i)*1.2,Paint()..color=const Color(0xFFB9EDF5).withValues(alpha:.8));
-      }
-      for(var row=0;row<4;row++) {
-        final y=76+row*25.0;
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(12,y,336,15),const Radius.circular(7)),Paint()..color=const Color(0xFF5AA9D0).withValues(alpha:.13+.08*math.sin(pulse+row)));
-      }
-    }
-    if(!isDay) canvas.drawRect(const Rect.fromLTWH(0,0,360,188),Paint()..color=const Color(0xFF172A3A).withValues(alpha:.12));
-    if(weatherCode>=51 || (weatherCode>=71 && weatherCode<=86)) {
-      for(var i=0;i<24;i++) {
-        final x=(i*53.0+phase*300)%360, y=(i*31.0+phase*190)%188;
-        if(weatherCode>=71 && weatherCode<=86) oval(canvas,x,y,3,3,const Color(0xFFF8FFFF).withValues(alpha:.8));
-        else line(canvas,x,y,x-2,y+7,const Color(0xFFDBF2F5).withValues(alpha:.7),1.1);
-      }
-    }
-    canvas.restore();
-  }
-  @override
-  bool shouldRepaint(covariant _FarmZoneScenePainter old) =>
-    old.zone!=zone || old.phase!=phase || old.cropName!=cropName || old.cropProgress!=cropProgress || old.animals!=animals || old.weatherCode!=weatherCode || old.isDay!=isDay || old.watering!=watering;
 }
