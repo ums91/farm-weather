@@ -103,6 +103,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       return;
     }
     saved.lastTick ??= DateTime.now().toUtc();
+    final dailyOrdersRefreshed = saved.refreshDailyOrders();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
     final storedExportDate = await store.lastExportedAt();
@@ -110,6 +111,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (mounted) setState(() {});
     if (store.recoveredBackup) {
       _toast('Recovered your farm from its automatic backup');
+    } else if (dailyOrdersRefreshed) {
+      _toast('Your community board has three new daily orders');
     }
     try {
       await store.save(saved);
@@ -742,12 +745,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(13), border: Border.all(color: claimed ? const Color(0xFFC9DEC8) : const Color(0xFFE9EDE4))),
           child: Row(children: [
-            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 16)),
+            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.military_tech_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 17)),
             const SizedBox(width: 7),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(achievement.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
-              Text(claimed ? 'Unlocked' : '+${achievement.coins} coins', style: TextStyle(color: claimed ? green : const Color(0xFFB47A24), fontSize: 10.5, fontWeight: FontWeight.w800)),
+              Text(claimed ? FarmSimulation.achievementRibbon(achievement.id) : '+${achievement.coins} coins', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: claimed ? green : const Color(0xFFB47A24), fontSize: 9.5, fontWeight: FontWeight.w800)),
             ])),
           ]),
         );
@@ -1044,9 +1047,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Community order board', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 13)),
           SizedBox(height: 2),
-          Text('Supply local shops and earn bonus rewards', style: TextStyle(color: muted, fontSize: 11)),
+          Text('Fresh random orders every day · complete all 3 for another round', style: TextStyle(color: muted, fontSize: 10.5)), 
         ])),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(20)), child: Text('ROUND ${farm!.orderBoardCycle + 1}', style: const TextStyle(color: forest, fontSize: 10.5, fontWeight: FontWeight.w900))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(20)), child: Text('DAILY · ROUND ${farm!.orderBoardCycle + 1}', style: const TextStyle(color: forest, fontSize: 9.5, fontWeight: FontWeight.w900))),
       ]),
       const SizedBox(height: 12),
       ...activeOrders.map((order) {
@@ -2328,7 +2331,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 16),
     _section('Seeds & crops'),
     const SizedBox(height: 7),
-    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: farm!.coins >= entry.value)),
+    ...FarmSimulation.seedPrices.entries.map((entry) {
+      final unlocked = farm!.isCropUnlocked(entry.key);
+      final requiredLevel = FarmSimulation.cropRequiredLevel(entry.key);
+      return _marketItem(icon: Icons.grass, title: entry.key, subtitle: unlocked ? '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0} · ${FarmSimulation.cropGrowDays[entry.key]} farm days' : 'Unlocks at farm level $requiredLevel', price: unlocked ? '${entry.value} coins' : 'LEVEL $requiredLevel', onBuy: () => _buySeed(entry.key), thumbnail: _cropArtwork(entry.key, size: 54), enabled: unlocked && farm!.coins >= entry.value);
+    }),
     const SizedBox(height: 10),
     _section('Livestock'),
     const SizedBox(height: 7),
@@ -2442,7 +2449,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
         Container(width: 34, height: 34, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(11)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 18)),
         const SizedBox(width:9),
-        Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(achievement.title,style:const TextStyle(color:ink,fontSize: 11.5,fontWeight:FontWeight.w900)),Text(achievement.description,style:const TextStyle(color:muted,fontSize: 10.5))])),
+        Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(achievement.title,style:const TextStyle(color:ink,fontSize: 11.5,fontWeight:FontWeight.w900)),Text(achievement.description,style:const TextStyle(color:muted,fontSize: 10.5)),
+        if (claimed) Padding(padding: const EdgeInsets.only(top: 3), child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFE5F1E3), borderRadius: BorderRadius.circular(8)), child: Text('🏅 ${FarmSimulation.achievementRibbon(achievement.id).toUpperCase()}', style: const TextStyle(color: forest, fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: .3))))])),
         Text(claimed ? 'CLAIMED' : '+${achievement.coins}',style:TextStyle(color:claimed?green:const Color(0xFFB47A24),fontSize: 11,fontWeight:FontWeight.w900)),
       ]));
     }).toList())),
