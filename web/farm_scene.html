@@ -476,7 +476,8 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   gestureStart={x:e.clientX,y:e.clientY,moved:false};
   cameraSpherical.setFromVector3(camera.position.clone().sub(controls.target));
  }else if(activePointers.size===2){
-  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,moved:true};
+  const points=[...activePointers.values()];
+  gestureStart={distance:pointerDistance(),radius:cameraSpherical.radius,midpointX:(points[0].x+points[1].x)/2,midpointY:(points[0].y+points[1].y)/2,moved:true};
  }
 },{passive:false});
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -491,8 +492,16 @@ renderer.domElement.addEventListener('pointermove',e=>{
   cameraSpherical.phi-=dy*.006;
   syncCamera();
  }else if(activePointers.size>=2&&gestureStart){
+  const points=[...activePointers.values()].slice(0,2);
   const distance=pointerDistance();
   if(distance>0&&gestureStart.distance>0)cameraSpherical.radius=gestureStart.radius*gestureStart.distance/distance;
+  const midpointX=(points[0].x+points[1].x)/2,midpointY=(points[0].y+points[1].y)/2;
+  const dx=midpointX-(gestureStart.midpointX??midpointX),dy=midpointY-(gestureStart.midpointY??midpointY);
+  const worldPerPixel=2*cameraSpherical.radius*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/innerHeight;
+  const screenRight=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);screenRight.y=0;screenRight.normalize();
+  const screenUp=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);screenUp.y=0;screenUp.normalize();
+  controls.target.add(screenRight.multiplyScalar(-dx*worldPerPixel)).add(screenUp.multiplyScalar(dy*worldPerPixel));
+  gestureStart.midpointX=midpointX;gestureStart.midpointY=midpointY;
   syncCamera();
  }
 },{passive:false});
