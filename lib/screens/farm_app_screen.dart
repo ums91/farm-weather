@@ -322,7 +322,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final name = cropName.toLowerCase();
     if (name.contains('corn') || name.contains('maize')) return '🌽';
     if (name.contains('wheat')) return '🌾';
-    if (name.contains('radish')) return '🌱';
+    if (name.contains('radish')) return '🫜';
+    if (name.contains('beetroot')) return '🫜';
+    if (name.contains('cauliflower')) return '🥦';
+    if (name.contains('blueberry')) return '🫐';
+    if (name.contains('sunflower')) return '🌻';
+    if (name.contains('watermelon')) return '🍉';
     if (name.contains('cucumber')) return '🥒';
     if (name.contains('pea') || name.contains('green bean')) return '🫛';
     if (name.contains('spring onion')) return '🧅';
