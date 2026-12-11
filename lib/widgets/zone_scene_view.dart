@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 /// The scene itself lives in `web/zone_scene.html`. This widget sends it the current farm
 /// state and forwards taps, so the Flutter page keeps scrolling smoothly over the scene.
 class ZoneSceneView extends StatefulWidget {
-  const ZoneSceneView({super.key, required this.state, required this.onTap});
+  const ZoneSceneView({super.key, required this.state, this.onTap});
 
   final Map<String, dynamic> state;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   State<ZoneSceneView> createState() => _ZoneSceneViewState();

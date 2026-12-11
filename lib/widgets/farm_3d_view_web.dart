@@ -4,8 +4,10 @@ import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 
 class Farm3DView extends StatefulWidget {
-  const Farm3DView({super.key, this.height = 330, this.onZoneSelected, this.simulationJson});
+  const Farm3DView({super.key, this.height = 330, this.onZoneSelected, this.simulationJson, this.selectedZone, this.feedPulse = 0});
   final double height;
+  final String? selectedZone;
+  final int feedPulse;
   final ValueChanged<String>? onZoneSelected;
   final String? simulationJson;
   @override
@@ -22,6 +24,14 @@ class _Farm3DViewState extends State<Farm3DView> {
     final state = widget.simulationJson;
     if (state != null && _frame?.contentWindow != null) {
       _frame!.contentWindow!.postMessage('farm-state:$state', '*');
+    }
+    _sendFocus();
+  }
+
+  void _sendFocus() {
+    final zone = widget.selectedZone;
+    if (zone != null && _frame?.contentWindow != null) {
+      _frame!.contentWindow!.postMessage('farm-focus:$zone', '*');
     }
   }
 
@@ -57,6 +67,8 @@ class _Farm3DViewState extends State<Farm3DView> {
   void didUpdateWidget(covariant Farm3DView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.simulationJson != widget.simulationJson) _sendState();
+    if (oldWidget.selectedZone != widget.selectedZone) _sendFocus();
+    if (oldWidget.feedPulse != widget.feedPulse) _frame?.contentWindow?.postMessage('farm-feed:${widget.feedPulse}', '*');
   }
 
   @override
