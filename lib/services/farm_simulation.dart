@@ -58,11 +58,13 @@ class FarmOrder {
 
 String _farmDateKey([DateTime? date]) { final value = date ?? DateTime.now(); return '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}'; }
 
-List<FarmOrder> _generateFarmOrders(String dateKey, int cycle) {
+List<FarmOrder> _generateFarmOrders(String dateKey, int cycle, {int level = 1}) {
   const products = ['Tomatoes', 'Eggs', 'Corn', 'Cow Milk', 'Wheat', 'Goat Milk', 'Potatoes', 'Wool', 'Lettuce', 'Carrots', 'Radishes', 'Spinach', 'Spring Onions', 'Green Beans', 'Cucumbers', 'Peas', 'Beetroot', 'Bell Peppers', 'Broccoli', 'Cauliflower', 'Eggplant', 'Garlic', 'Sweet Potatoes', 'Pumpkins', 'Strawberries', 'Blueberries', 'Sunflowers', 'Watermelons'];
   const livestock = {'Eggs', 'Cow Milk', 'Goat Milk', 'Wool'};
+  const cropLevels = {'Beetroot': 4, 'Bell Peppers': 5, 'Broccoli': 6, 'Cauliflower': 7, 'Eggplant': 8, 'Garlic': 9, 'Sweet Potatoes': 10, 'Pumpkins': 11, 'Strawberries': 12, 'Blueberries': 13, 'Sunflowers': 14, 'Watermelons': 15};
+  final eligibleProducts = products.where((product) => !cropLevels.containsKey(product) || level >= cropLevels[product]!).toList();
   final seed = int.parse(dateKey.replaceAll('-', '')) + cycle * 7919;
-  final shuffled = List<String>.from(products)..shuffle(math.Random(seed));
+  final shuffled = List<String>.from(eligibleProducts)..shuffle(math.Random(seed));
   return List.generate(3, (index) {
     final product = shuffled[index];
     final isLivestock = livestock.contains(product);
@@ -83,7 +85,7 @@ class FarmSimulation {
         livestockInventory = livestockInventory ?? {},
         harvestedCropTypes = harvestedCropTypes ?? [],
         claimedAchievements = claimedAchievements ?? [],
-        orders = orders ?? _generateFarmOrders(orderBoardDate ?? _farmDateKey(), orderBoardCycle),
+        orders = orders ?? _generateFarmOrders(orderBoardDate ?? _farmDateKey(), orderBoardCycle, level: (experience ~/ 250) + 1),
         seeds = seeds ?? {'Lettuce': 2, 'Carrots': 2, 'Potatoes': 2, 'Tomatoes': 2, 'Corn': 2, 'Wheat': 2};
   String farmName;
   double gameHours, waterLitres, feedKg;
@@ -112,7 +114,7 @@ class FarmSimulation {
     if (orderBoardDate == today) return false;
     orderBoardDate = today;
     orderBoardCycle++;
-    orders = _generateFarmOrders(orderBoardDate, orderBoardCycle);
+    orders = _generateFarmOrders(orderBoardDate, orderBoardCycle, level: level);
     log('The community board has posted three new daily orders.');
     return true;
   }
