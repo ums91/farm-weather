@@ -6,17 +6,20 @@ void main() {
     test('orders persist, consume stock and award coins and XP', () {
       final farm = FarmSimulation();
       final firstOrder = farm.orders.first;
-      farm.inventory[firstOrder.product] = firstOrder.quantity;
+      final stock = firstOrder.livestock ? farm.livestockInventory : farm.inventory;
+      stock[firstOrder.product] = firstOrder.quantity;
       final coinsBefore = farm.coins;
       final xpBefore = farm.experience;
       final delivered = farm.deliverOrder(firstOrder.id);
       expect(delivered.delivered, isTrue);
       expect(farm.coins, coinsBefore + firstOrder.rewardCoins);
       expect(farm.experience, xpBefore + firstOrder.rewardXp);
-      expect(farm.inventory.containsKey(firstOrder.product), isFalse);
+      expect(stock.containsKey(firstOrder.product), isFalse);
       final restored = FarmSimulation.fromJson(farm.toJson());
       expect(restored.orders.first.delivered, isTrue);
       expect(restored.orderBoardCycle, 0);
+      expect(restored.totalOrdersDelivered, 1);
+      expect(restored.orderBoardDate, farm.orderBoardDate);
     });
 
     test('all three deliveries rotate to a fresh board', () {
@@ -35,6 +38,22 @@ void main() {
       final farm = FarmSimulation();
       expect(() => farm.deliverOrder(farm.orders.first.id), throwsException);
     });
+
+    test('daily board refreshes once per calendar date and persists its date', () {
+      final farm = FarmSimulation(orderBoardDate: '2026-12-10');
+      final before = farm.orders.map((order) => order.id).toSet();
+      expect(farm.refreshDailyOrders(now: DateTime(2026, 12, 11)), isTrue);
+      expect(farm.orderBoardDate, '2026-12-11');
+      expect(farm.orders, hasLength(3));
+      expect(farm.orders.every((order) => !order.delivered), isTrue);
+      expect(farm.refreshDailyOrders(now: DateTime(2026, 12, 11)), isFalse);
+      expect(farm.orders.map((order) => order.id).toSet().intersection(before), isEmpty);
+      final restored = FarmSimulation.fromJson(farm.toJson());
+      expect(restored.orderBoardDate, '2026-12-11');
+      expect(restored.orders.map((order) => order.id).toSet(), farm.orders.map((order) => order.id).toSet());
+    });
+
+
   });
 
   group('experience rewards', () {
@@ -85,6 +104,35 @@ void main() {
       expect(FarmSimulation.dailyBonusForStreak(5), 135);
       expect(FarmSimulation.dailyBonusForStreak(10), 210);
       expect(FarmSimulation.dailyBonusForStreak(20), 210);
+    });
+
+    test('high-level crops unlock progressively from levels 4 through 15', () {
+      final farm = FarmSimulation(coins: 10000);
+      expect(FarmSimulation.cropUnlockLevels.length, 12);
+      expect(farm.isCropUnlocked('Beetroot'), isFalse);
+      expect(() => farm.buySeedPack('Beetroot'), throwsException);
+      farm.experience = 750;
+      expect(farm.isCropUnlocked('Beetroot'), isTrue);
+      farm.buySeedPack('Beetroot');
+      farm.addCrop('Beetroot');
+      expect(farm.crops.last.daysToGrow, 16);
+      expect(farm.isCropUnlocked('Watermelons'), isFalse);
+      farm.experience = 3500;
+      expect(farm.isCropUnlocked('Watermelons'), isTrue);
+    });
+
+    test('new achievement ribbons unlock from harvest, level, orders and streaks', () {
+      final farm = FarmSimulation(
+        experience: 2250,
+        totalHarvests: 25,
+        harvestedCropTypes: List.generate(15, (i) => 'Crop $i'),
+        totalOrdersDelivered: 5,
+        dailyStreak: 7,
+      );
+      final rewards = farm.collectAchievementRewards();
+      final ids = rewards.map((reward) => reward.id).toSet();
+      expect(ids, containsAll(['harvest_25', 'crop_collector', 'crop_master', 'community_supplier_5', 'level_ten', 'daily_streak_7']));
+      expect(FarmSimulation.achievementRibbon('community_supplier_5'), 'Community Ribbon');
     });
 
     test('achievement rewards are one-time and award coins', () {
