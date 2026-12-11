@@ -383,7 +383,7 @@ class FarmSimulation {
     log('Community order completed: ${order.product} · +${order.rewardCoins} coins.');
     if (orders.every((candidate) => candidate.delivered)) {
       orderBoardCycle++;
-      orders = _generateFarmOrders(orderBoardDate, orderBoardCycle);
+      orders = _generateFarmOrders(orderBoardDate, orderBoardCycle, level: level);
       log('A new set of community orders has arrived.');
     }
     return order;
