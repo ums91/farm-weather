@@ -104,7 +104,7 @@ class FarmSimulation {
   int weeklyHarvestStart, weeklyOrdersStart, weeklySalesStart;
   List<String> claimedWeeklyChallenges;
   int get cropFieldCapacity => 6 + fieldExpansionLevel * 3;
-  double get feedStorageCapacity => 320 + siloLevel * 250;
+  double get feedStorageCapacity => 500 + siloLevel * 250;
   int get weeklyHarvests => (totalHarvests - weeklyHarvestStart).clamp(0, 1 << 30);
   int get weeklyOrders => (totalOrdersDelivered - weeklyOrdersStart).clamp(0, 1 << 30);
   int get weeklySales => (totalProduceSales + totalLivestockSales - weeklySalesStart).clamp(0, 1 << 30);
