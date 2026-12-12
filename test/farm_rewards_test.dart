@@ -56,6 +56,72 @@ void main() {
 
   });
 
+  group('advanced farm progression', () {
+    test('premium upgrades spend coins and persist their levels', () {
+      final farm = FarmSimulation(coins: 100000);
+      final before = farm.coins;
+      farm.buyUpgrade('Tractor Shed');
+      farm.buyUpgrade('Solar Pump');
+      farm.buyUpgrade('Grain Silo');
+      farm.buyUpgrade('Field Expansion');
+      expect(farm.tractorLevel, 1);
+      expect(farm.solarPumpLevel, 1);
+      expect(farm.siloLevel, 1);
+      expect(farm.fieldExpansionLevel, 1);
+      expect(farm.cropFieldCapacity, 9);
+      expect(farm.feedStorageCapacity, 750);
+      expect(farm.coins, lessThan(before));
+      final restored = FarmSimulation.fromJson(farm.toJson());
+      expect(restored.tractorLevel, 1);
+      expect(restored.solarPumpLevel, 1);
+      expect(restored.siloLevel, 1);
+      expect(restored.fieldExpansionLevel, 1);
+      expect(restored.cropFieldCapacity, 9);
+    });
+
+    test('field capacity blocks extra planting until expansion is purchased', () {
+      final farm = FarmSimulation(coins: 100000);
+      for (var i = 0; i < farm.cropFieldCapacity - farm.crops.length; i++) {
+        farm.seeds['Lettuce'] = (farm.seeds['Lettuce'] ?? 0) + 1;
+        farm.addCrop('Lettuce');
+      }
+      farm.seeds['Lettuce'] = 10;
+      expect(() => farm.addCrop('Lettuce'), throwsException);
+      farm.buyUpgrade('Field Expansion');
+      farm.addCrop('Lettuce');
+      expect(farm.crops.length, 7);
+    });
+
+    test('weekly contracts track progress, pay once and persist claims', () {
+      final farm = FarmSimulation(coins: 0);
+      farm.totalHarvests = 8;
+      farm.totalOrdersDelivered = 5;
+      farm.totalProduceSales = 6;
+      farm.totalLivestockSales = 4;
+      expect(farm.canClaimWeeklyChallenge('harvest'), isTrue);
+      expect(farm.canClaimWeeklyChallenge('orders'), isTrue);
+      expect(farm.canClaimWeeklyChallenge('sales'), isTrue);
+      final reward = farm.claimWeeklyChallenge('harvest');
+      expect(reward, 1800);
+      expect(farm.coins, 1800);
+      expect(farm.claimedWeeklyChallenges, contains('harvest'));
+      expect(() => farm.claimWeeklyChallenge('harvest'), throwsException);
+      final restored = FarmSimulation.fromJson(farm.toJson());
+      expect(restored.claimedWeeklyChallenges, contains('harvest'));
+      expect(restored.weeklyOrders, 5);
+    });
+
+    test('weekly contracts reset their baselines on a new week', () {
+      final farm = FarmSimulation(challengeWeekKey: '2026-12-07', totalHarvests: 12, totalOrdersDelivered: 9, totalProduceSales: 20);
+      farm.claimedWeeklyChallenges.add('harvest');
+      farm.refreshWeeklyChallenges(now: DateTime(2026, 12, 14));
+      expect(farm.weeklyHarvests, 0);
+      expect(farm.weeklyOrders, 0);
+      expect(farm.weeklySales, 0);
+      expect(farm.claimedWeeklyChallenges, isEmpty);
+    });
+  });
+
   group('experience rewards', () {
     test('planting, watering, feeding and selling award XP', () {
       final farm = FarmSimulation();
