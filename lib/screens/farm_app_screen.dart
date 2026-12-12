@@ -14,6 +14,11 @@ import '../widgets/farm_3d_view_web.dart';
 import '../widgets/weather_farm_animation.dart';
 import '../widgets/farm_ui.dart';
 import '../widgets/zone_scene_view.dart';
+import '../widgets/reward_burst.dart';
+import '../widgets/farm_guide.dart';
+import '../widgets/analytics_view.dart';
+import '../services/farm_fx.dart';
+import '../services/farm_history.dart';
 
 const forest = Color(0xFF174D35), green = Color(0xFF267247), ink = Color(0xFF26382E), muted = Color(0xFF879087), paper = Color(0xFFF5F1E8), card = Color(0xFFFFFEFA);
 
@@ -61,6 +66,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String? scenePreview;
   int _stagger = 0;
   int _feedPulse = 0;
+  int _lastCoins = -1;
+  int _lastLevel = -1;
+  FarmHistory history = FarmHistory();
   final store = FarmSimulationStore();
   final weatherService = WeatherService();
   FarmSimulation? farm;
@@ -86,6 +94,11 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ambient = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
     _initialize();
     _restoreWeatherCity();
+    FarmFx.init();
+    FarmHistory.load().then((loaded) {
+      if (mounted) setState(() => history = loaded);
+    });
+    Future<void>.delayed(const Duration(milliseconds: 1600), _maybeShowGuide);
     ticker = Timer.periodic(const Duration(seconds: 15), (_) => _advance());
   }
 
@@ -103,7 +116,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       return;
     }
     saved.lastTick ??= DateTime.now().toUtc();
-    final dailyOrdersRefreshed = saved.refreshDailyOrders();
     if (!mounted) return;
     setState(() { farm = saved; loading = false; });
     final storedExportDate = await store.lastExportedAt();
@@ -111,8 +123,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (mounted) setState(() {});
     if (store.recoveredBackup) {
       _toast('Recovered your farm from its automatic backup');
-    } else if (dailyOrdersRefreshed) {
-      _toast('Your community board has three new daily orders');
     }
     try {
       await store.save(saved);
@@ -253,7 +263,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       );
       if (confirm != true || !mounted) return;
       await store.importBackup(restored, farm!);
-      setState(() { farm = restored; tab = 0; });
+      setState(() { farm = restored; tab = 0; _lastCoins = -1; history = FarmHistory(); });
+      await FarmHistory.clear();
       _toast('Farm restored from backup · ${restored.farmName}');
     } catch (error) {
       _toast('Import failed: ${error.toString().replaceFirst('FormatException: ', '')}');
@@ -322,12 +333,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final name = cropName.toLowerCase();
     if (name.contains('corn') || name.contains('maize')) return '🌽';
     if (name.contains('wheat')) return '🌾';
-    if (name.contains('radish')) return '🫜';
-    if (name.contains('beetroot')) return '🫜';
-    if (name.contains('cauliflower')) return '🥦';
-    if (name.contains('blueberry')) return '🫐';
-    if (name.contains('sunflower')) return '🌻';
-    if (name.contains('watermelon')) return '🍉';
+    if (name.contains('radish')) return '🌱';
     if (name.contains('cucumber')) return '🥒';
     if (name.contains('pea') || name.contains('green bean')) return '🫛';
     if (name.contains('spring onion')) return '🧅';
@@ -557,6 +563,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (farm == null || !mounted) return;
     final dailyBonus = farm!.advance(temperature: weather?.temperature ?? 24, humidity: weather?.humidity ?? 55, raining: (weather?.rainfallMm ?? 0) >= 0.2);
     final achievements = farm!.collectAchievementRewards();
+    _checkRewards();
+    if (history.add(FarmSample.from(farm!))) unawaited(history.save());
     setState(() {});
     unawaited(store.save(farm!).catchError((_) {}));
     if (dailyBonus > 0) _toast('Farm day ${farm!.farmDay - 1} completed · +$dailyBonus daily bonus coins!');
@@ -595,7 +603,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ))),
     );
     _stagger = 0;
-    final pages = <Widget Function()>[_home, _farmPage, _livestockPage, _cropsPage, _marketPage, _profilePage];
+    final loadedFarm = farm;
+    if (loadedFarm != null && _lastCoins < 0) {
+      _lastCoins = loadedFarm.coins;
+      _lastLevel = loadedFarm.level;
+    }
+    if (loadedFarm != null && history.samples.isEmpty) history.add(FarmSample.from(loadedFarm));
+    final pages = <Widget Function()>[_home, _farmPage, _livestockPage, _cropsPage, _marketPage, _statsPage, _profilePage];
     return Scaffold(
       backgroundColor: paper,
       extendBody: false,
@@ -738,7 +752,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Widget _homeAchievementRow() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _section('Milestones & rewards', trailing: TextButton(onPressed: () => setState(() => tab = 5), child: Text('${farm!.claimedAchievements.length}/${FarmSimulation.achievementCatalog.length} · View all'))),
+    _section('Milestones & rewards', trailing: TextButton(onPressed: () => setState(() => tab = 6), child: Text('${farm!.claimedAchievements.length}/${FarmSimulation.achievementCatalog.length} · View all'))),
     const SizedBox(height: 8),
     SizedBox(height: 82, child: ListView(
       scrollDirection: Axis.horizontal,
@@ -750,12 +764,12 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(13), border: Border.all(color: claimed ? const Color(0xFFC9DEC8) : const Color(0xFFE9EDE4))),
           child: Row(children: [
-            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.military_tech_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 17)),
+            Container(width: 30, height: 30, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(10)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 16)),
             const SizedBox(width: 7),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(achievement.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
-              Text(claimed ? FarmSimulation.achievementRibbon(achievement.id) : '+${achievement.coins} coins', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: claimed ? green : const Color(0xFFB47A24), fontSize: 9.5, fontWeight: FontWeight.w800)),
+              Text(claimed ? 'Unlocked' : '+${achievement.coins} coins', style: TextStyle(color: claimed ? green : const Color(0xFFB47A24), fontSize: 10.5, fontWeight: FontWeight.w800)),
             ])),
           ]),
         );
@@ -878,7 +892,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           const SizedBox(height: 6),
           Text(_conditionSummary(_liveSceneKey()), style: const TextStyle(color: ink, fontSize: 13.5, height: 1.4, fontWeight: FontWeight.w500)),
         ])),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
+        rise(_todayPlan()),
+        const SizedBox(height: 22),
         rise(_section("Today's conditions", trailing: LivePill(
           label: w != null ? 'Live' : (weatherLoading ? 'Loading' : 'Offline'),
           color: w != null ? FarmPalette.green : loadingColor,
@@ -962,6 +978,198 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ]),
     );
   }
+
+  // ---------------------------------------------------------------------
+  // Rewards, guide and the Today's plan checklist
+  // ---------------------------------------------------------------------
+  void _checkRewards() {
+    final f = farm;
+    if (f == null || !mounted) return;
+    if (_lastCoins < 0) {
+      _lastCoins = f.coins;
+      _lastLevel = f.level;
+      return;
+    }
+    final gain = f.coins - _lastCoins;
+    final leveledUp = f.level > _lastLevel;
+    _lastCoins = f.coins;
+    _lastLevel = f.level;
+    if (leveledUp) {
+      FarmFx.play('level');
+      RewardBurst.show(context, level: f.level, pieces: 120);
+    } else if (gain > 0) {
+      FarmFx.play('coin');
+      RewardBurst.show(context, label: '+$gain coins', pieces: gain >= 100 ? 90 : 48);
+    }
+  }
+
+  Future<void> _maybeShowGuide([int attempt = 0]) async {
+    if (!mounted) return;
+    if (farm == null) {
+      if (attempt < 6) Future<void>.delayed(const Duration(seconds: 1), () => _maybeShowGuide(attempt + 1));
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('guide_seen_v1') == true) return;
+      await prefs.setBool('guide_seen_v1', true);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    await showFarmGuide(context);
+  }
+
+  Future<void> _showGuide() async {
+    if (!mounted) return;
+    await showFarmGuide(context);
+  }
+
+  Future<void> _waterCropNow(FarmCrop crop) async {
+    final perMoisture = 35.0 - farm!.irrigationLevel * 5;
+    final needed = ((80 - crop.moisture) * perMoisture).clamp(5.0, 900.0).toDouble();
+    final litres = math.min(needed, farm!.waterLitres);
+    if (litres < 1) { _toast('The water tank is empty. Buy water in the Market.'); return; }
+    try {
+      setState(() { farm!.water(crop, litres); wateringField = crop.field; });
+      FarmFx.play('water');
+      await _save();
+      _toast('${crop.field} watered · ${litres.round()} L used · +5 XP');
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (mounted) setState(() => wateringField = null);
+    } catch (e) { _toast(e.toString()); }
+  }
+
+  Future<void> _waterThirstyAnimalsNow() async {
+    final f = farm!;
+    final thirsty = f.animals.where((a) => a.hydration < 40).toList();
+    if (thirsty.isEmpty) return;
+    var watered = 0;
+    try {
+      for (final type in thirsty.map((a) => a.type).toSet()) {
+        final lowest = thirsty.where((a) => a.type == type).map((a) => a.hydration).reduce(math.min);
+        final factor = type == 'Chicken' ? 400.0 : type == 'Cow' ? 22.0 : 70.0;
+        final perAnimal = ((100 - lowest) / factor).clamp(.05, 6.0).toDouble();
+        final herd = f.animals.where((a) => a.type == type).length;
+        if (perAnimal * herd > f.waterLitres) { _toast('Not enough water in the tank for every herd. Buy water in the Market.'); break; }
+        setState(() => f.waterHerd(type, perAnimal));
+        watered += herd;
+      }
+      if (watered > 0) {
+        FarmFx.play('water');
+        await _save();
+        _toast('$watered animals watered · +XP');
+      }
+    } catch (e) { _toast(e.toString()); }
+  }
+
+  List<_PlanTask> _planTasks() {
+    final f = farm!;
+    final w = weather;
+    final tasks = <_PlanTask>[];
+    for (final c in f.crops.where((c) => c.progress >= 100).take(3)) {
+      tasks.add(_PlanTask('harvest-${c.field}-${c.name}', Icons.agriculture_rounded, const Color(0xFFD9962B), 'Harvest ${c.name}', '${c.field} is ready', 'Harvest', () => _harvest(c)));
+    }
+    final rainLikely = (w?.precipitationProbability ?? 0) >= 60 || (w?.rainfallMm ?? 0) > .2;
+    final dry = f.crops.where((c) => c.progress < 100 && c.moisture < 40).toList();
+    for (final c in dry.take(3)) {
+      tasks.add(_PlanTask('water-${c.field}-${c.name}', Icons.water_drop_rounded, FarmPalette.sky, 'Water ${c.name}', '${c.field} · soil ${c.moisture.round()}%${rainLikely ? ' · rain is likely' : ''}', 'Water', () => _waterCropNow(c)));
+    }
+    final hungry = f.animals.where((a) => a.hunger < 40).length;
+    if (hungry > 0) {
+      tasks.add(_PlanTask('feed-animals', Icons.restaurant_rounded, const Color(0xFFB07A24), 'Feed $hungry hungry animal${hungry == 1 ? '' : 's'}', 'Feed store: ${f.feedKg.toStringAsFixed(0)} kg', 'Feed', _feedAllNow));
+    }
+    final thirsty = f.animals.where((a) => a.hydration < 40).length;
+    if (thirsty > 0) {
+      tasks.add(_PlanTask('water-animals', Icons.opacity_rounded, FarmPalette.sky, '$thirsty thirsty animal${thirsty == 1 ? '' : 's'}', 'Water tank: ${f.waterLitres.round()} L', 'Water', _waterThirstyAnimalsNow));
+    }
+    if (f.crops.isEmpty) {
+      tasks.add(_PlanTask('plant', Icons.eco, FarmPalette.green, 'Plant your first crop', 'Empty fields earn nothing', 'Plant', () => _addCrop()));
+    }
+    if (rainLikely && dry.isEmpty && f.crops.isNotEmpty) {
+      tasks.add(_PlanTask('rain-info', Icons.umbrella_rounded, FarmPalette.sky, 'Rain is on the way', 'You can skip watering today', null, null));
+    }
+    if (f.feedKg < 60) {
+      tasks.add(_PlanTask('feed-low', Icons.inventory_2_outlined, const Color(0xFFC0503A), 'Feed store is low', '${f.feedKg.toStringAsFixed(0)} kg left', 'Market', () => setState(() => tab = 4)));
+    }
+    if (f.waterLitres < 1500) {
+      tasks.add(_PlanTask('water-low', Icons.water, const Color(0xFFC0503A), 'Water tank is low', '${f.waterLitres.round()} L left', 'Market', () => setState(() => tab = 4)));
+    }
+    return tasks;
+  }
+
+  Widget _planRow(_PlanTask task) => Padding(
+        key: ValueKey(task.id),
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: task.color.withValues(alpha: .15), borderRadius: BorderRadius.circular(13)),
+            child: Icon(task.icon, color: task.color, size: 20),
+          ),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(task.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 13.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 1),
+            Text(task.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ])),
+          if (task.action != null && task.onTap != null) ...[
+            const SizedBox(width: 8),
+            Pressable(
+              onTap: task.onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: forest,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [BoxShadow(color: forest.withValues(alpha: .22), blurRadius: 8, offset: const Offset(0, 3))],
+                ),
+                child: Text(task.action!, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ],
+        ]),
+      );
+
+  Widget _todayPlan() {
+    final tasks = _planTasks();
+    final actionable = tasks.where((t) => t.onTap != null).length;
+    return FarmCard(
+      padding: 16,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: FarmPalette.mint, borderRadius: BorderRadius.circular(12)),
+            child: Icon(tasks.isEmpty ? Icons.task_alt_rounded : Icons.checklist_rounded, color: green, size: 20),
+          ),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text("Today's plan", style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
+            Text(
+              tasks.isEmpty ? 'All caught up' : actionable == 0 ? 'Nothing urgent' : '$actionable thing${actionable == 1 ? '' : 's'} need${actionable == 1 ? 's' : ''} you',
+              style: const TextStyle(color: muted, fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ])),
+        ]),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: tasks.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Crops are watered, animals are fed and nothing is ready yet. Check back as the farm clock moves on.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+                )
+              : Column(children: [for (final task in tasks) _planRow(task)]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _statsPage() => _scroll(AnalyticsView(farm: farm!, samples: history.samples));
 
   String _compass(int degrees) {
     const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -1052,9 +1260,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Community order board', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 13)),
           SizedBox(height: 2),
-          Text('Fresh random orders every day · complete all 3 for another round', style: TextStyle(color: muted, fontSize: 10.5)), 
+          Text('Supply local shops and earn bonus rewards', style: TextStyle(color: muted, fontSize: 11)),
         ])),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(20)), child: Text('DAILY · ROUND ${farm!.orderBoardCycle + 1}', style: const TextStyle(color: forest, fontSize: 9.5, fontWeight: FontWeight.w900))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(20)), child: Text('ROUND ${farm!.orderBoardCycle + 1}', style: const TextStyle(color: forest, fontSize: 10.5, fontWeight: FontWeight.w900))),
       ]),
       const SizedBox(height: 12),
       ...activeOrders.map((order) {
@@ -1496,6 +1704,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final kg = math.min(((100 - animal.hunger) / 2).clamp(.2, 3.0).toDouble(), farm!.feedKg);
     try {
       setState(() { farm!.feedAnimal(animal, kg); _feedPulse++; });
+      FarmFx.play('feed');
       await _save();
       _toast('${animal.name} was fed · +3 XP');
     } catch (e) { _toast(e.toString()); }
@@ -1520,6 +1729,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         for (final entry in need.entries) { f.feed(entry.key, entry.value * scale); }
         _feedPulse++;
       });
+      FarmFx.play('feed');
       await _save();
       _toast(scale < 1 ? 'Fed with the last of the store. Buy more feed in the Market.' : 'All animals fed · +${need.length * 3} XP');
     } catch (e) { _toast(e.toString()); }
@@ -2059,7 +2269,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     const SizedBox(height: 14),
     _section(livestockFilter == 'All' ? 'Your animals' : 'Your ${livestockFilter.toLowerCase()}s'),
     const SizedBox(height: 8),
-    if (farm!.animals.where((a) => livestockFilter == 'All' || a.type == livestockFilter).isEmpty)
+    if (farm!.animals.isEmpty)
+      EmptyState(emoji: '🐄', title: 'No animals yet', message: 'Raise your first animal and keep it fed and watered to earn XP.', actionLabel: 'Raise an animal', onAction: _addAnimal)
+    else if (farm!.animals.where((a) => livestockFilter == 'All' || a.type == livestockFilter).isEmpty)
       _cardBox(child: Column(children: [
         const Text('🌱', style: TextStyle(fontSize: 30)),
         const SizedBox(height: 5),
@@ -2281,7 +2493,9 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     Wrap(spacing: 8, runSpacing: 8, children: ['All', 'Growing', 'Ready'].map((filter) => SoftChip(label: filter, active: cropFilter == filter, onTap: () => setState(() => cropFilter = filter))).toList()),
     const SizedBox(height:8),
     if (farm!.crops.where((c) => cropFilter == 'All' || (cropFilter == 'Ready' ? c.progress >= 100 : c.progress < 100)).isEmpty)
-      _cardBox(child: Text(cropFilter == 'Ready' ? 'No crops are ready to harvest yet.' : cropFilter == 'Growing' ? 'No crops are currently growing.' : 'No crops planted yet. Add a crop to get started.', style: const TextStyle(color: muted, fontSize: 11.5)))
+      farm!.crops.isEmpty
+          ? EmptyState(emoji: '🌱', title: 'No crops planted yet', message: 'Plant seeds in an empty field and watch them grow. Water them to keep them thriving.', actionLabel: 'Plant a crop', onAction: () => _addCrop())
+          : _cardBox(child: Text(cropFilter == 'Ready' ? 'No crops are ready to harvest yet.' : 'No crops are currently growing.', style: const TextStyle(color: muted, fontSize: 11.5)))
     else
       ...farm!.crops.where((c) => cropFilter == 'All' || (cropFilter == 'Ready' ? c.progress >= 100 : c.progress < 100)).toList().asMap().entries.map((e) => RiseIn(key: ValueKey('crop-$cropFilter-${e.key}'), index: e.key, dy: 14, child: _cropTile(e.value))),
     const SizedBox(height:12),_section('Activity log'),
@@ -2294,18 +2508,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _buyMarketFeed() async { try { farm!.buyFeed(); await _save(); _toast('Bought 50 kg of animal feed'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyMarketWater() async { try { farm!.buyWater(); await _save(); _toast('Water reserve topped up'); } catch(e) { _toast(e.toString()); } }
   Future<void> _buyFarmUpgrade(String upgrade) async { try { farm!.buyUpgrade(upgrade); await _save(); _toast('$upgrade upgraded successfully'); } catch(e) { _toast(e.toString()); } }
-  Future<void> _claimWeeklyContract(String id) async { try { final reward = farm!.claimWeeklyChallenge(id); await _save(); setState(() {}); _toast('Weekly contract complete · +$reward coins'); } catch(e) { _toast(e.toString()); } }
-
-  Widget _weeklyContracts() => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFF1F5EC), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDCE7D5))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [const Icon(Icons.flag_circle_rounded, color: forest, size: 21), const SizedBox(width: 8), const Expanded(child: Text('Weekly farm contracts', style: TextStyle(color: forest, fontWeight: FontWeight.w900, fontSize: 15))), Text('RESETS MONDAY', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w900))]),
-    const SizedBox(height: 5), const Text('Take on tougher goals for major coin and XP rewards.', style: TextStyle(color: muted, fontSize: 11)), const SizedBox(height: 10),
-    ...FarmSimulation.weeklyChallengeCatalog.map((challenge) { final progress = farm!.weeklyChallengeProgress(challenge.id); final done = progress >= challenge.target; final claimed = farm!.claimedWeeklyChallenges.contains(challenge.id); return Container(margin: const EdgeInsets.only(top: 7), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Expanded(child: Text(challenge.title, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900))), Text('+${challenge.reward} coins', style: const TextStyle(color: forest, fontSize: 10.5, fontWeight: FontWeight.w900))]),
-      const SizedBox(height: 3), Text(challenge.description, style: const TextStyle(color: muted, fontSize: 10.5)), const SizedBox(height: 7),
-      ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: (progress / challenge.target).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: const Color(0xFFE8EDE5), color: done ? green : const Color(0xFFB58A3B))), const SizedBox(height: 6),
-      Row(children: [Expanded(child: Text('$progress / ${challenge.target}', style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w800))), if(claimed) const Text('CLAIMED', style: TextStyle(color: green, fontSize: 9.5, fontWeight: FontWeight.w900)) else if(done) TextButton(onPressed: () => _claimWeeklyContract(challenge.id), child: const Text('Claim reward')) else const Text('IN PROGRESS', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w900))]),
-    ])); }),
-  ]));
 
   Widget _marketItem({required IconData icon, required String title, required String subtitle, required String price, required VoidCallback onBuy, Widget? thumbnail, bool enabled = true}) => RiseIn(
     index: _stagger++,
@@ -2345,16 +2547,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ])),
       Text('LEVEL ${farm!.level}',style: const TextStyle(color: Colors.white,fontWeight: FontWeight.w900,fontSize: 12.5)),
     ])),
-    const SizedBox(height: 14),
-    _weeklyContracts(),
     const SizedBox(height: 16),
     _section('Seeds & crops'),
     const SizedBox(height: 7),
-    ...FarmSimulation.seedPrices.entries.map((entry) {
-      final unlocked = farm!.isCropUnlocked(entry.key);
-      final requiredLevel = FarmSimulation.cropRequiredLevel(entry.key);
-      return _marketItem(icon: Icons.grass, title: entry.key, subtitle: unlocked ? '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0} · ${FarmSimulation.cropGrowDays[entry.key]} farm days' : 'Unlocks at farm level $requiredLevel', price: unlocked ? '${entry.value} coins' : 'LEVEL $requiredLevel', onBuy: () => _buySeed(entry.key), thumbnail: _cropArtwork(entry.key, size: 54), enabled: unlocked && farm!.coins >= entry.value);
-    }),
+    ...FarmSimulation.seedPrices.entries.map((entry) => _marketItem(icon: Icons.grass,title: entry.key,subtitle: '5 seeds · In stock: ${farm!.seeds[entry.key] ?? 0}',price: '${entry.value} coins',onBuy: () => _buySeed(entry.key),thumbnail: _cropArtwork(entry.key, size: 54),enabled: farm!.coins >= entry.value)),
     const SizedBox(height: 10),
     _section('Livestock'),
     const SizedBox(height: 7),
@@ -2370,12 +2566,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _marketItem(icon: Icons.water,title: 'Irrigation system · Lv ${farm!.irrigationLevel}/3',subtitle: 'Each level makes watering more effective',price: farm!.irrigationLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Irrigation')} coins',onBuy: () => _buyFarmUpgrade('Irrigation'),thumbnail: const Center(child: Icon(Icons.water, color: Color(0xFF398FC5), size: 29)),enabled: farm!.irrigationLevel < 3 && farm!.coins >= farm!.upgradeCost('Irrigation')),
     _marketItem(icon: Icons.warehouse,title: 'Greenhouse · Lv ${farm!.greenhouseLevel}/3',subtitle: 'Each level increases crop growth speed by 8%',price: farm!.greenhouseLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Greenhouse')} coins',onBuy: () => _buyFarmUpgrade('Greenhouse'),thumbnail: const Center(child: Icon(Icons.warehouse_outlined, color: green, size: 29)),enabled: farm!.greenhouseLevel < 3 && farm!.coins >= farm!.upgradeCost('Greenhouse')),
     _marketItem(icon: Icons.home_work_outlined,title: 'Barn · Lv ${farm!.barnLevel}/3',subtitle: 'Each level slows animal hunger loss by 6%',price: farm!.barnLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Barn')} coins',onBuy: () => _buyFarmUpgrade('Barn'),thumbnail: const Center(child: Icon(Icons.home_work_outlined, color: green, size: 29)),enabled: farm!.barnLevel < 3 && farm!.coins >= farm!.upgradeCost('Barn')),
-    _marketItem(icon: Icons.agriculture_rounded,title: 'Tractor Shed · Lv ${farm!.tractorLevel}/3',subtitle: 'Machinery increases crop growth speed by 7% per level',price: farm!.tractorLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Tractor Shed')} coins',onBuy: () => _buyFarmUpgrade('Tractor Shed'),thumbnail: const Center(child: Icon(Icons.agriculture_rounded, color: Color(0xFFB88735), size: 29)),enabled: farm!.tractorLevel < 3 && farm!.coins >= farm!.upgradeCost('Tractor Shed')),
-    _marketItem(icon: Icons.solar_power_rounded,title: 'Solar Pump · Lv ${farm!.solarPumpLevel}/3',subtitle: 'Reduces soil moisture loss by 10% per level',price: farm!.solarPumpLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Solar Pump')} coins',onBuy: () => _buyFarmUpgrade('Solar Pump'),thumbnail: const Center(child: Icon(Icons.solar_power_rounded, color: Color(0xFFD5A23C), size: 29)),enabled: farm!.solarPumpLevel < 3 && farm!.coins >= farm!.upgradeCost('Solar Pump')),
-    _marketItem(icon: Icons.warehouse_rounded,title: 'Grain Silo · Lv ${farm!.siloLevel}/3',subtitle: 'Expand animal-feed storage by 250 kg per level',price: farm!.siloLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Grain Silo')} coins',onBuy: () => _buyFarmUpgrade('Grain Silo'),thumbnail: const Center(child: Icon(Icons.warehouse_rounded, color: Color(0xFF9B8058), size: 29)),enabled: farm!.siloLevel < 3 && farm!.coins >= farm!.upgradeCost('Grain Silo')),
-    _marketItem(icon: Icons.landscape_rounded,title: 'Field Expansion · Lv ${farm!.fieldExpansionLevel}/3',subtitle: 'Unlock 3 additional crop plots per level · Capacity ${farm!.cropFieldCapacity}',price: farm!.fieldExpansionLevel >= 3 ? 'MAX' : '${farm!.upgradeCost('Field Expansion')} coins',onBuy: () => _buyFarmUpgrade('Field Expansion'),thumbnail: const Center(child: Icon(Icons.landscape_rounded, color: green, size: 29)),enabled: farm!.fieldExpansionLevel < 3 && farm!.coins >= farm!.upgradeCost('Field Expansion')),
     const SizedBox(height: 10),
-    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; advanced machinery, renewable energy, storage and land expansion permanently improve your farm simulation. Crop, livestock and equipment use the same illustrated thumbnail style throughout the app.',style: TextStyle(color: forest,fontSize: 11.5,fontWeight: FontWeight.w600))),
+    Container(padding: const EdgeInsets.all(12),decoration: BoxDecoration(color: const Color(0xFFEAF1E7),borderRadius: BorderRadius.circular(14)),child: const Text('Market purchases are saved with your farm. Seeds are consumed when planting; equipment upgrades permanently improve your farm simulation. Crop, livestock and equipment use the same illustrated thumbnail style throughout the app.',style: TextStyle(color: forest,fontSize: 11.5,fontWeight: FontWeight.w600))),
   ]));
 
   Widget _activityTile(String entry) {
@@ -2428,6 +2620,36 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     ])),
 
     const SizedBox(height:15),_section('Simulation settings'),
+    const SizedBox(height:15),_section('Sound & feel'),
+    const SizedBox(height:8),
+    _cardBox(child: Column(children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: FarmFx.sound,
+        onChanged: (value) { setState(() {}); FarmFx.setSound(value).then((_) { if (value) FarmFx.play('tap'); }); },
+        secondary: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.volume_up_rounded, color: forest)),
+        title: const Text('Sound effects', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+        subtitle: const Text('Water, feed, harvest and coin sounds', style: TextStyle(fontSize: 11.5, color: muted)),
+      ),
+      const Divider(height: 1),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: FarmFx.haptics,
+        onChanged: (value) { setState(() {}); FarmFx.setHaptics(value).then((_) { if (value) FarmFx.play('tap'); }); },
+        secondary: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.vibration_rounded, color: forest)),
+        title: const Text('Haptic feedback', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+        subtitle: const Text('Short vibrations on supported phones', style: TextStyle(fontSize: 11.5, color: muted)),
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.school_rounded, color: forest)),
+        title: const Text('Show farm guide', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+        subtitle: const Text('Replay the quick tour', style: TextStyle(fontSize: 11.5, color: muted)),
+        trailing: const Icon(Icons.chevron_right, color: muted),
+        onTap: _showGuide,
+      ),
+    ])),
     const SizedBox(height:15),_section('Settings & Data'),
     _cardBox(child: Column(children: [
       ListTile(
@@ -2472,8 +2694,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
         Container(width: 34, height: 34, decoration: BoxDecoration(color: claimed ? const Color(0xFFE5F1E3) : const Color(0xFFF0F0E9), borderRadius: BorderRadius.circular(11)), child: Icon(claimed ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: claimed ? forest : muted, size: 18)),
         const SizedBox(width:9),
-        Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(achievement.title,style:const TextStyle(color:ink,fontSize: 11.5,fontWeight:FontWeight.w900)),Text(achievement.description,style:const TextStyle(color:muted,fontSize: 10.5)),
-        if (claimed) Padding(padding: const EdgeInsets.only(top: 3), child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFE5F1E3), borderRadius: BorderRadius.circular(8)), child: Text('🏅 ${FarmSimulation.achievementRibbon(achievement.id).toUpperCase()}', style: const TextStyle(color: forest, fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: .3))))])),
+        Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(achievement.title,style:const TextStyle(color:ink,fontSize: 11.5,fontWeight:FontWeight.w900)),Text(achievement.description,style:const TextStyle(color:muted,fontSize: 10.5))])),
         Text(claimed ? 'CLAIMED' : '+${achievement.coins}',style:TextStyle(color:claimed?green:const Color(0xFFB47A24),fontSize: 11,fontWeight:FontWeight.w900)),
       ]));
     }).toList())),
@@ -2484,13 +2705,17 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
         child: FarmNavBar(
           index: tab,
-          onTap: (i) => setState(() => tab = i),
+          onTap: (i) {
+            FarmFx.play('tab');
+            setState(() => tab = i);
+          },
           items: const [
             NavItem(Icons.home_rounded, 'Home'),
             NavItem(Icons.grid_view_rounded, 'Farm'),
             NavItem(Icons.pets_rounded, 'Animals'),
             NavItem(Icons.agriculture_rounded, 'Crops'),
             NavItem(Icons.storefront_rounded, 'Market'),
+            NavItem(Icons.insights_rounded, 'Stats'),
             NavItem(Icons.person_outline_rounded, 'Profile'),
           ],
         ),
@@ -2499,7 +2724,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Future<void> _waterCrop(FarmCrop crop) async {
     double litres=350;
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:Text('Water ${crop.field}'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Soil moisture: ${crop.moisture.round()}%'),const SizedBox(height:12),Text('${litres.round()} litres'),Slider(value:litres,min:100,max:1200,divisions:22,label:'${litres.round()} L',onChanged:(v)=>setDialog(()=>litres=v)),Text('Tank remaining: ${farm!.waterLitres.round()} L')]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Start watering'))])));
-    if(ok==true){try{farm!.water(crop,litres);if(mounted)setState(()=>wateringField=crop.field);await _save();_toast('Watering completed · +5 XP');await Future.delayed(const Duration(seconds:3));if(mounted)setState(()=>wateringField=null);}catch(e){_toast(e.toString());}}
+    if(ok==true){try{farm!.water(crop,litres);FarmFx.play('water');if(mounted)setState(()=>wateringField=crop.field);await _save();_toast('Watering completed · +5 XP');await Future.delayed(const Duration(seconds:3));if(mounted)setState(()=>wateringField=null);}catch(e){_toast(e.toString());}}
   }
   void _waterFirstCrop() { if(farm!.crops.isEmpty){_toast('Plant a crop first');return;} _waterSpecific(farm!.crops.first); }
   Future<void> _waterSpecific(FarmCrop crop)=>_waterCrop(crop);
@@ -2511,6 +2736,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     if (litres < .05) { _toast('The water tank is empty. Buy water in the Market.'); return; }
     try {
       setState(() => farm!.waterAnimal(animal, litres));
+      FarmFx.play('water');
       await _save();
       _toast('${animal.name} watered · +3 XP');
     } catch (e) { _toast(e.toString()); }
@@ -2519,7 +2745,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final count = farm!.animals.where((a) => a.type == type).length;
     if (count == 0) { _toast('No $type animals on your farm yet.'); return; }
     final litres = type == 'Cow' ? 3.0 : type == 'Chicken' ? .25 : 1.0;
-    try { farm!.waterHerd(type, litres); await _save(); _toast('$count $type animals watered · +3 XP'); } catch (e) { _toast(e.toString()); }
+    try { farm!.waterHerd(type, litres); FarmFx.play('water'); await _save(); _toast('$count $type animals watered · +3 XP'); } catch (e) { _toast(e.toString()); }
   }
 
   Future<void> _feedAnimals(String type) async {
@@ -2531,6 +2757,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     final kg = math.min(((100 - lowest) / 2).clamp(.2, 20.0).toDouble(), farm!.feedKg);
     try {
       setState(() { farm!.feed(type, kg); _feedPulse++; });
+      FarmFx.play('feed');
       await _save();
       _toast('$type herd fed · +3 XP');
     } catch (e) { _toast(e.toString()); }
@@ -2635,24 +2862,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       final reward = farm!.harvest(crop);
       await _save();
       if (!mounted) return;
-      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-        title: const Row(children: [Icon(Icons.agriculture, color: green), SizedBox(width: 8), Text('Harvest complete')]),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${reward.crop} harvested successfully', style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFEAF2E5), borderRadius: BorderRadius.circular(14)), child: Column(children: [
-            Text('${reward.quantityKg.toStringAsFixed(1)} kg', style: const TextStyle(color: forest, fontSize: 26, fontWeight: FontWeight.w900)),
-            const Text('Added to produce inventory', style: TextStyle(color: muted, fontSize: 11.5)),
-            const SizedBox(height: 8),
-            Text('+ ${reward.xp} XP', style: const TextStyle(color: green, fontWeight: FontWeight.w900)),
-          ])),
-          const SizedBox(height: 10),
-          Text('Farm level ${farm!.level} · ${farm!.experience} XP total', style: const TextStyle(color: muted, fontSize: 12.5)),
-          const Text('Your field is now clear and ready for replanting.', style: TextStyle(color: muted, fontSize: 12.5)),
-        ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Continue'))],
-      ));
-      if (mounted) setState(() {});
+      FarmFx.play('harvest');
+      RewardBurst.show(context, label: '+${reward.quantityKg.toStringAsFixed(1)} kg · +${reward.xp} XP', pieces: 80);
+      _toast('${reward.crop} harvested · added to your produce inventory');
+      setState(() {});
     } catch (e) { _toast(e.toString()); }
   }
 
@@ -2663,9 +2876,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       _toast('Sold ${quantity.toStringAsFixed(1)} kg of $crop · +$earned coins · +5 XP');
     } catch (e) { _toast(e.toString()); }
   }
-  Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState(()=>farm=fresh);await store.save(fresh);setState(()=>tab=0);}}
+  Future<void> _resetFarm() async {final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start a new farm?'),content:const Text('This permanently resets your local simulation progress.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep farm')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset farm'))]));if(ok==true){await store.reset();final fresh=FarmSimulation()..lastTick=DateTime.now().toUtc();setState((){farm=fresh;_lastCoins=-1;history=FarmHistory();});await FarmHistory.clear();await store.save(fresh);setState(()=>tab=0);}}
   Future<void> _save() async {
     final rewards = farm!.collectAchievementRewards();
+    _checkRewards();
     if (mounted) setState(() {});
     // Persist in the background so market actions never wait for storage I/O.
     unawaited(store.save(farm!).catchError((_) {}));
@@ -2676,6 +2890,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   void _toast(String text) {
     if (!mounted) return;
+    final lower = text.toLowerCase();
+    if (lower.startsWith('not enough') || lower.contains('is empty')) FarmFx.play('error');
     quickNoticeTimer?.cancel();
     setState(() => quickNotice = text);
     quickNoticeTimer = Timer(const Duration(seconds: 3), () {
@@ -3218,4 +3434,16 @@ class _FarmMapPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant _FarmMapPainter old)=>old.selected!=selected||old.phase!=phase;
+}
+
+class _PlanTask {
+  const _PlanTask(this.id, this.icon, this.color, this.title, this.subtitle, this.action, this.onTap);
+
+  final String id;
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final String? action;
+  final VoidCallback? onTap;
 }

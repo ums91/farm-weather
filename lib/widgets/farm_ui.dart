@@ -1055,10 +1055,10 @@ class FarmNavBar extends StatelessWidget {
                         duration: const Duration(milliseconds: 220),
                         style: TextStyle(
                           color: i == index ? FarmPalette.forest : FarmPalette.muted,
-                          fontSize: 10.5,
+                          fontSize: items.length > 6 ? 10 : 10.5,
                           fontWeight: i == index ? FontWeight.w900 : FontWeight.w600,
                         ),
-                        child: Text(items[i].label),
+                        child: Text(items[i].label, maxLines: 1, softWrap: false, overflow: TextOverflow.clip),
                       ),
                     ]),
                   ),
@@ -1401,5 +1401,63 @@ class BuyButton extends StatelessWidget {
             Text(label, style: TextStyle(color: enabled ? Colors.white : const Color(0xFF8A9088), fontSize: 12, fontWeight: FontWeight.w900)),
           ]),
         ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+// Empty states
+// ---------------------------------------------------------------------------
+
+/// Friendly placeholder with a gently floating emoji and an optional call to action.
+class EmptyState extends StatefulWidget {
+  const EmptyState({super.key, required this.emoji, required this.title, required this.message, this.actionLabel, this.onAction});
+
+  final String emoji;
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  State<EmptyState> createState() => _EmptyStateState();
+}
+
+class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FarmCard(
+        padding: 22,
+        child: Column(children: [
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, -6 * Curves.easeInOut.transform(_controller.value)),
+              child: child,
+            ),
+            child: Container(
+              width: 76,
+              height: 76,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: FarmPalette.mint),
+              child: Text(widget.emoji, style: const TextStyle(fontSize: 38)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(color: FarmPalette.ink, fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          Text(widget.message, textAlign: TextAlign.center, style: const TextStyle(color: FarmPalette.muted, fontSize: 12.5, height: 1.4)),
+          if (widget.actionLabel != null && widget.onAction != null) ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: widget.onAction, icon: const Icon(Icons.add_rounded, size: 18), label: Text(widget.actionLabel!)),
+          ],
+        ]),
       );
 }

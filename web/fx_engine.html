@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Farm sound and haptics</title></head>
+<body>
+<script>
+/* Tiny synthesised sound set plus vibration patterns for FarmWeather.
+   Flutter posts   fx:{"name":"water","sound":true,"haptic":true}   to this hidden frame. */
+let ctx = null, master = null;
+function ac() {
+  if (!ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = new C(); master = ctx.createGain(); master.gain.value = .55; master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+function tone(freq, dur, type, vol, when, slideTo) {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + (when || 0), o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol || .1, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .03);
+}
+function noise(dur, freq, vol, when, q) {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + (when || 0), n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(); s.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q || 1;
+  const g = c.createGain(); g.gain.setValueAtTime(vol || .1, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t);
+}
+const SOUNDS = {
+  tap: () => tone(620, .05, 'sine', .06),
+  tab: () => tone(480, .04, 'sine', .05),
+  water: () => { noise(.6, 1900, .16, 0, .8); tone(700, .09, 'sine', .04, .05, 1100); tone(850, .09, 'sine', .035, .22, 1300); },
+  feed: () => { noise(.07, 900, .22, 0, 1.5); noise(.07, 1100, .22, .11, 1.5); noise(.07, 800, .2, .22, 1.5); tone(190, .12, 'triangle', .07, .3); },
+  harvest: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .24, 'triangle', .12, i * .09)),
+  coin: () => { tone(988, .09, 'square', .045); tone(1319, .24, 'square', .045, .08); },
+  level: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .32, 'triangle', .13, i * .1)),
+  error: () => tone(150, .24, 'sawtooth', .07, 0, 80)
+};
+const HAPTICS = { tap: 8, tab: 6, water: [12, 30, 12], feed: [10, 25, 10], harvest: [20, 40, 20, 40, 60], coin: [10, 30, 10], level: [30, 60, 30, 60, 90], error: [50] };
+addEventListener('message', e => {
+  if (typeof e.data !== 'string' || !e.data.startsWith('fx:')) return;
+  try {
+    const m = JSON.parse(e.data.slice(3));
+    if (m.sound && SOUNDS[m.name]) SOUNDS[m.name]();
+    if (m.haptic && navigator.vibrate && HAPTICS[m.name]) navigator.vibrate(HAPTICS[m.name]);
+  } catch (err) { /* ignore */ }
+});
+</script>
+</body>
+</html>
