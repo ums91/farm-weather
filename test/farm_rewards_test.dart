@@ -81,7 +81,8 @@ void main() {
 
     test('field capacity blocks extra planting until expansion is purchased', () {
       final farm = FarmSimulation(coins: 100000);
-      for (var i = 0; i < farm.cropFieldCapacity - farm.crops.length; i++) {
+      final plotsToFill = farm.cropFieldCapacity - farm.crops.length;
+      for (var i = 0; i < plotsToFill; i++) {
         farm.seeds['Lettuce'] = (farm.seeds['Lettuce'] ?? 0) + 1;
         farm.addCrop('Lettuce');
       }
