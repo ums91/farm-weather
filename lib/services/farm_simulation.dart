@@ -513,8 +513,8 @@ class FarmSimulation {
       'Field Expansion' => fieldExpansionLevel, _ => -1,
     };
     if (level < 0) throw Exception('Unknown farm upgrade.');
-    const base = {'Irrigation': 250, 'Greenhouse': 350, 'Barn': 300, 'Tractor Shed': 2400, 'Solar Pump': 2100, 'Grain Silo': 1800, 'Field Expansion': 3200};
-    const step = {'Irrigation': 250, 'Greenhouse': 300, 'Barn': 275, 'Tractor Shed': 3600, 'Solar Pump': 3000, 'Grain Silo': 2600, 'Field Expansion': 4800};
+    const base = {'Irrigation': 250, 'Greenhouse': 250, 'Barn': 250, 'Tractor Shed': 2400, 'Solar Pump': 2100, 'Grain Silo': 1800, 'Field Expansion': 3200};
+    const step = {'Irrigation': 250, 'Greenhouse': 250, 'Barn': 250, 'Tractor Shed': 3600, 'Solar Pump': 3000, 'Grain Silo': 2600, 'Field Expansion': 4800};
     return base[upgrade]! + level * step[upgrade]!;
   }
 
