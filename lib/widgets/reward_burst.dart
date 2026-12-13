@@ -42,7 +42,7 @@ class _BurstViewState extends State<_BurstView> with SingleTickerProviderStateMi
   late final List<_Piece> _pieces;
   static const _palette = [Color(0xFFF2B84B), Color(0xFF8EBD83), Color(0xFF5B9FC0), Color(0xFFE86A5F), Color(0xFFB59BE8), Color(0xFFFFFFFF)];
 
-  double get _seconds => widget.level != null ? 3.0 : 2.4;
+  double get _seconds => widget.level != null ? 7.0 : 6.0;
 
   @override
   void initState() {
@@ -101,7 +101,7 @@ class _BurstViewState extends State<_BurstView> with SingleTickerProviderStateMi
 
   Widget _pill(double v, BoxConstraints box) {
     final pop = Curves.easeOutBack.transform((v / .12).clamp(0.0, 1.0).toDouble());
-    final fade = (1 - ((v - .7) / .3)).clamp(0.0, 1.0).toDouble();
+    final fade = (1 - ((v - .9) / .1)).clamp(0.0, 1.0).toDouble();
     final rise = Curves.easeOutCubic.transform(v) * 34;
     return Positioned(
       left: 0,
@@ -133,7 +133,7 @@ class _BurstViewState extends State<_BurstView> with SingleTickerProviderStateMi
 
   Widget _levelBanner(double v, BoxConstraints box) {
     final pop = Curves.elasticOut.transform((v / .25).clamp(0.0, 1.0).toDouble());
-    final fade = (1 - ((v - .78) / .22)).clamp(0.0, 1.0).toDouble();
+    final fade = (1 - ((v - .9) / .1)).clamp(0.0, 1.0).toDouble();
     return Positioned.fill(
       child: Opacity(
         opacity: fade,
