@@ -667,6 +667,7 @@ class FarmSimulationStore {
       if (_decodeSave(prefs.getString(_key)) == null) {
         throw StateError('Farm save verification failed. The previous backup was retained.');
       }
+      await prefs.setString(_lastSavedKey, DateTime.now().toUtc().toIso8601String());
     });
     return _writeQueue;
   }
@@ -677,6 +678,14 @@ class FarmSimulationStore {
     await prefs.remove(_backupKey);
     await prefs.remove(_previousKey);
     await prefs.remove(_lastExportKey);
+    await prefs.remove(_lastSavedKey);
+  }
+
+  static const _lastSavedKey = 'green_valley_farm_last_saved_v1';
+  Future<DateTime?> lastSavedAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_lastSavedKey);
+    return raw == null ? null : DateTime.tryParse(raw);
   }
 
   static const _lastExportKey = 'green_valley_farm_last_export_v1';
