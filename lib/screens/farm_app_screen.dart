@@ -86,6 +86,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String? quickNotice;
   Timer? quickNoticeTimer;
   DateTime? lastBackupAt;
+  DateTime? lastSavedAt;
 
   @override
   void initState() {
@@ -126,6 +127,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     }
     try {
       await store.save(saved);
+      lastSavedAt = await store.lastSavedAt();
+      if (mounted) setState(() {});
     } catch (_) {
       // Keep the loaded session playable; the previous backup remains intact.
     }
@@ -566,7 +569,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _checkRewards();
     if (history.add(FarmSample.from(farm!))) unawaited(history.save());
     setState(() {});
-    unawaited(store.save(farm!).catchError((_) {}));
+    unawaited(store.save(farm!).then((_) async {
+      final savedAt = await store.lastSavedAt();
+      if (mounted) setState(() => lastSavedAt = savedAt);
+    }).catchError((_) {}));
     if (dailyBonus > 0) _toast('Farm day ${farm!.farmDay - 1} completed · +$dailyBonus daily bonus coins!');
     if (achievements.isNotEmpty) _toast('Achievement unlocked: ${achievements.map((a) => a.title).join(', ')} · +${achievements.fold<int>(0, (sum, a) => sum + a.coins)} coins');
   }
@@ -2651,6 +2657,19 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ),
     ])),
     const SizedBox(height:15),_section('Settings & Data'),
+    Padding(
+      padding: const EdgeInsets.only(top: 5, bottom: 9, left: 2),
+      child: Row(children: [
+        const Icon(Icons.save_outlined, size: 14, color: muted),
+        const SizedBox(width: 6),
+        Expanded(child: Text(
+          lastSavedAt == null
+              ? 'Last saved: Not saved yet'
+              : 'Last saved: ' + DateFormat('d MMM yyyy · h:mm a').format(lastSavedAt!.toLocal()),
+          style: const TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w600),
+        )),
+      ]),
+    ),
     _cardBox(child: Column(children: [
       ListTile(
         contentPadding: EdgeInsets.zero,
@@ -2673,14 +2692,6 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         subtitle: const Text('Restore a farm from a JSON backup', style: TextStyle(fontSize: 11.5)),
         trailing: const Icon(Icons.chevron_right, color: muted),
         onTap: _importFarmBackup,
-      ),
-      const Divider(height: 1),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.shield_outlined, color: forest)),
-        title: const Text('Last exported farm backup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-        subtitle: Text(lastBackupAt == null ? 'No farm backup has been exported yet' : DateFormat('d MMM yyyy · h:mm a').format(lastBackupAt!.toLocal()),
-          style: const TextStyle(fontSize: 11.5)),
       ),
     ])),
 
@@ -2882,7 +2893,10 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     _checkRewards();
     if (mounted) setState(() {});
     // Persist in the background so market actions never wait for storage I/O.
-    unawaited(store.save(farm!).catchError((_) {}));
+    unawaited(store.save(farm!).then((_) async {
+      final savedAt = await store.lastSavedAt();
+      if (mounted) setState(() => lastSavedAt = savedAt);
+    }).catchError((_) {}));
     if (rewards.isNotEmpty) {
       _toast('Achievement unlocked: ${rewards.map((a) => a.title).join(', ')} · +${rewards.fold<int>(0, (sum, a) => sum + a.coins)} coins');
     }
