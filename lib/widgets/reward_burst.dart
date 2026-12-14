@@ -66,7 +66,7 @@ class _BurstViewState extends State<_BurstView> with SingleTickerProviderStateMi
         life: 1.6 + random.nextDouble() * .7,
       );
     });
-    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: (_seconds * 1000).round()))
+    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: (_seconds * 1000).round()), animationBehavior: AnimationBehavior.preserve)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed) widget.onDone();
       })
