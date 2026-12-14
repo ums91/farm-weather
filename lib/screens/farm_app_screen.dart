@@ -2678,8 +2678,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const CircleAvatar(backgroundColor: Color(0xFFE5F0E4), child: Icon(Icons.shield_outlined, color: forest)),
-        title: const Text('Last Backup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-        subtitle: Text(lastBackupAt == null ? 'No manual backup exported yet' : DateFormat('d MMM yyyy · h:mm a').format(lastBackupAt!.toLocal()),
+        title: const Text('Last exported farm backup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+        subtitle: Text(lastBackupAt == null ? 'No farm backup has been exported yet' : DateFormat('d MMM yyyy · h:mm a').format(lastBackupAt!.toLocal()),
           style: const TextStyle(fontSize: 11.5)),
       ),
     ])),
