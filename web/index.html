@@ -5,22 +5,22 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Build your dream countryside in Green Valley Farm. Grow crops, raise animals, complete village orders and enjoy your own little farm.">
+  <meta name="description" content="Play farm-weather: grow crops, raise animals, complete village orders and build your own thriving farm.">
   <meta name="theme-color" content="#e8f0df">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Green Valley Farm">
-  <meta property="og:title" content="Green Valley Farm — Grow, Harvest & Thrive">
-  <meta property="og:description" content="Your little corner of the countryside. Grow crops, raise animals and build the farm of your dreams. Come play!">
+  <meta property="og:site_name" content="farm-weather">
+  <meta property="og:title" content="farm-weather — Grow, Harvest & Thrive">
+  <meta property="og:description" content="Grow crops, raise animals, complete village orders and build your own thriving farm. Come play farm-weather!">
   <meta property="og:url" content="https://ums91.github.io/farm-weather/">
   <meta property="og:image" content="https://ums91.github.io/farm-weather/green-valley-share.svg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/svg+xml">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Green Valley Farm — Grow, Harvest & Thrive">
-  <meta name="twitter:description" content="Your little corner of the countryside. Come build the farm of your dreams!">
+  <meta name="twitter:title" content="farm-weather — Grow, Harvest & Thrive">
+  <meta name="twitter:description" content="Grow crops, raise animals and build your own thriving farm in farm-weather.">
   <meta name="twitter:image" content="https://ums91.github.io/farm-weather/green-valley-share.svg">
-  <title>Green Valley Farm</title>
+  <title>farm-weather</title>
   <style>
     *{box-sizing:border-box}
     html,body{height:100%;margin:0;background:#e8f0df}
@@ -60,7 +60,7 @@
         <g class="leaf" transform="translate(285 103)" fill="#477b4d"><path d="M0 36 Q-27 7 -3 0 Q15 12 0 36Z"/><path d="M2 36 Q7 5 27 8 Q28 27 2 36Z"/></g>
       </svg>
       <div class="brand-kicker">GROW · HARVEST · THRIVE</div>
-      <div class="loader-title">Green Valley Farm</div>
+      <div class="loader-title">farm-weather</div>
       <p class="loader-subtitle">Your little corner of the countryside</p>
       <div class="progress-track"><div class="progress-fill"></div></div>
       <div class="loading-note">Waking up the farm…</div>
@@ -73,7 +73,7 @@
       window.__farmWeatherShowError=function(message){
         if(window.__farmWeatherReady||!panel)return;
         panel.classList.add('error');
-        panel.innerHTML='<div class="loader-card"><strong>Green Valley Farm could not start</strong><p class="loader-subtitle">Startup diagnostic — please share this message so the issue can be fixed.</p><pre></pre></div>';
+        panel.innerHTML='<div class="loader-card"><strong>farm-weather could not start</strong><p class="loader-subtitle">Startup diagnostic — please share this message so the issue can be fixed.</p><pre></pre></div>';
         panel.querySelector('pre').textContent=String(message||'Unknown startup error');
       };
       window.addEventListener('error',function(e){window.__farmWeatherShowError(e.message+' ('+e.filename+':'+e.lineno+')');});
