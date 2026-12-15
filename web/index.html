@@ -5,21 +5,67 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="FarmWeather — clear, practical weather intelligence for your farm.">
-  <meta name="theme-color" content="#f4f6ef">
-  <title>FarmWeather | Farm conditions</title>
+  <meta name="description" content="Build your dream countryside in Green Valley Farm. Grow crops, raise animals, complete village orders and enjoy your own little farm.">
+  <meta name="theme-color" content="#e8f0df">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Green Valley Farm">
+  <meta property="og:title" content="Green Valley Farm — Grow, Harvest & Thrive">
+  <meta property="og:description" content="Your little corner of the countryside. Grow crops, raise animals and build the farm of your dreams. Come play!">
+  <meta property="og:url" content="https://ums91.github.io/farm-weather/">
+  <meta property="og:image" content="https://ums91.github.io/farm-weather/green-valley-share.svg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/svg+xml">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Green Valley Farm — Grow, Harvest & Thrive">
+  <meta name="twitter:description" content="Your little corner of the countryside. Come build the farm of your dreams!">
+  <meta name="twitter:image" content="https://ums91.github.io/farm-weather/green-valley-share.svg">
+  <title>Green Valley Farm</title>
   <style>
-    html,body{height:100%;margin:0;background:#f4f6ef}
-    #app-loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#f4f6ef;color:#174d35;font:600 14px system-ui,sans-serif;z-index:9999}
-    #app-loading .spinner{width:34px;height:34px;border:3px solid #dce7d8;border-top-color:#174d35;border-radius:50%;animation:spin .8s linear infinite}
-    #app-loading small{max-width:85vw;text-align:center;color:#657469;font-size:11px;font-weight:400}
-    #app-loading.error{align-items:flex-start;padding:28px;box-sizing:border-box;justify-content:center}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:#e8f0df}
+    #app-loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#d9eadb 0%,#f4edcf 68%,#e7d9ad 100%);color:#174d35;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;z-index:9999}
+    #app-loading:before,#app-loading:after{content:"";position:absolute;left:-10%;width:120%;height:34%;border-radius:50% 50% 0 0;pointer-events:none}
+    #app-loading:before{bottom:-13%;background:#789b68;transform:rotate(-5deg)}
+    #app-loading:after{bottom:-22%;background:#456f4b;transform:rotate(5deg)}
+    .loader-card{position:relative;z-index:2;width:min(88vw,390px);padding:30px 26px 26px;text-align:center;border:1px solid rgba(255,255,255,.75);border-radius:30px;background:rgba(255,255,249,.78);box-shadow:0 22px 65px rgba(41,79,48,.13);backdrop-filter:blur(12px)}
+    .farm-art{width:100%;height:150px;display:block;margin:0 auto 12px}
+    .brand-kicker{font-size:10px;letter-spacing:3px;font-weight:800;color:#78916d}
+    .loader-title{margin:7px 0 4px;font-size:27px;line-height:1.15;letter-spacing:-1px;font-weight:900;color:#174d35}
+    .loader-subtitle{margin:0;color:#71806e;font-size:12px}
+    .progress-track{height:6px;margin:23px 0 10px;border-radius:20px;background:#e1e9dc;overflow:hidden}
+    .progress-fill{height:100%;width:38%;border-radius:20px;background:linear-gradient(90deg,#789b68,#d0a84e);animation:loading 1.8s ease-in-out infinite}
+    .loading-note{font-size:10px;color:#82907f;letter-spacing:.3px}
+    .sun{transform-origin:80% 20%;animation:sunrise 4s ease-in-out infinite alternate}
+    .leaf{transform-origin:50% 100%;animation:sway 2.8s ease-in-out infinite alternate}
+    @keyframes loading{0%{transform:translateX(-110%);width:38%}50%{width:65%}100%{transform:translateX(190%);width:38%}}
+    @keyframes sunrise{to{transform:translateY(-5px)}}
+    @keyframes sway{to{transform:rotate(5deg)}}
+    #app-loading.error{justify-content:center;padding:24px}
+    #app-loading.error .loader-card{width:min(92vw,620px);text-align:left}
     #app-loading.error pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:#8a3328;font:12px/1.5 ui-monospace,monospace}
-    @keyframes spin{to{transform:rotate(360deg)}}
+    @media(prefers-reduced-motion:reduce){.progress-fill,.sun,.leaf{animation:none}}
   </style>
 </head>
 <body>
-  <div id="app-loading"><div class="spinner"></div><strong>Loading FarmWeather</strong><small>Starting the farm simulation…</small></div>
+  <div id="app-loading" role="status" aria-live="polite">
+    <div class="loader-card">
+      <svg class="farm-art" viewBox="0 0 340 160" role="img" aria-label="Illustration of a sunny farm with rolling green fields">
+        <circle class="sun" cx="270" cy="34" r="23" fill="#e9bd61"/>
+        <path d="M0 112 Q72 50 145 105 T340 92 V160 H0Z" fill="#b6cf9e"/>
+        <path d="M0 130 Q78 76 170 126 T340 112 V160 H0Z" fill="#789b68"/>
+        <path d="M0 145 Q90 111 175 145 T340 132 V160 H0Z" fill="#456f4b"/>
+        <g transform="translate(105 48)"><path d="M0 37 L42 0 L84 37 V88 H0Z" fill="#f7f0d9"/><path d="M-7 38 L42 -5 L91 38" fill="none" stroke="#a76543" stroke-width="9" stroke-linejoin="round"/><rect x="34" y="53" width="19" height="35" rx="8" fill="#b8794d"/><rect x="10" y="48" width="17" height="17" rx="3" fill="#a9c9c0"/><rect x="57" y="48" width="17" height="17" rx="3" fill="#a9c9c0"/></g>
+        <g class="leaf" transform="translate(45 96)" fill="#477b4d"><path d="M0 42 Q-30 10 -4 0 Q16 13 0 42Z"/><path d="M3 42 Q5 5 28 7 Q31 28 3 42Z"/></g>
+        <g class="leaf" transform="translate(285 103)" fill="#477b4d"><path d="M0 36 Q-27 7 -3 0 Q15 12 0 36Z"/><path d="M2 36 Q7 5 27 8 Q28 27 2 36Z"/></g>
+      </svg>
+      <div class="brand-kicker">GROW · HARVEST · THRIVE</div>
+      <div class="loader-title">Green Valley Farm</div>
+      <p class="loader-subtitle">Your little corner of the countryside</p>
+      <div class="progress-track"><div class="progress-fill"></div></div>
+      <div class="loading-note">Waking up the farm…</div>
+    </div>
+  </div>
   <script>
     (function(){
       const panel=document.getElementById('app-loading');
@@ -27,7 +73,7 @@
       window.__farmWeatherShowError=function(message){
         if(window.__farmWeatherReady||!panel)return;
         panel.classList.add('error');
-        panel.innerHTML='<strong>FarmWeather could not start</strong><small>Startup diagnostic — please share this message so the issue can be fixed.</small><pre></pre>';
+        panel.innerHTML='<div class="loader-card"><strong>Green Valley Farm could not start</strong><p class="loader-subtitle">Startup diagnostic — please share this message so the issue can be fixed.</p><pre></pre></div>';
         panel.querySelector('pre').textContent=String(message||'Unknown startup error');
       };
       window.addEventListener('error',function(e){window.__farmWeatherShowError(e.message+' ('+e.filename+':'+e.lineno+')');});
