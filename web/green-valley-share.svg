@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b9d8c1"/><stop offset="1" stop-color="#f7e7bd"/></linearGradient>
+ <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#789b68"/><stop offset="1" stop-color="#315f43"/></linearGradient>
+ <linearGradient id="field" x2="0" y2="1"><stop stop-color="#9bb86b"/><stop offset="1" stop-color="#527b46"/></linearGradient>
+</defs>
+<rect width="1200" height="630" fill="url(#sky)"/>
+<circle cx="930" cy="150" r="76" fill="#fff1bd" opacity=".9"/>
+<path d="M0 350 Q190 210 390 340 T800 310 T1200 330 V630 H0Z" fill="#8cae83"/>
+<path d="M0 405 Q240 290 460 410 T900 390 T1200 370 V630 H0Z" fill="url(#hill)"/>
+<path d="M0 485 Q300 400 610 485 T1200 450 V630 H0Z" fill="url(#field)"/>
+<g opacity=".22" stroke="#f4e7b7" stroke-width="5" fill="none"><path d="M0 530 Q300 445 600 530 T1200 500"/><path d="M0 570 Q300 485 600 570 T1200 540"/><path d="M0 610 Q300 525 600 610 T1200 580"/></g>
+<g transform="translate(825 365)"><rect x="0" y="40" width="150" height="58" rx="12" fill="#d7a23e"/><rect x="86" y="0" width="72" height="55" rx="10" fill="#e4b64e"/><rect x="100" y="9" width="43" height="29" rx="5" fill="#9fc4c0"/><circle cx="42" cy="105" r="29" fill="#253d31"/><circle cx="42" cy="105" r="13" fill="#d7d6bd"/><circle cx="128" cy="105" r="21" fill="#253d31"/><circle cx="128" cy="105" r="9" fill="#d7d6bd"/></g>
+<g fill="#fff"><text x="76" y="115" font-family="Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="5" opacity=".9">GROW • HARVEST • THRIVE</text><text x="72" y="225" font-family="Arial,sans-serif" font-size="76" font-weight="800">Green Valley Farm</text><text x="78" y="282" font-family="Arial,sans-serif" font-size="28" opacity=".94">Your little corner of the countryside.</text></g>
+<rect x="74" y="330" width="245" height="62" rx="31" fill="#174d35"/><text x="196" y="370" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" font-weight="700" fill="#fff">PLAY THE FARM</text>
+</svg>
