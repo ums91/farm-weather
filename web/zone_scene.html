@@ -43,11 +43,17 @@ let lastFeed = null;
 function applyState(o) {
   S = Object.assign({}, S, o);
   if (typeof S.feed === 'number') { if (lastFeed !== null && S.feed !== lastFeed) feedNow = true; lastFeed = S.feed; }
-  if (S.zone !== lastZone) { lastZone = S.zone; resetZone(); }
+  if (S.zone !== lastZone) { lastZone = S.zone; resetZoneEffects(); }
+  syncCropState();
   syncAgents();
 }
 let lastZone = '', feedNow = false;
-function resetZone() { fx.length = 0; smoke.length = 0; spray.length = 0; A.g = S.crop ? S.crop.progress / 100 : 0; A.moist = S.crop ? S.crop.moisture : 50; A.water = S.water; }
+function syncCropState() {
+  A.g = S.crop ? clamp((Number(S.crop.progress) || 0) / 100, 0, 1) : 0;
+  A.moist = S.crop ? clamp(Number(S.crop.moisture) || 0, 0, 100) : 50;
+  A.water = S.water;
+}
+function resetZoneEffects() { fx.length = 0; smoke.length = 0; spray.length = 0; syncCropState(); }
 
 addEventListener('message', e => {
   if (typeof e.data !== 'string') return;
