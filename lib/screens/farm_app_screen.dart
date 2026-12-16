@@ -1912,7 +1912,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         if (fieldName != null) ...[
           const SizedBox(height: 9),
           Row(children: [
-            Expanded(child: Text(crop == null ? 'Empty beds · plant a crop to begin' : crop.name + ' · ' + _cropStage(crop), style: const TextStyle(color: ink, fontSize: 11.5, fontWeight: FontWeight.w800))),
+            Expanded(child: Text(crop == null ? (farm!.crops.length >= farm!.cropFieldCapacity ? 'Plot limit reached · all ${farm!.cropFieldCapacity} beds are occupied' : 'Empty beds · plant a crop to begin') : crop.name + ' · ' + _cropStage(crop), style: const TextStyle(color: ink, fontSize: 11.5, fontWeight: FontWeight.w800))),
             if (crop != null) Text(crop.progress.round().toString() + '%', style: const TextStyle(color: forest, fontSize: 12.5, fontWeight: FontWeight.w900)),
           ]),
           if (crop != null) ...[
