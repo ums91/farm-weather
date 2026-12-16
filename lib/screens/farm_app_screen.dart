@@ -1873,7 +1873,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
       : zone == 'Water Tank' ? 'Water reserve and irrigation supply'
       : zone == 'Storage' ? 'Feed, tools and harvested supplies'
       : fieldName != null
-        ? (crop == null ? 'Prepared soil · ready for planting' : crop.name + ' · ' + crop.progress.round().toString() + '% grown · ' + crop.moisture.round().toString() + '% soil moisture')
+        ? (crop == null ? (farm!.crops.length >= farm!.cropFieldCapacity ? 'All crop plots occupied · harvest or expand to plant' : 'Prepared soil · ready for planting') : crop.name + ' · ' + crop.progress.round().toString() + '% grown · ' + crop.moisture.round().toString() + '% soil moisture')
         : 'Explore the working areas of your farm';
     return Container(
       key: _areaViewKey,
