@@ -1714,7 +1714,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         selectedZone: selectedZone,
         feedPulse: _feedPulse,
         simulationJson: _farmSceneSnapshot,
-        onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
+        onZoneSelected: _selectZoneAndReveal,
       ),
       Positioned(right: 9, top: 9, child: Material(
         color: Colors.white.withValues(alpha: .94),
