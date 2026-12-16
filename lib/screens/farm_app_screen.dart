@@ -1853,17 +1853,13 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
 
   Widget _zoneScene() {
     final zone = selectedZone;
-    final matching = farm!.crops.where((c) =>
-      zone == 'Tomato Field' ? (c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato')) :
-      zone == 'Corn Field' ? (c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn')) :
-      zone == 'Vegetable Field' ? !c.name.toLowerCase().contains('corn') && !c.name.toLowerCase().contains('tomato') :
-      false).toList();
-    final crop = matching.isEmpty ? null : matching.first;
+    final fieldName = _fieldForZone(zone);
+    final crop = fieldName == null ? null : farm!.crops.where((c) => c.field == fieldName).firstOrNull;
     final description = zone == 'Farmhouse' ? 'Home, garden and farm entrance'
       : zone == 'Animal Area' ? 'Pasture, shelter and feeding area'
       : zone == 'Water Tank' ? 'Water reserve and irrigation supply'
       : zone == 'Storage' ? 'Feed, tools and harvested supplies'
-      : (zone == 'Tomato Field' || zone == 'Vegetable Field' || zone == 'Corn Field')
+      : fieldName != null
         ? (crop == null ? 'Prepared soil · ready for planting' : crop.name + ' · ' + crop.progress.round().toString() + '% grown · ' + crop.moisture.round().toString() + '% soil moisture')
         : 'Explore the working areas of your farm';
     return Container(
@@ -1887,6 +1883,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             state: {
               'zone': zone,
               'crop': crop == null ? null : {'name': crop.name, 'field': crop.field, 'progress': crop.progress, 'moisture': crop.moisture},
+              'canPlant': fieldName != null && crop == null && farm!.crops.length < farm!.cropFieldCapacity,
               'animals': farm!.animals.map((a) => {'type': a.type, 'name': a.name, 'health': a.health, 'hunger': a.hunger, 'hydration': a.hydration, 'energy': a.energy}).toList(),
               'code': weather?.weatherCode ?? 0,
               'day': weather?.isDay ?? true,
@@ -1898,7 +1895,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             },
           ),
         ),
-        if (zone == 'Tomato Field' || zone == 'Vegetable Field' || zone == 'Corn Field') ...[
+        if (fieldName != null) ...[
           const SizedBox(height: 9),
           Row(children: [
             Expanded(child: Text(crop == null ? 'Empty beds · plant a crop to begin' : crop.name + ' · ' + _cropStage(crop), style: const TextStyle(color: ink, fontSize: 11.5, fontWeight: FontWeight.w800))),
