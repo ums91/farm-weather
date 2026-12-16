@@ -499,7 +499,7 @@ function applyLiveWeather(data){
  rain.visible=weatherBlend.rain+weatherBlend.drizzle>.01;snow.visible=weatherBlend.snow>.01;
  updateDayNight();
 }
-const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();const zones=[{name:'Farmhouse',x:-5,z:-5},{name:'Tomato Field',x:-5,z:5},{name:'Vegetable Field',x:5,z:5},{name:'Corn Field',x:0,z:11},{name:'West Field',x:-10,z:10},{name:'South Field',x:10,z:10},{name:'Orchard',x:10,z:0},{name:'Animal Area',x:0,z:-2},{name:'Water Tank',x:-8,z:2},{name:'Storage',x:6,z:-5}];
 // Handle camera gestures directly on the canvas. This avoids depending on
 // OrbitControls pointer listeners inside nested iOS/Flutter iframes.
 controls.enabled=false;
@@ -519,12 +519,15 @@ const zoneView={
  'Tomato Field':{x:-5,y:.2,z:5,radius:12.5,phi:.82,theta:.3},
  'Vegetable Field':{x:5,y:.2,z:5,radius:12.5,phi:.82,theta:-.3},
  'Corn Field':{x:0,y:.2,z:11,radius:13.5,phi:.82,theta:0},
+ 'West Field':{x:-10,y:.2,z:10,radius:12.5,phi:.82,theta:.25},
+ 'South Field':{x:10,y:.2,z:10,radius:12.5,phi:.82,theta:-.25},
+ Orchard:{x:10,y:.2,z:0,radius:12.5,phi:.82,theta:-.45},
  'Animal Area':{x:0,y:.2,z:-2,radius:11.5,phi:.78,theta:.2},
  'Water Tank':{x:-8,y:.3,z:2,radius:10.5,phi:.9,theta:.7},
  Storage:{x:6,y:.4,z:-5,radius:11,phi:.88,theta:-.5}
 };
-const zoneRadius={Farmhouse:4,'Tomato Field':4.4,'Vegetable Field':4.4,'Corn Field':5.2,'Animal Area':4.6,'Water Tank':3.2,Storage:3.4};
-const zoneLabelText={Farmhouse:'House','Tomato Field':'Tomatoes','Vegetable Field':'Vegetables','Corn Field':'Corn','Animal Area':'Animals','Water Tank':'Water',Storage:'Storage'};
+const zoneRadius={Farmhouse:4,'Tomato Field':4.4,'Vegetable Field':4.4,'Corn Field':5.2,'West Field':4.4,'South Field':4.4,Orchard:3.8,'Animal Area':4.6,'Water Tank':3.2,Storage:3.4};
+const zoneLabelText={Farmhouse:'House','Tomato Field':'Tomatoes','Vegetable Field':'Vegetables','Corn Field':'Corn','West Field':'West Field','South Field':'South Field',Orchard:'Orchard','Animal Area':'Animals','Water Tank':'Water',Storage:'Storage'};
 let focusTween=null,selectedZoneName='Overview';
 function focusZone(name,force){
  if(!zoneView[name])return;
@@ -610,7 +613,14 @@ function pickFarmZone(clientX,clientY){
  const hits=raycaster.intersectObjects(scene.children,true);
  if(!hits.length)return;
  const p=hits[0].point;
- const z=zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
+ let hitObject=hits[0].object,hitPlot=null;
+ while(hitObject&&!hitPlot){
+  for(const [fieldName,plot] of Object.entries(cropPlots)){if(hitObject===plot){hitPlot=fieldName;break}}
+  hitObject=hitObject.parent;
+ }
+ const plotZones={Greenhouse:'Tomato Field','East Field':'Vegetable Field','North Field':'Corn Field','West Field':'West Field','South Field':'South Field',Orchard:'Orchard'};
+ const plotZone=hitPlot?plotZones[hitPlot]:null;
+ const z=plotZone?zones.find(zone=>zone.name===plotZone):zones.reduce((a,b)=>Math.hypot(p.x-b.x,p.z-b.z)<Math.hypot(p.x-a.x,p.z-a.z)?b:a,zones[0]);
  document.querySelector('#zone').textContent=z.name;
  focusZone(z.name,true);
  if(window.parent&&window.parent!==window)window.parent.postMessage('farm-zone:'+z.name,'*');
