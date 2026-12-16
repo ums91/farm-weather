@@ -82,6 +82,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   String selectedCity = 'Srinagar';
   String selectedCountry = 'India';
   String? wateringField;
+  final GlobalKey _areaViewKey = GlobalKey();
   String? feedingAnimalName;
   String? quickNotice;
   Timer? quickNoticeTimer;
@@ -1552,13 +1553,25 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     'South Field': 'South Field',
     'Orchard': 'Orchard',
   }[zone];
+
+  void _selectZoneAndReveal(String zone) {
+    if (!_zones.contains(zone) || !mounted) return;
+    setState(() => selectedZone = zone);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final areaContext = _areaViewKey.currentContext;
+      if (areaContext != null) {
+        Scrollable.ensureVisible(areaContext, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic, alignment: .04);
+      }
+    });
+  }
+
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading('My Farm', '${farm!.farmName} · 12.5 ha'),
     const SizedBox(height: 14),
     SizedBox(height: 40, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _zones.length, separatorBuilder: (_,__)=>const SizedBox(width:7), itemBuilder:(context,i){
       final name=_zones[i]; final active=selectedZone==name;
       return Pressable(
-        onTap: () => setState(() => selectedZone = name),
+        onTap: () => _selectZoneAndReveal(name),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
@@ -1674,7 +1687,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
             selectedZone: selectedZone,
             feedPulse: _feedPulse,
             simulationJson: _farmSceneSnapshot,
-            onZoneSelected: (zone) { if (_zones.contains(zone) && mounted) setState(() => selectedZone = zone); },
+            onZoneSelected: _selectZoneAndReveal,
           ),
           const SizedBox(height: 10),
           Row(children: [
@@ -1863,6 +1876,7 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
         ? (crop == null ? 'Prepared soil · ready for planting' : crop.name + ' · ' + crop.progress.round().toString() + '% grown · ' + crop.moisture.round().toString() + '% soil moisture')
         : 'Explore the working areas of your farm';
     return Container(
+      key: _areaViewKey,
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E9DE))),
