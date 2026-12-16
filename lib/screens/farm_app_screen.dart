@@ -1543,7 +1543,15 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   Widget _stat(String value, String label, IconData icon) => _cardBox(padding: 12, child: Column(children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFEAF1E7), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: green, size: 18)), const SizedBox(height: 7), Text(value, style: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.5)), Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 10.5, fontWeight: FontWeight.w600))]));
   Widget _cardBox({required Widget child, double padding = 15}) => FarmCard(padding: padding, child: child);
 
-  static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','Animal Area','Water Tank','Storage'];
+  static const _zones = <String>['Overview','Farmhouse','Tomato Field','Vegetable Field','Corn Field','West Field','South Field','Orchard','Animal Area','Water Tank','Storage'];
+  String? _fieldForZone(String zone) => const <String, String>{
+    'Tomato Field': 'Greenhouse',
+    'Vegetable Field': 'East Field',
+    'Corn Field': 'North Field',
+    'West Field': 'West Field',
+    'South Field': 'South Field',
+    'Orchard': 'Orchard',
+  }[zone];
   Widget _farmPage() => _scroll(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _heading('My Farm', '${farm!.farmName} · 12.5 ha'),
     const SizedBox(height: 14),
@@ -1741,17 +1749,19 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
     } catch (e) { _toast(e.toString()); }
   }
   Future<void> _interactWithZone() async {
-    if (selectedZone == 'Tomato Field' || selectedZone == 'Vegetable Field' || selectedZone == 'Corn Field') {
-      final crops = farm!.crops.where((c) =>
-        selectedZone == 'Tomato Field' ? c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato') :
-        selectedZone == 'Corn Field' ? c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn') :
-        !c.name.toLowerCase().contains('tomato') && !c.name.toLowerCase().contains('corn')).toList();
+    final selectedField = _fieldForZone(selectedZone);
+    if (selectedField != null) {
+      final crops = farm!.crops.where((c) => c.field == selectedField).toList();
       if (crops.isEmpty) {
+        if (farm!.crops.length >= farm!.cropFieldCapacity) {
+          _toast('All ${farm!.cropFieldCapacity} crop plots are occupied. Upgrade Field Expansion to unlock more plots.');
+          return;
+        }
         final plant = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-          title: Text(selectedZone), content: const Text('These beds are ready for planting. Choose a crop to start a new growing cycle.'),
+          title: Text(selectedZone), content: const Text('This bed is empty. Choose a crop to start a new growing cycle.'),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Later')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Plant crop'))],
         ));
-        if (plant == true) await _addCrop();
+        if (plant == true) await _addCrop(field: selectedField);
         return;
       }
       await showModalBottomSheet<void>(context: context, showDragHandle: true, backgroundColor: card, builder: (ctx) => SafeArea(child: Padding(
@@ -1784,7 +1794,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
               )));
             },
           )),
-          TextButton.icon(onPressed: () { Navigator.pop(ctx); _addCrop(); }, icon: const Icon(Icons.add), label: const Text('Plant another crop')),
+          if (farm!.crops.length < farm!.cropFieldCapacity)
+            TextButton.icon(onPressed: () { Navigator.pop(ctx); setState(() => tab = 3); }, icon: const Icon(Icons.eco), label: const Text('Manage other fields')),
         ]),
       )));
       return;
@@ -1903,14 +1914,8 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Widget _zoneDetail(){
-    final fieldCrops = selectedZone=='Tomato Field'
-        ? farm!.crops.where((c)=>c.name.toLowerCase().contains('tomato') || c.field.toLowerCase().contains('tomato') || c.field == 'Tomato Field')
-        : selectedZone=='Vegetable Field'
-            ? farm!.crops.where((c)=>['lettuce','carrot','potato','vegetable'].any((n)=>c.name.toLowerCase().contains(n)) || c.field.toLowerCase().contains('vegetable') || c.field == 'Vegetable Field')
-            : selectedZone=='Corn Field'
-                ? farm!.crops.where((c)=>c.name.toLowerCase().contains('corn') || c.field.toLowerCase().contains('corn') || c.field == 'Corn Field')
-                : const <FarmCrop>[];
-    final crop = fieldCrops.firstOrNull;
+    final fieldName = _fieldForZone(selectedZone);
+    final crop = fieldName == null ? null : farm!.crops.where((c) => c.field == fieldName).firstOrNull;
     String title=selectedZone,subtitle='Farm zone';
     IconData icon=Icons.landscape;
     if(selectedZone=='Overview'){title='Your whole farm';subtitle='12.5 hectares · 7 zones · ${farm!.crops.length} active crops';icon=Icons.map;}
@@ -1931,11 +1936,16 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
           _miniValue('Est. remaining', '${((100-crop.progress).clamp(0,100)/100*crop.daysToGrow).ceil()} days'),
         ]),
       ],
-      if(crop==null && ['Tomato Field','Vegetable Field','Corn Field'].contains(selectedZone))...[
+      if(crop==null && fieldName != null)...[
         const SizedBox(height:10),
-        const Text('This plot is ready for planting. Add a crop to start its growth cycle.',style:TextStyle(color:muted,fontSize: 11.5,height:1.4)),
-        const SizedBox(height:8),
-        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_addCrop(field:selectedZone),icon:const Icon(Icons.add),label:const Text('Replant this plot'),style:FilledButton.styleFrom(backgroundColor:forest))),
+        Text(farm!.crops.length >= farm!.cropFieldCapacity
+          ? 'All ${farm!.cropFieldCapacity} crop plots are occupied. Harvest a crop or upgrade Field Expansion to unlock more plots.'
+          : 'This bed is empty and ready for planting.',
+          style:const TextStyle(color:muted,fontSize: 11.5,height:1.4)),
+        if (farm!.crops.length < farm!.cropFieldCapacity) ...[
+          const SizedBox(height:8),
+          SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_addCrop(field:fieldName),icon:const Icon(Icons.add),label:const Text('Plant in this bed'),style:FilledButton.styleFrom(backgroundColor:forest))),
+        ],
       ],
       if(selectedZone=='Animal Area')... [
         const SizedBox(height:10),
@@ -2783,6 +2793,14 @@ class _FarmAppScreenState extends State<FarmAppScreen> with SingleTickerProvider
   }
 
   Future<void> _addCrop({String? field}) async {
+    if (farm!.crops.length >= farm!.cropFieldCapacity) {
+      _toast('All ${farm!.cropFieldCapacity} crop plots are occupied. Upgrade Field Expansion to unlock more plots.');
+      return;
+    }
+    if (field != null && farm!.crops.any((crop) => crop.field == field)) {
+      _toast('$field already has a growing crop. Harvest it before replanting.');
+      return;
+    }
     final allCrops = FarmSimulation.seedPrices.keys.toList();
     final inStock = allCrops.where((crop) => (farm!.seeds[crop] ?? 0) > 0).toList();
     String name = inStock.isNotEmpty ? inStock.first : allCrops.first;
